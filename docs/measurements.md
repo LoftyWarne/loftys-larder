@@ -108,3 +108,68 @@ This is consistent with the FEAT-08 entry's posture above: measure when it's che
 - `pg-pool` `min` is ever raised above 0 — non-zero `min` pre-allocates connections at boot and extends the wake path (cross-cutting concern #18; see the FEAT-08 entry).
 - Lived experience diverges from the number: repeated user-reported "first load is slow" after a month of real use is the cue to either flip `min_machines_running = 1` or re-measure under the Cloudflare-proxied apex (which adds a few hundred ms on cold paths).
 - A machine-class change (DEC-71 / cross-cutting #18).
+
+---
+
+## 2026-11-29 — `pg-pool` size, measured after a Postgres OOM
+
+**Measured.** Postgres (Fly, `shared-cpu-1x@256mb`) was OOM-killed at 17:00:20 UTC while one person edited the planner. This entry replaces the FEAT-08 estimate above with numbers.
+
+### What the FEAT-08 estimate got wrong
+
+- **Connections per request.** The estimate assumed 1–2 connections per tRPC procedure and 4–8 in flight at peak. A planner load is one batch of **18 procedures** (`plants.forDay` and `healthScores.forDay` per day, the plan totals, the recipe list and tags), and tRPC runs them in parallel. One planner load filled the pool to **10**, with 9 queries running at once, locally at 1–15 ms per query.
+- **Where the memory lives.** The Postgres machine, not the app machine, has to hold it, and its smallest tier is small: 209 MB usable, 131 MB in use with one connection, so about **77 MB** free.
+
+### Other pages (peak connections from a drained pool)
+
+| Page | Procedures in its batch | Peak connections |
+|---|---|---|
+| Planner | 18 | 10 (the pool's limit) |
+| Recipes | 4 | 4 |
+| Home | 3 | 3 |
+| Ingredients | 2 | 3 |
+| Shopping list | 2 | 2 |
+| Storage | 1 | 1 |
+
+### Postgres memory per connection
+
+Private memory (`Private_Clean` + `Private_Dirty` in `/proc/<pid>/smaps_rollup`) is what a connection adds. `ps` RSS also counts shared memory, which is why it reads 8–25 MB.
+
+- Local, during the planner batch (10 connections, sampled every 50 ms): median **2.2 MB**, max 5.8 MB. All 10 together: 21 MB private, 34 MB PSS.
+- Production, idle admin and `repmgr` connections: **1.2–5 MB** private, 3–8 MB PSS.
+- A running query also needs working memory: up to `work_mem` (4 MB) for each sort or hash step, and hash steps get `hash_mem_multiplier` (2) times that. Queries finish between 50 ms samples, so the 4 MB per running query below is a rough budget, not a measured peak or a hard limit.
+
+Connections at the median (2.2 MB) and the largest seen (5.8 MB), plus about 4 MB per running query:
+
+| `POOL_MAX` per machine | Connections | + running queries | Total vs ~77 MB free |
+|---|---|---|---|
+| 10, both machines awake | 20 → 44–116 MB | 80 MB | 124–196 MB: doesn't fit |
+| 10, one machine | 10 → 22–58 MB | 40 MB | 62–98 MB: tight, or over |
+| **4, both machines awake** | 8 → 18–46 MB | 32 MB | **50–78 MB: fits at the median, at the limit in the worst case** |
+
+Both app machines were serving at the crash: Sentry recorded errors from each. haproxy counted 14 open sessions, which includes Fly's own admin connections, so how full each pool was isn't known.
+
+### Planner batch time by pool size
+
+The planner's 18-procedure batch, local, no errors in any run. "Warm" reuses open connections; "cold" waits for the pool to drain first.
+
+| `POOL_MAX` | Warm (median of 20) | Cold (median of 3) |
+|---|---|---|
+| 2 | 25 ms | 57 ms |
+| **4** | **17.5 ms** | **51 ms** |
+| 10 | 15.5 ms | 63 ms |
+
+4 costs about 2 ms over 10 when warm. Production adds a network hop per query, so the queueing cost there will be somewhat higher. 2 is where queueing starts to show.
+
+### Chosen pool size: **4** (max; min stays at 0), with a 5 s checkout timeout
+
+- pg-pool queues a checkout forever unless `connectionTimeoutMillis` is set. With a smaller pool a stalled Postgres fills it sooner, so a checkout now fails after 5 s. A request that waited in the queue fails with `timeout exceeded when trying to connect`; one that was opening a new connection fails with `Connection terminated due to connection timeout`. Either reaches the caller as a 500.
+- The trade-off: if Postgres slows to around a second per query, the last of the planner's 18 procedures can hit the 5 s timeout, so part of the page fails where it would otherwise just be slow. Failing is preferred to requests hanging until Fly or Cloudflare gives up.
+- A smaller pool can deadlock if a request holds a connection in a transaction while asking for a second one. Nothing does: every `withTransaction` body and the helpers it calls use `tx`, and Better Auth's Drizzle adapter runs no transactions on Postgres (`transaction` defaults to false).
+
+### Revisit triggers
+
+- The Postgres machine is resized. At 512 MB, roughly 300 MB is free and 8–10 per machine fits.
+- The planner's batch changes shape, for example the per-day totals become one call per plan.
+- The app runs more than two machines, since the total is `POOL_MAX` × machines.
+- The `postgres checkout queued; pool was full` warning (logged when a request waits 100 ms or more for a connection) shows up regularly in Axiom, or the planner feels slower after the change.

@@ -12,7 +12,7 @@ import {
   vi,
 } from 'vitest';
 
-import { watchConnectionErrors } from '../src/db/index.ts';
+import { watchConnections } from '../src/db/index.ts';
 import { makeWithTransaction } from '../src/db/withTransaction.ts';
 import {
   startTestDb,
@@ -24,6 +24,10 @@ import {
 describe('postgres connection errors', () => {
   let testDb: TestDb | undefined;
   const warn = vi.fn();
+  const DROPPED = 'postgres connection errored; pool discarded it';
+  const QUEUED = 'postgres checkout queued; pool was full';
+  const warnings = (message: string): unknown[][] =>
+    warn.mock.calls.filter((call) => call[1] === message);
   const report = vi.fn();
   const requests = new AsyncLocalStorage<string>();
   // pg emits a dropped client's last 'error' just before 'end', so awaiting
@@ -41,7 +45,7 @@ describe('postgres connection errors', () => {
         });
       });
     });
-    watchConnectionErrors(testDb.pool, {
+    watchConnections(testDb.pool, {
       log: { warn },
       report,
       currentReqId: () => requests.getStore(),
@@ -97,10 +101,10 @@ describe('postgres connection errors', () => {
     await terminateBackend(pid);
     await newestClientEnded;
 
-    expect(warn).toHaveBeenCalledOnce();
-    expect(warn.mock.calls[0]).toMatchObject([
+    expect(warnings(DROPPED)).toHaveLength(1);
+    expect(warnings(DROPPED)[0]).toMatchObject([
       { err: { code: '57P01' }, state: 'idle', reqId: undefined },
-      'postgres connection errored; pool discarded it',
+      DROPPED,
     ]);
     expect(report).toHaveBeenCalledOnce();
     expect(report.mock.calls[0]).toMatchObject([
@@ -124,10 +128,10 @@ describe('postgres connection errors', () => {
 
     // Drizzle's rollback on the dead connection throws, masking the drop.
     await expect(transaction).rejects.toThrow('Failed query: rollback');
-    expect(warn).toHaveBeenCalledOnce();
-    expect(warn.mock.calls[0]).toMatchObject([
+    expect(warnings(DROPPED)).toHaveLength(1);
+    expect(warnings(DROPPED)[0]).toMatchObject([
       { state: 'checkedOut', reqId: 'req-checked-out' },
-      'postgres connection errored; pool discarded it',
+      DROPPED,
     ]);
     expect(report).toHaveBeenCalledOnce();
     expect(report.mock.calls[0]?.[1]).toMatchObject({
@@ -153,8 +157,8 @@ describe('postgres connection errors', () => {
 
     await expect(transaction).rejects.toThrow('Failed query: rollback');
     await newestClientEnded;
-    expect(warn).toHaveBeenCalledOnce();
-    expect(warn.mock.calls[0]?.[0]).toMatchObject({
+    expect(warnings(DROPPED)).toHaveLength(1);
+    expect(warnings(DROPPED)[0]?.[0]).toMatchObject({
       state: 'checkedOut',
       reqId: 'req-mid-query',
     });
@@ -178,7 +182,7 @@ describe('postgres connection errors', () => {
     await newestClientEnded;
     // pool.query releases the client with the query's error and ends it
     // itself, so pg never emits 'error': the failed query is the only signal.
-    expect(warn).not.toHaveBeenCalled();
+    expect(warnings(DROPPED)).toHaveLength(0);
     await expectPoolRecovered();
   });
 
@@ -220,11 +224,69 @@ describe('postgres connection errors', () => {
 
     await first;
     await expect(second).rejects.toThrow('Failed query: rollback');
-    expect(warn).toHaveBeenCalledOnce();
-    expect(warn.mock.calls[0]?.[0]).toMatchObject({
+    expect(warnings(DROPPED)).toHaveLength(1);
+    expect(warnings(DROPPED)[0]?.[0]).toMatchObject({
       state: 'checkedOut',
       reqId: 'req-borrowing',
     });
     await expectPoolRecovered();
+  });
+
+  it('logs a checkout that queued behind a busy connection, with the waiting request', async () => {
+    const { db } = requireTestDb();
+    const withTransaction = makeWithTransaction(db);
+
+    let markHolding = (): void => undefined;
+    const holding = new Promise<void>((resolve) => {
+      markHolding = resolve;
+    });
+    const holder = requests.run('req-holding', () =>
+      withTransaction(async (tx) => {
+        await tx.execute(sql`select 1`);
+        markHolding();
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }),
+    );
+    await holding;
+    const waiter = requests.run('req-waiting', () =>
+      withTransaction(async (tx) => {
+        await tx.execute(sql`select 1`);
+      }),
+    );
+
+    await Promise.all([holder, waiter]);
+    expect(warnings(QUEUED)).toHaveLength(1);
+    expect(warnings(QUEUED)[0]?.[0]).toMatchObject({
+      reqId: 'req-waiting',
+      timedOut: false,
+      waitingCount: 0,
+    });
+    const logged = warnings(QUEUED)[0]?.[0] as { waitedMs: number };
+    expect(logged.waitedMs).toBeGreaterThanOrEqual(100);
+  });
+
+  it('logs queueing on a warm pool when requests arrive together, as a tRPC batch does', async () => {
+    const { db } = requireTestDb();
+    const withTransaction = makeWithTransaction(db);
+    // Leave the pool's only connection open and idle.
+    await expectPoolRecovered();
+
+    // Both ask in the same tick: the first gets the idle connection, the
+    // second waits for it.
+    const first = requests.run('req-first', () =>
+      withTransaction(async (tx) => {
+        await tx.execute(sql`select 1`);
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }),
+    );
+    const second = requests.run('req-second', () =>
+      withTransaction(async (tx) => {
+        await tx.execute(sql`select 1`);
+      }),
+    );
+
+    await Promise.all([first, second]);
+    expect(warnings(QUEUED)).toHaveLength(1);
+    expect(warnings(QUEUED)[0]?.[0]).toMatchObject({ reqId: 'req-second' });
   });
 });

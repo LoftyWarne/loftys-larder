@@ -9,10 +9,29 @@ import {
   type WithTransaction,
 } from './withTransaction.ts';
 
-// Pool max committed at 10 in docs/measurements.md (FEAT-08). Revisit triggers
-// in DEC-71. `min` left at pg-pool's default (0) so cold-start cost stays on
+// Sized to the Postgres machine's memory, not to request concurrency: the
+// planner's batch alone would fill 10, and 10 per app machine overran a 256 MB
+// Postgres. Numbers and revisit triggers in docs/measurements.md (2026-11-29)
+// and DEC-71. `min` stays at pg-pool's default (0) so cold-start cost stays on
 // the Node + Fastify boot path (cross-cutting concern #18).
-const POOL_MAX = 10;
+const POOL_MAX = 4;
+
+// pg-pool otherwise queues a checkout forever. When Postgres stalls, requests
+// would hang until Fly or Cloudflare gives up; this fails them with a clear
+// error instead.
+const CONNECTION_WAIT_MS = 5_000;
+
+// Queries take milliseconds, so a checkout queued this long means the pool is
+// too small for the load or Postgres is slowing down.
+const SLOW_CHECKOUT_MS = 100;
+
+export function poolOptions(connectionString: string): pg.PoolConfig {
+  return {
+    connectionString,
+    max: POOL_MAX,
+    connectionTimeoutMillis: CONNECTION_WAIT_MS,
+  };
+}
 
 type Schema = typeof schema;
 
@@ -31,15 +50,12 @@ let singleton: DbSingleton | undefined;
 // set, and the pool only opens when something actually wants the singleton.
 export function getDb(
   log: Pick<FastifyBaseLogger, 'warn'>,
-  options: Omit<ConnectionErrorHooks, 'log'> = {},
+  options: Omit<ConnectionWatchHooks, 'log'> = {},
 ): DbSingleton {
   if (singleton) return singleton;
   const config = loadConfig();
-  const pool = new pg.Pool({
-    connectionString: config.DATABASE_URL,
-    max: POOL_MAX,
-  });
-  watchConnectionErrors(pool, { log, ...options });
+  const pool = new pg.Pool(poolOptions(config.DATABASE_URL));
+  watchConnections(pool, { log, ...options });
   const db = drizzle(pool, { schema, casing: 'snake_case' });
   singleton = { pool, db, withTransaction: makeWithTransaction(db) };
   return singleton;
@@ -62,7 +78,7 @@ type ConnectCallback = (
   done: (release?: unknown) => void,
 ) => void;
 
-export interface ConnectionErrorHooks {
+export interface ConnectionWatchHooks {
   log: Pick<FastifyBaseLogger, 'warn'>;
   report?: (err: Error, context: ConnectionErrorContext) => void;
   currentReqId?: () => string | undefined;
@@ -75,9 +91,9 @@ export interface ConnectionErrorHooks {
 // taking every other in-flight request with it. One listener for the client's
 // whole life covers both states. The query in flight still rejects, so the
 // request fails on its own, and pg-pool discards the dead client on release.
-export function watchConnectionErrors(
+export function watchConnections(
   pool: pg.Pool,
-  hooks: ConnectionErrorHooks,
+  hooks: ConnectionWatchHooks,
 ): void {
   // Present while checked out, holding the borrowing request's reqId.
   const checkedOut = new WeakMap<pg.PoolClient, string | undefined>();
@@ -91,8 +107,30 @@ export function watchConnectionErrors(
   ) => void;
   const borrow = (callback: ConnectCallback): void => {
     const reqId = hooks.currentReqId?.();
+    // A request waits for another to finish when the requests ahead of it
+    // already claim every idle connection and every connection the pool could
+    // still open. pg-pool queues whenever a connection is idle and only hands
+    // it out a tick later, so a tRPC batch's requests, made in one tick, all
+    // still see the same idle and unopened connections.
+    const free = pool.idleCount + pool.options.max - pool.totalCount;
+    const queued = free <= pool.waitingCount;
+    const askedAt = performance.now();
     connect((err, client, done) => {
       if (client) checkedOut.set(client, reqId);
+      const waitedMs = Math.round(performance.now() - askedAt);
+      if (queued && waitedMs >= SLOW_CHECKOUT_MS) {
+        hooks.log.warn(
+          {
+            waitedMs,
+            reqId,
+            timedOut: !client,
+            totalCount: pool.totalCount,
+            idleCount: pool.idleCount,
+            waitingCount: pool.waitingCount,
+          },
+          'postgres checkout queued; pool was full',
+        );
+      }
       callback(err, client, done);
     });
   };

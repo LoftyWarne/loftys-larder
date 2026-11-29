@@ -26,8 +26,10 @@ import { TRUSTED_PROXIES } from './plugins/trusted-proxies.ts';
 import type { TRPCError } from '@trpc/server';
 import {
   captureException,
+  currentSentryReqId,
   initSentry,
   registerSentryHooks,
+  reportPostgresConnectionError,
   shouldReportToSentry,
 } from './plugins/sentry.ts';
 import { registerHealth } from './routes/health.ts';
@@ -113,7 +115,17 @@ export async function buildAppWithLogger(
 
   await registerSecurity(app, config);
 
-  const db = options.db ?? getDb(app.log).db;
+  const db =
+    options.db ??
+    getDb(
+      app.log,
+      sentryEnabled
+        ? {
+            report: reportPostgresConnectionError,
+            currentReqId: currentSentryReqId,
+          }
+        : {},
+    ).db;
   app.decorate('db', db);
   const cloudinary = {
     cloudName: config.CLOUDINARY_CLOUD_NAME,

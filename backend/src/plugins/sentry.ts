@@ -4,6 +4,7 @@ import type { TRPCError } from '@trpc/server';
 import { getHTTPStatusCodeFromError } from '@trpc/server/http';
 import { scrubPii } from '../../../shared/src/index.ts';
 import type { Config } from '../config.ts';
+import type { ConnectionErrorContext } from '../db/index.ts';
 
 // Backend Sentry wiring (DEC-76 / FEAT-45). Init is best-effort: a missing
 // DSN no-ops the SDK without aborting boot — Sentry is observability, not
@@ -96,6 +97,39 @@ export function shouldReportFastifyError(error: Error): boolean {
 // >5-errors/5-min alert (DEC-78).
 export function shouldReportToSentry(error: TRPCError): boolean {
   return getHTTPStatusCodeFromError(error) >= 500;
+}
+
+// The reqId `registerSentryHooks` tags on the request's isolation scope, read
+// back so the database layer can say which request held a connection.
+export function currentSentryReqId(
+  getIsolationScope: typeof Sentry.getIsolationScope = Sentry.getIsolationScope,
+): string | undefined {
+  const reqId = getIsolationScope().getScopeData().tags.reqId;
+  return typeof reqId === 'string' ? reqId : undefined;
+}
+
+// A dropped Postgres connection no longer crashes the process, so this
+// warning is what makes it visible in Sentry. reqId is always set because the
+// socket callback can run in the scope of whichever request opened the
+// connection, and an inherited tag would name the wrong request.
+export function reportPostgresConnectionError(
+  err: Error,
+  context: ConnectionErrorContext,
+  capture: typeof Sentry.captureException = Sentry.captureException,
+): void {
+  capture(err, {
+    level: 'warning',
+    tags: {
+      source: 'postgres-pool',
+      pgConnectionState: context.state,
+      reqId: context.reqId ?? 'none',
+    },
+    extra: {
+      totalCount: context.totalCount,
+      idleCount: context.idleCount,
+      waitingCount: context.waitingCount,
+    },
+  });
 }
 
 export { captureException } from '@sentry/node';

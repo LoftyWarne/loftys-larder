@@ -5,9 +5,12 @@ import Fastify, {
   type FastifyRequest,
 } from 'fastify';
 import { TRPCError } from '@trpc/server';
+import type * as Sentry from '@sentry/node';
 import {
+  currentSentryReqId,
   initSentry,
   registerSentryHooks,
+  reportPostgresConnectionError,
   shouldReportFastifyError,
   shouldReportToSentry,
 } from '../src/plugins/sentry.ts';
@@ -302,5 +305,56 @@ describe('shouldReportToSentry', () => {
     'CLIENT_CLOSED_REQUEST',
   ] as const)('skips the client error %s (4xx)', (code) => {
     expect(shouldReportToSentry(new TRPCError({ code }))).toBe(false);
+  });
+});
+
+describe('currentSentryReqId', () => {
+  function scopeWithTags(tags: Record<string, unknown>) {
+    return (() => ({
+      getScopeData: () => ({ tags }),
+    })) as unknown as typeof Sentry.getIsolationScope;
+  }
+
+  it('reads the reqId tagged on the current isolation scope', () => {
+    expect(currentSentryReqId(scopeWithTags({ reqId: 'req-1' }))).toBe('req-1');
+  });
+
+  it('is undefined outside a tagged request', () => {
+    expect(currentSentryReqId(scopeWithTags({}))).toBeUndefined();
+  });
+});
+
+describe('reportPostgresConnectionError', () => {
+  const counts = { totalCount: 2, idleCount: 1, waitingCount: 0 };
+
+  it('reports a warning tagged with the request holding the connection', () => {
+    const capture = vi.fn();
+    const err = new Error('Connection terminated unexpectedly');
+    reportPostgresConnectionError(
+      err,
+      { state: 'checkedOut', reqId: 'req-1', ...counts },
+      capture,
+    );
+    expect(capture).toHaveBeenCalledWith(err, {
+      level: 'warning',
+      tags: {
+        source: 'postgres-pool',
+        pgConnectionState: 'checkedOut',
+        reqId: 'req-1',
+      },
+      extra: counts,
+    });
+  });
+
+  it('tags an idle connection with no request so a stale reqId cannot leak in', () => {
+    const capture = vi.fn();
+    reportPostgresConnectionError(
+      new Error('terminating connection due to administrator command'),
+      { state: 'idle', reqId: undefined, ...counts },
+      capture,
+    );
+    expect(capture.mock.calls[0]?.[1]).toMatchObject({
+      tags: { pgConnectionState: 'idle', reqId: 'none' },
+    });
   });
 });

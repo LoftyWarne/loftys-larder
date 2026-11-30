@@ -103,9 +103,8 @@ export interface ReviewPlanSlot {
   reason: string | null;
   // Swap is offered on any slot that isn't fixed and has someone eating.
   canSwap: boolean;
-  // Suggest again is offered on any slot that isn't fixed.
+  // So is Suggest again: nothing is cooked where nobody eats.
   canSuggestAgain: boolean;
-  suggestedAgain: boolean;
 }
 
 export function slotKey(date: string, occasionId: number): string {
@@ -168,9 +167,9 @@ export function headcount(attendance: Attendance): number {
 
 export const NOBODY_EATING: Attendance = { dinerUserIds: [], guestCount: 0 };
 
-// A recipe can't be fixed where nobody eats: it would be neither prepared nor
-// eaten. A Batch can: it's cooked there for later.
-export function canFixRecipe(attendance: Attendance): boolean {
+// Nothing is cooked where nobody eats, so a recipe or Batch can't be fixed
+// there.
+export function canFixDish(attendance: Attendance): boolean {
   return headcount(attendance) > 0;
 }
 
@@ -210,7 +209,8 @@ export function invalidBatches(
 }
 
 // Keeps the Fixed meals the plan can still hold, after a change to the dates
-// or attendance: those in the range, and a recipe only where someone eats. A
+// or attendance: those in the range, and a recipe or Batch only where someone
+// eats. A
 // Batch that no longer cooks enough for its slot is kept, so step 3 can ask
 // for more portions rather than lose the recipe. Returns the same map when
 // nothing changed.
@@ -227,7 +227,12 @@ export function pruneFixedMeals(
       slot.date,
       slot.occasionId,
     );
-    if (choice.kind === 'recipe' && !canFixRecipe(attendance)) continue;
+    if (
+      (choice.kind === 'recipe' || choice.kind === 'batch') &&
+      !canFixDish(attendance)
+    ) {
+      continue;
+    }
     next.set(slot.key, choice);
   }
   return next.size === inputs.fixed.size ? inputs.fixed : next;
@@ -363,8 +368,8 @@ export function rerunReview(
 
 // Suggest again's new suggestion replaces the slot's, whatever the cook had
 // done with it, and becomes the one "Another go" sends back and restore puts
-// back. A slot the proposal dropped (empty where people eat) that now has a
-// dish no longer counts as dropped.
+// back. A slot the proposal dropped that now has a dish no longer counts as
+// dropped.
 export function applySlotSuggestion(
   review: ReviewState,
   key: string,
@@ -379,9 +384,7 @@ export function applySlotSuggestion(
     suggestedRecipeIds: withRecipeIds(slot.suggestedRecipeIds, suggestion),
     suggestedAgain: true,
   });
-  const filledDropped =
-    !hasDish(slot.suggestion) &&
-    suggestion.items.some((item) => item.eaten > 0);
+  const filledDropped = !hasDish(slot.suggestion) && hasDish(suggestion);
   return {
     ...review,
     slots,
@@ -467,15 +470,14 @@ const EMPTY_CONTENT: SlotContent = {
   items: [],
 };
 
-// A recipe the cook chose eats the slot's headcount. A Batch cooks more, and
-// where nobody eats it's prepared-only on an otherwise empty slot (DEC-91).
+// A recipe the cook chose eats the slot's headcount. A Batch cooks more.
 function recipeContent(
   recipe: RecipeChoice,
   eaten: number,
   prepared = eaten,
 ): SlotContent {
   return {
-    slotType: eaten > 0 ? 'recipe' : 'empty',
+    slotType: 'recipe',
     leftoversSource: null,
     items: [
       {
@@ -597,8 +599,7 @@ export function reviewPlanSlots(
         kind,
         reason,
         canSwap: kind !== 'fixed' && eaten > 0,
-        canSuggestAgain: kind !== 'fixed',
-        suggestedAgain: reviewed?.suggestedAgain ?? false,
+        canSuggestAgain: kind !== 'fixed' && eaten > 0,
       };
     },
   );

@@ -22,6 +22,7 @@ import {
   slotKey,
   startReview,
   wizardSlots,
+  type FixedChoice,
   type RecipeChoice,
   type WizardInputs,
 } from './plan-wizard.ts';
@@ -128,16 +129,18 @@ describe('who’s eating', () => {
     });
   });
 
-  it('drops a recipe Fixed meal where nobody eats any more', () => {
-    const fixed = new Map([
-      [slotKey(MON, LUNCH.id), { kind: 'recipe' as const, recipe: ROAST }],
-      [slotKey(MON, DINNER.id), { kind: 'takeaway' as const }],
+  it('drops a recipe or Batch Fixed meal where nobody eats any more', () => {
+    const fixed = new Map<string, FixedChoice>([
+      [slotKey(MON, LUNCH.id), { kind: 'recipe', recipe: ROAST }],
+      [slotKey(MON, DINNER.id), { kind: 'takeaway' }],
+      [slotKey(TUE, LUNCH.id), { kind: 'batch', recipe: ROAST, portions: 4 }],
     ]);
     const attendance = {
       ...defaultAttendance(['ann']),
       bySlot: new Map([
         [slotKey(MON, LUNCH.id), { dinerUserIds: [], guestCount: 0 }],
         [slotKey(MON, DINNER.id), { dinerUserIds: [], guestCount: 0 }],
+        [slotKey(TUE, LUNCH.id), { dinerUserIds: [], guestCount: 0 }],
       ]),
     };
     const pruned = pruneFixedMeals(
@@ -428,9 +431,7 @@ describe('suggesting again for one slot', () => {
     expect(slots[2]).toMatchObject({
       kind: 'suggested',
       reason: 'Fresher',
-      suggestedAgain: true,
     });
-    expect(slots[1]?.suggestedAgain).toBe(false);
     expect(
       buildProposeSlotInput(withFixed, review, key).avoidRecipeIds,
     ).toEqual([2, 5, 6]);
@@ -473,7 +474,7 @@ describe('suggesting again for one slot', () => {
     );
   });
 
-  it('offers Suggest again on every slot that isn’t fixed, even where nobody eats', () => {
+  it('offers Suggest again and Swap only where a slot isn’t fixed and someone eats', () => {
     const nobodyAtTueDinner = inputs({
       ...withFixed,
       attendance: {
@@ -488,9 +489,14 @@ describe('suggesting again for one slot', () => {
       false,
       true,
       true,
-      true,
+      false,
     ]);
-    expect(slots[3]?.canSwap).toBe(false);
+    expect(slots.map((entry) => entry.canSwap)).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
   });
 
   it('stops counting a dropped slot once Suggest again fills it', () => {
@@ -509,22 +515,6 @@ describe('suggesting again for one slot', () => {
       suggestion(TUE, DINNER.id, 6),
     );
     expect(review.dropped).toBe(0);
-  });
-
-  it('keeps the dropped count for a prepared-only Batch where nobody eats', () => {
-    const batch: ProposedSlot = {
-      ...suggestion(TUE, DINNER.id, 6),
-      slotType: 'empty',
-    };
-    const onlyItem = batch.items[0];
-    if (!onlyItem) throw new Error('no item');
-    batch.items = [{ ...onlyItem, prepared: 4, eaten: 0 }];
-    const review = applySlotSuggestion(
-      startReview({ ...proposal(first.slots), dropped: 1 }),
-      slotKey(TUE, DINNER.id),
-      batch,
-    );
-    expect(review.dropped).toBe(1);
   });
 
   it('counts each slot suggested again once', () => {
@@ -657,12 +647,6 @@ describe('batch cooking', () => {
     baseRecipeId: null,
   };
   const WED = '2026-11-04';
-  const nobodyAtMonLunch = {
-    ...defaultAttendance(['ann', 'bo']),
-    bySlot: new Map([
-      [slotKey(MON, LUNCH.id), { dinerUserIds: [], guestCount: 0 }],
-    ]),
-  };
 
   function batchAt(
     key: string,
@@ -710,23 +694,6 @@ describe('batch cooking', () => {
     });
   });
 
-  it('makes a Batch Fixed meal where nobody eats prepared-only', () => {
-    const slots = reviewPlanSlots(
-      inputs({
-        attendance: nobodyAtMonLunch,
-        fixed: batchAt(slotKey(MON, LUNCH.id), 4),
-      }),
-      startReview(proposal([])),
-    );
-    expect(slots[0]).toMatchObject({
-      kind: 'fixed',
-      slot: {
-        slotType: 'empty',
-        items: [{ recipeName: 'Keema', prepared: 4, eaten: 0 }],
-      },
-    });
-  });
-
   it('refuses a Batch with fewer portions than its slot’s headcount', () => {
     const two = { dinerUserIds: ['ann', 'bo'], guestCount: 0 };
     expect(batchPortionsError(1, two)).toBe(
@@ -736,9 +703,9 @@ describe('batch cooking', () => {
     expect(batchPortionsError(2.5, two)).not.toBeNull();
     expect(batchPortionsError(51, two)).toBe('Cook at most 50 portions.');
     expect(batchPortionsError(2, two)).toBeNull();
-    expect(batchPortionsError(0, { dinerUserIds: [], guestCount: 0 })).toBe(
-      'Cook at least 1 portion.',
-    );
+    expect(
+      batchPortionsError(0, { dinerUserIds: ['ann'], guestCount: 0 }),
+    ).toBe('Cook at least 1 portion.');
     expect(
       invalidBatches(
         {
@@ -862,21 +829,6 @@ describe('batch cooking', () => {
         ['recipe', null, [[3, 2, 2]]],
         ['leftovers', 'plan_meal', [[KEEMA.id, 0, 2]]],
       ]);
-    });
-  });
-
-  it('applies a prepared-only Batch on an otherwise empty slot', () => {
-    const input = buildApplyInput(
-      inputs({
-        attendance: nobodyAtMonLunch,
-        fixed: batchAt(slotKey(MON, LUNCH.id), 4),
-      }),
-      startReview(proposal([])),
-    );
-    expect(input.slots[0]).toMatchObject({
-      slotType: 'empty',
-      items: [{ recipeId: KEEMA.id, prepared: 4, eaten: 0, sortOrder: 0 }],
-      dinerUserIds: [],
     });
   });
 });

@@ -2,7 +2,6 @@ import { TRPCError } from '@trpc/server';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 
 import {
-  compareSlotOrder,
   proposePlanInputSchema,
   proposePlanResultSchema,
   proposeSlotInputSchema,
@@ -102,23 +101,11 @@ export const planProposalsRouter = router({
       );
       const slots = slotContexts(input.slots, request.slots);
       // Nothing to ask the model when every slot is fixed or has nobody
-      // eating, unless an open slot nobody eats at could cook a fixed
-      // variation's base before it's needed.
+      // eating: a slot nobody eats at stays empty.
       const needsDish = slots.some(
         (slot) => slot.fixed === null && slot.headcount > 0,
       );
-      const canCookBase = request.basesToCook.some(({ neededBy }) =>
-        slots.some(
-          (slot) =>
-            slot.fixed === null &&
-            slot.headcount === 0 &&
-            compareSlotOrder(
-              { date: slot.date, occasionName: slot.occasion },
-              { date: neededBy.date, occasionName: neededBy.occasion },
-            ) < 0,
-        ),
-      );
-      if (!needsDish && !canCookBase) {
+      if (!needsDish) {
         return await withDishDetails(ctx.db, {
           slots: slots.filter((slot) => slot.fixed === null).map(emptySlot),
           summary: '',
@@ -182,10 +169,11 @@ export const planProposalsRouter = router({
           slot.date === input.target.date &&
           slot.occasionId === input.target.occasionId,
       );
-      if (target?.fixed !== null) {
+      if (target?.fixed !== null || target.headcount === 0) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
-          message: 'The slot to suggest for must be in the plan and not fixed',
+          message:
+            'The slot to suggest for must be in the plan, not fixed, and have someone eating',
         });
       }
 
@@ -283,6 +271,14 @@ async function checkPlanInput(
           code: 'SLOT_RECIPE_NOT_PICKABLE',
           recipeId: fixed.recipeId,
         },
+      });
+    }
+    // A recipe or Batch is only fixed where people eat: the wizard never
+    // cooks where nobody eats.
+    if (slotHeadcount(slot) === 0) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: 'A recipe or batch is fixed at a slot where nobody eats',
       });
     }
     // People eating at a Batch's slot eat it there.

@@ -12,11 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog.tsx';
 import { formatLongDayLabel } from '@/lib/date-utils.ts';
-import {
-  headcount,
-  type RecipeChoice,
-  type ReviewPlanSlot,
-} from '@/lib/plan-wizard.ts';
+import type { RecipeChoice, ReviewPlanSlot } from '@/lib/plan-wizard.ts';
 
 // What Plan Review offers for one slot: swap, suggest again, discard or
 // restore. Anything else is done in the planner after Apply.
@@ -74,12 +70,6 @@ function ReviewSlotActions({
   const { slot, kind } = reviewSlot;
   const dish = slot.items[0]?.recipeName;
   const canRestore = kind === 'swapped' || kind === 'discarded';
-  // Only where nobody eats: an empty slot where people eat was dropped.
-  const nothingToCook =
-    kind === 'unfilled' &&
-    reviewSlot.suggestedAgain &&
-    headcount(slot) === 0 &&
-    !suggestPending;
 
   return (
     <>
@@ -87,12 +77,7 @@ function ReviewSlotActions({
         <DialogTitle>
           {slot.occasionName}, {formatLongDayLabel(slot.date)}
         </DialogTitle>
-        <DialogDescription>
-          {dish ??
-            (nothingToCook
-              ? 'Nobody eats here, and nothing’s worth cooking ahead.'
-              : 'Nothing planned here.')}
-        </DialogDescription>
+        <DialogDescription>{dish ?? 'Nothing planned here.'}</DialogDescription>
       </DialogHeader>
       <ReviewSlotNote kind={kind} reason={reviewSlot.reason} />
       {swapping && !suggestPending && (

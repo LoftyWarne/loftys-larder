@@ -3434,7 +3434,7 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 - [ ] `propose` returns a proposal for every slot that isn't fixed, and nothing for fixed slots. It writes nothing
 - [ ] Every proposed recipe is pickable and in the household (DEC-17, cross-cutting #5). A soft-deleted recipe, or one from outside the household, is dropped by the normaliser
 - [ ] Each proposed recipe slot has exactly one dish, with `prepared = eaten =` the slot's headcount. FEAT-76 relaxes this to allow extra portions
-- [ ] A slot with headcount 0 is left empty. FEAT-76 relaxes this to allow a prepared-only batch
+- [ ] A slot with headcount 0 is left empty
 - [ ] No proposal is eat out, takeaway or leftovers. Batch cooking arrives in FEAT-76
 - [ ] A slot the normaliser can't use is returned empty and counted in `dropped`. Other slots are unaffected
 - [ ] Reasons are plain text of at most 120 characters. The summary is plain text of at most 300 characters. Markdown is stripped
@@ -3576,7 +3576,7 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 ### FEAT-76 — Batch cooking in Plan Proposals: Batches, leftovers, and the wizard's entry
 
-**Goal:** Plan Proposals plan batch cooking. A cook can fix a Batch, and the model plans meals that use it up. The model may also propose Batches of its own, `plan_meal` leftovers slots that eat them, and Batches cooked at slots where nobody eats. Review shows the planner's usual balance warnings. The plans page gets its "Plan with AI" entry, so the wizard goes live with batch cooking. (DEC-117, DEC-88, DEC-90, DEC-91)
+**Goal:** Plan Proposals plan batch cooking. A cook can fix a Batch, and the model plans meals that use it up. The model may also propose Batches of its own, and `plan_meal` leftovers slots that eat them. Review shows the planner's usual balance warnings. The plans page gets its "Plan with AI" entry, so the wizard goes live with batch cooking. (DEC-117, DEC-88, DEC-90, DEC-91)
 
 **Estimate:** 1.5–2 days. **Depends on:** FEAT-74, FEAT-75. **Enables:** none specifically.
 
@@ -3590,7 +3590,7 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 **Acceptance criteria:**
 - [ ] **The entry:** the plans page has a "Plan with AI" entry beside the new-plan action. It's off while offline, as is asking for a proposal
 - [ ] **A Batch Fixed meal:** step 3 can fix a slot to a Batch, meaning a recipe and the total number of portions to cook (`prepared = portions`). The model plans meals that eat it within the plan and never changes it
-  - [ ] If people are eating at that slot, they eat the Batch there (`eaten =` headcount). At a slot where nobody eats, it's prepared-only (`eaten = 0`)
+  - [ ] The people eating at that slot eat the Batch there (`eaten =` headcount). A Batch can't be fixed where nobody eats (amended 2026-11-30, DEC-117)
   - [ ] A Batch with fewer portions than its slot's headcount is refused at step 3
 - [ ] **Proposed Batches:** the model may propose a dish with `prepared > eaten`, whose surplus is eaten at later slots in the plan
 - [ ] **Leftovers slots:**
@@ -3598,7 +3598,7 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
   - [ ] Its recipe must be prepared at an earlier slot in the plan, or by a batch Fixed meal. The normaliser drops one that isn't
 - [ ] **Serving variations:** the model may propose a serving variation whose base is cooked earlier in the plan
 - [ ] **A fixed serving variation:** the request marks its base, and the prompt asks the model to cook a Batch of that base earlier in the plan where it can. If it doesn't, review shows the shortfall, and Apply isn't blocked
-- [ ] **Headcount-0 slots:** at a slot where nobody eats, the model may propose a prepared-only batch (`eaten = 0`) on an otherwise empty slot. Otherwise the slot stays empty
+- [ ] **Headcount-0 slots:** a slot where nobody eats stays empty. The model never proposes a Batch there (amended 2026-11-30, DEC-117)
 - [ ] **Item rules:** every proposed item follows DEC-91's rules. Eat out, takeaway and `takeaway` / `other` leftovers are never proposed
 - [ ] **Warnings in review:** shortfalls and "left in plan" amounts are worked out by `deriveBaseBalances` over the proposal as it stands, show as on the planner, and update after every swap, discard, restore or suggest again. A shortfall never blocks Apply
 - [ ] **Applying:** Batch Fixed meals, proposed Batches and leftovers slots are written as the planner writes them. The shopping list for the applied plan provisions every `prepared` portion
@@ -3618,9 +3618,9 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 **Definition of done:**
 - Tests cover:
   - the entry, and its offline state
-  - the Batch Fixed meal: eaten at its slot, prepared-only at headcount 0, and refused below the headcount
+  - the Batch Fixed meal: eaten at its slot, and refused below the headcount or at headcount 0
   - a fixed variation's base marked in the request
-  - each normaliser rule for proposed Batches, leftovers, variations and headcount-0 Batches
+  - each normaliser rule for proposed Batches, leftovers and variations, and headcount-0 slots left empty
   - balances over a proposal, and their updates after edits
   - Apply writing each kind
   - the applied plan's shopping list

@@ -140,8 +140,7 @@ export function PlanReview({
     setSuggestError(null);
   }
 
-  // Replaces only this slot. The dialog stays open when the answer is that
-  // nothing's worth cooking where nobody eats, so the cook sees why.
+  // Replaces only this slot.
   async function suggestAgain(key: string) {
     setSuggestError(null);
     let result;
@@ -154,7 +153,7 @@ export function PlanReview({
       return;
     }
     onReviewChange(applySlotSuggestion(review, key, result.slot));
-    if (result.slot.items.length > 0) setOpenKey(null);
+    setOpenKey(null);
   }
 
   return (
@@ -221,7 +220,8 @@ export function PlanReview({
         }}
         onSlotClick={(slot) => {
           const entry = byId.get(slot.id);
-          if (busy || !entry || entry.kind === 'fixed') return;
+          // A fixed slot, or one nobody eats at, has nothing to change.
+          if (busy || !entry?.canSuggestAgain) return;
           openSlotAt(slotKey(slot.date, slot.occasionId));
         }}
       />

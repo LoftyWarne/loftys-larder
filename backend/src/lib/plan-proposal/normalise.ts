@@ -20,8 +20,8 @@ import type { HeldDishes } from './request.ts';
 //     household, eaten by its headcount, or is emptied and counted in
 //     `dropped`. A "cook" dish cooks at least the headcount; a "leftovers"
 //     dish (`plan_meal`, DEC-90) eats a recipe cooked at an earlier slot;
-//   - a slot nobody eats at may cook a Batch for later (prepared-only,
-//     DEC-91). Anything else there is ignored and the slot stays empty;
+//   - a slot nobody eats at stays empty, whatever the reply gives it: the
+//     wizard never cooks there;
 //   - a "storage" dish (Leftovers from Storage, DEC-118) eats a dish held in
 //     storage, soft-deleted or not, and a cooked Variation may take its base
 //     from storage. Either is dropped unless enough is held, counting what
@@ -145,8 +145,7 @@ export interface SlotSuggestionContext {
 
 // Suggest again for one slot, by the same rules as a whole plan's slot. A
 // recipe already suggested there is refused while the library has any other
-// pickable recipe. Null means "try again": only a slot nobody eats at may come
-// back empty, and only when the planner said so.
+// pickable recipe. Null means "try again".
 export function normaliseSlotSuggestion(
   candidate: unknown,
   context: SlotSuggestionContext,
@@ -155,7 +154,6 @@ export function normaliseSlotSuggestion(
   if (!parsed.success) return null;
   const { slot } = context;
   const dish = parsed.data.dish;
-  if (dish === null) return slot.headcount === 0 ? emptySlot(slot) : null;
   if (
     context.avoidRecipeIds.has(dish.recipeId) &&
     [...context.pickableRecipeIds].some((id) => !context.avoidRecipeIds.has(id))
@@ -273,9 +271,9 @@ function walkOrder(
 // The recipe a Fixed meal cooks, if any.
 function fixedRecipeCooked(slot: ProposalSlotContext): number | null {
   const fixed = slot.fixed;
-  if (fixed?.kind === 'batch') return fixed.recipeId;
-  if (fixed?.kind === 'recipe' && slot.headcount > 0) return fixed.recipeId;
-  return null;
+  return fixed?.kind === 'batch' || fixed?.kind === 'recipe'
+    ? fixed.recipeId
+    : null;
 }
 
 function normaliseEntry(
@@ -294,10 +292,11 @@ function normaliseEntry(
     reason,
   };
   const { headcount } = slot;
+  if (headcount === 0) return null;
   const left = (recipeId: number, pool: ReadonlyMap<number, number>): number =>
     (pool.get(recipeId) ?? 0) - (rules.taken.get(recipeId) ?? 0);
   if (entry.kind === 'storage') {
-    if (headcount === 0 || left(entry.recipeId, rules.held.dish) < headcount) {
+    if (left(entry.recipeId, rules.held.dish) < headcount) {
       return null;
     }
     return {
@@ -316,7 +315,7 @@ function normaliseEntry(
   }
   if (!rules.pickableRecipeIds.has(entry.recipeId)) return null;
   if (entry.kind === 'leftovers') {
-    if (headcount === 0 || !rules.cookedEarlier.has(entry.recipeId)) {
+    if (!rules.cookedEarlier.has(entry.recipeId)) {
       return null;
     }
     return {
@@ -328,11 +327,7 @@ function normaliseEntry(
   }
   const prepared = entry.prepared;
   const cap = Math.max(MEAL_PLAN_BATCH_MAX_PORTIONS, headcount);
-  if (
-    !Number.isInteger(prepared) ||
-    prepared < Math.max(headcount, 1) ||
-    prepared > cap
-  ) {
+  if (!Number.isInteger(prepared) || prepared < headcount || prepared > cap) {
     return null;
   }
   // Only a Variation has a base to take; the flag means nothing elsewhere.
@@ -344,7 +339,7 @@ function normaliseEntry(
   }
   return {
     ...base,
-    slotType: headcount === 0 ? 'empty' : 'recipe',
+    slotType: 'recipe',
     leftoversSource: null,
     items: [
       {

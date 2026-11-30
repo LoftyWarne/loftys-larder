@@ -302,35 +302,8 @@ describe('normalisePlanProposal', () => {
       expect(proposal?.dropped).toBe(1);
     });
 
-    it('keeps a prepared-only Batch where nobody eats, on an otherwise empty slot', () => {
-      const proposal = normalisePlanProposal(
-        {
-          slots: [
-            entry('2026-11-01', 'Dinner', 10, {
-              prepared: 8,
-              reason: 'A Sunday cook-up.',
-            }),
-            entry('2026-11-02', 'Dinner', 11),
-          ],
-          summary: '',
-        },
-        context([
-          slot('2026-11-01', DINNER, { headcount: 0 }),
-          slot('2026-11-02', DINNER),
-        ]),
-      );
-      expect(proposal?.slots[0]).toEqual({
-        date: '2026-11-01',
-        occasionId: DINNER,
-        slotType: 'empty',
-        leftoversSource: null,
-        items: [{ recipeId: 10, prepared: 8, eaten: 0 }],
-        reason: 'A Sunday cook-up.',
-      });
-      expect(proposal?.dropped).toBe(0);
-    });
-
     it.each([
+      ['a Batch', { prepared: 8 }],
       ['a leftovers dish', { kind: 'leftovers' as const }],
       ['a Batch of no portions', { prepared: 0 }],
     ])(
@@ -349,9 +322,13 @@ describe('normalisePlanProposal', () => {
             slot('2026-11-01', DINNER, { headcount: 0 }),
           ]),
         );
-        expect(proposal?.slots[1]).toMatchObject({
+        expect(proposal?.slots[1]).toEqual({
+          date: '2026-11-01',
+          occasionId: DINNER,
           slotType: 'empty',
+          leftoversSource: null,
           items: [],
+          reason: null,
         });
         expect(proposal?.dropped).toBe(0);
       },
@@ -379,23 +356,6 @@ describe('normalisePlanProposal', () => {
         items: [{ recipeId: 10, prepared: 0, eaten: 3 }],
       });
       expect(proposal?.dropped).toBe(0);
-    });
-
-    it('keeps a leftover of a Batch cooked where nobody eats', () => {
-      const proposal = normalisePlanProposal(
-        {
-          slots: [
-            entry('2026-11-01', 'Dinner', 10, { prepared: 6 }),
-            entry('2026-11-02', 'Dinner', 10, { kind: 'leftovers' }),
-          ],
-          summary: '',
-        },
-        context([
-          slot('2026-11-01', DINNER, { headcount: 0 }),
-          slot('2026-11-02', DINNER),
-        ]),
-      );
-      expect(proposal?.slots[1]).toMatchObject({ slotType: 'leftovers' });
     });
 
     it.each([
@@ -612,45 +572,22 @@ describe('normaliseSlotSuggestion', () => {
     });
   });
 
-  describe('where nobody eats', () => {
-    const nobody = slot('2026-11-03', DINNER, { headcount: 0 });
-
-    it('keeps a prepared-only Batch on an empty slot', () => {
-      expect(
-        normaliseSlotSuggestion(
-          dish(11, { prepared: 4 }),
-          slotContext({ slot: nobody }),
-        ),
-      ).toMatchObject({
-        slotType: 'empty',
-        items: [{ recipeId: 11, prepared: 4, eaten: 0 }],
-      });
-    });
-
-    it('leaves the slot empty when the planner gives no dish', () => {
-      expect(
-        normaliseSlotSuggestion({ dish: null }, slotContext({ slot: nobody })),
-      ).toEqual({
-        date: '2026-11-03',
-        occasionId: DINNER,
-        slotType: 'empty',
-        leftoversSource: null,
-        items: [],
-        reason: null,
-      });
-    });
-
-    it('tries again for a leftover there', () => {
-      expect(
-        normaliseSlotSuggestion(
-          dish(12, { kind: 'leftovers', prepared: 0 }),
-          slotContext({ slot: nobody, cookedEarlier: new Set([12]) }),
-        ),
-      ).toBeNull();
-    });
+  it.each([
+    ['a Batch', dish(11, { prepared: 4 })],
+    ['a leftover', dish(12, { kind: 'leftovers', prepared: 0 })],
+  ])('tries again for %s where nobody eats', (_label, candidate) => {
+    expect(
+      normaliseSlotSuggestion(
+        candidate,
+        slotContext({
+          slot: slot('2026-11-03', DINNER, { headcount: 0 }),
+          cookedEarlier: new Set([12]),
+        }),
+      ),
+    ).toBeNull();
   });
 
-  it('tries again when no dish comes back where people eat', () => {
+  it('tries again when no dish comes back', () => {
     expect(normaliseSlotSuggestion({ dish: null }, slotContext())).toBeNull();
   });
 });
@@ -661,7 +598,6 @@ describe('cookedBefore', () => {
       slot('2026-11-02', LUNCH, { fixed: { kind: 'recipe', recipeId: 10 } }),
       slot('2026-11-02', DINNER),
       slot('2026-11-03', LUNCH, {
-        headcount: 0,
         fixed: { kind: 'batch', recipeId: 13, portions: 4 },
       }),
       slot('2026-11-03', DINNER),

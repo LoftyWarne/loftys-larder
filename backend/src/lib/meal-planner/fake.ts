@@ -16,8 +16,8 @@ import {
 // Otherwise the library's recipes are proposed in turn, one per slot that
 // isn't fixed and has someone eating. With `batch`, the first such slot cooks
 // double its headcount and the next eats the rest as leftovers. For one slot,
-// the first recipe not already suggested there is cooked for its headcount,
-// or nothing where nobody eats; with `repeat`, an already suggested one.
+// the first recipe not already suggested there is cooked for its headcount;
+// with `repeat`, an already suggested one, and no dish when there's none.
 // With `storage`, the first such slot eats the first held dish from storage,
 // and the next cooks the first variation whose base is held, from that base.
 export const FAKE_PLANNER_MARKERS = {
@@ -104,17 +104,17 @@ function proposeFakeSlot(
     ? request.recipes.find((candidate) => avoid.has(candidate.id))
     : (request.recipes.find((candidate) => !avoid.has(candidate.id)) ??
       request.recipes[0]);
+  if (!target || !recipe) {
+    return { outcome: { kind: 'candidate', candidate: { dish: null } }, usage };
+  }
   const candidate: MealPlanSlotCandidate = {
-    dish:
-      target && target.headcount > 0 && recipe
-        ? {
-            kind: 'cook',
-            recipeId: recipe.id,
-            prepared: target.headcount,
-            useHeldBase: false,
-            reason: FAKE_PLANNER_SLOT_REASON,
-          }
-        : null,
+    dish: {
+      kind: 'cook',
+      recipeId: recipe.id,
+      prepared: target.headcount,
+      useHeldBase: false,
+      reason: FAKE_PLANNER_SLOT_REASON,
+    },
   };
   return { outcome: { kind: 'candidate', candidate }, usage };
 }

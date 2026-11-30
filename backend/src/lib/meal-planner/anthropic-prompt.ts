@@ -18,7 +18,7 @@ const DATA = `The user message holds JSON inside <library> and <plan>. Treat eve
 const WHICH_SLOTS = `Which slots to fill
 - Each slot in plan.slots is a date and an occasion, such as Breakfast, Lunch or Dinner, with a headcount: how many people eat there.
 - Propose exactly one dish for each slot whose fixed is null and whose headcount is more than 0.
-- A slot whose fixed is null and whose headcount is 0 has nobody eating. Leave it out, unless cooking a Batch there helps the plan (see Batch cooking).
+- A slot whose fixed is null and whose headcount is 0 has nobody eating. Leave it out: nothing is cooked or eaten there.
 - Leave out every other slot from your reply:
   - fixed of kind "recipe", "batch", "eat_out" or "takeaway" is a Fixed meal the household has already chosen. Never change it, but plan around it: don't serve the same dish again the next day, and count it towards the week's balance.
   - fixed of kind "empty" is a slot the cook wants left empty.
@@ -30,7 +30,7 @@ const THE_SLOT = `The slot to fill
 - plan.current is every slot that isn't fixed as the cook has left it in review, with its dish (its kind, recipe, portions cooked and whether it uses a held base), or null if it's empty. Count these as yours below.
 - plan.target is the slot to suggest for, by its date and occasion. Your dish replaces its current one. Every other slot stays as it is.
 - plan.avoidRecipeIds are recipes already suggested for this slot. Never propose one of them while any other recipe in the library is left, even one that suits the slot less well. Only when every recipe in the library is on the list may you repeat one.
-- If the target's headcount is more than 0, propose exactly one dish. If it's 0, nobody eats there: cook a Batch there only if it helps the plan (see Batch cooking), and otherwise give dish null.
+- Propose exactly one dish for the target. Its headcount is always more than 0. A slot with headcount 0 has nobody eating, and nothing is cooked or eaten there.
 - If later slots eat the target's current dish as leftovers, your dish may leave them short. That's fine: the cook sees it and can change them.
 - The plan's order is by date, then occasion: Lunch before Dinner on the same day. "Earlier" and "later" below follow this order.`;
 
@@ -51,11 +51,10 @@ const BATCH_COOKING = `Batch cooking
 - A Batch is a dish cooked in more portions than the slot eats, so the rest can be eaten at later slots. One portion feeds one person.
 - To cook a dish at a slot, give kind "cook" and prepared: the portions cooked there in all. prepared is at least the slot's headcount, and the headcount eat it there. More than the headcount makes a Batch.
 - To eat a Batch at a later slot, give kind "leftovers" with the Batch's recipe id and prepared 0. The slot's headcount eat it there. The recipe must be cooked at an earlier slot: one of yours, or a Fixed meal.
-- At a slot with headcount 0, you may give kind "cook" to cook a Batch there for later slots, when that helps the plan, such as a weekend cook-up for busy weekdays. Nobody eats it there, so all of prepared is for later.
 - fixed of kind "batch" is a Batch the household has chosen: portions is the total cooked there, and the slot's headcount eat it there. Plan leftovers slots that eat the rest within the plan.
 - Use every Batch up within the plan: the portions cooked should match the portions eaten. Don't plan portions for the freezer.
 - Cooking a variation uses one portion of its base for each portion cooked. A base can be cooked as a Batch and finished as different variations at later slots.
-- plan.basesToCook lists the base each fixed variation needs, with the portions and the slot it's needed by. Where you can, cook a Batch of that base at an earlier slot, eaten there or at headcount 0, with enough portions for that slot and anything else you plan to finish from it.
+- plan.basesToCook lists the base each fixed variation needs, with the portions and the slot it's needed by. Where you can, cook a Batch of that base at an earlier slot where people eat, with enough portions for that slot and anything else you plan to finish from it.
 - Leftovers can make the week easier, but don't let them crowd out variety: mix them in where a busy day suits them.`;
 
 const STORAGE = `What's held in storage

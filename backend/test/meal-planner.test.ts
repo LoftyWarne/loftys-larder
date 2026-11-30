@@ -235,7 +235,11 @@ describe('anthropic meal planner', () => {
     await propose();
     const system = requests[0]?.body.system;
     expect(system).toEqual(expect.stringContaining('timesPlannedLast4Weeks'));
-    expect(system).toEqual(expect.stringContaining('headcount 0'));
+    expect(system).toEqual(
+      expect.stringContaining(
+        'has nobody eating. Leave it out: nothing is cooked or eaten there.',
+      ),
+    );
     expect(system).toEqual(expect.stringContaining('how you read it'));
     expect(system).toEqual(
       expect.stringContaining('it also contains everything in its base'),
@@ -388,7 +392,10 @@ describe('anthropic meal planner, for one slot', () => {
       ),
     );
     expect(system).toEqual(expect.stringContaining('plan.current'));
-    expect(system).toEqual(expect.stringContaining('give dish null'));
+    expect(system).toEqual(
+      expect.stringContaining('Propose exactly one dish for the target.'),
+    );
+    expect(system).not.toEqual(expect.stringContaining('dish null'));
     // The whole plan's rules for choosing recipes and batch cooking.
     expect(system).toEqual(expect.stringContaining('timesPlannedLast4Weeks'));
     expect(system).toEqual(expect.stringContaining('basesToCook'));
@@ -549,9 +556,9 @@ describe('fake meal planner', () => {
       });
     });
 
-    it('gives no dish where nobody eats', async () => {
+    it('gives no dish for a slot that isn’t in the plan', async () => {
       const planning = await planner.proposeSlot(
-        { ...slotRequest, target: { date: '2026-11-03', occasion: 'Dinner' } },
+        { ...slotRequest, target: { date: '2026-12-25', occasion: 'Dinner' } },
         signal,
       );
       expect(planning.outcome).toEqual({

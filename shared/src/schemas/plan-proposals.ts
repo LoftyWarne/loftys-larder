@@ -24,8 +24,8 @@ export const MEAL_PLAN_BATCH_MAX_PORTIONS = 50;
 
 // A Fixed meal: the model plans around it and never changes it. `empty` is
 // sent only on "Another go", for a slot the cook discarded in review. A
-// `batch` cooks `portions` in all: people eating at its slot eat it there, and
-// the rest is planned to be eaten later in the plan.
+// `batch` cooks `portions` in all at a slot where people eat: they eat it
+// there, and the rest is planned to be eaten later in the plan.
 export const fixedMealSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('recipe'), recipeId: recipeIdSchema }),
   z.object({
@@ -148,8 +148,7 @@ export const proposeSlotInputSchema = z
 
 export type ProposeSlotInput = z.infer<typeof proposeSlotInputSchema>;
 
-// The target slot's new suggestion. An empty slot, with no reason, is only
-// returned where nobody eats and nothing was worth cooking there.
+// The target slot's new suggestion. The target is a slot where people eat.
 export const proposeSlotResultSchema = z.object({
   slot: proposedSlotSchema,
 });
@@ -319,8 +318,7 @@ export const mealPlanCandidateSchema = z.object({
 
 export type MealPlanCandidate = z.infer<typeof mealPlanCandidateSchema>;
 
-// The planner's reply for one slot. `dish` is null only where nobody eats and
-// nothing is worth cooking. `normaliseSlotSuggestion` parses it.
+// The planner's reply for one slot. `normaliseSlotSuggestion` parses it.
 export const mealPlanSlotCandidateSchema = z.object({
   dish: z
     .object({
@@ -344,10 +342,7 @@ export const mealPlanSlotCandidateSchema = z.object({
         ),
       reason: z.string().describe('Why this recipe here, in plain text.'),
     })
-    .nullable()
-    .describe(
-      'The dish for the target slot. null only when nobody eats there and no Batch is worth cooking.',
-    ),
+    .describe('The dish for the target slot.'),
 });
 
 export type MealPlanSlotCandidate = z.infer<typeof mealPlanSlotCandidateSchema>;

@@ -418,7 +418,7 @@ describe('who’s eating and Fixed meals', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
-  it('fixes a Batch where nobody eats, but not a recipe', async () => {
+  it('fixes neither a recipe nor a Batch where nobody eats', async () => {
     const user = userEvent.setup();
     render(<PlanWizardPage />);
     await finishDates(user);
@@ -431,23 +431,12 @@ describe('who’s eating and Fixed meals', () => {
     expect(
       within(lunch).getByRole('option', { name: 'A recipe' }),
     ).toBeDisabled();
-    await user.selectOptions(lunch, 'batch');
-    await user.type(screen.getByLabelText(/^Recipe, Lunch, Mon/), 'Roast');
-    await user.click(
-      await screen.findByRole('option', { name: /Sunday Roast/ }),
-    );
     expect(
-      screen.getByLabelText('Portions cooked'),
-    ).toHaveAccessibleDescription(
-      'Nobody eats it here. It’s all planned for later in the plan.',
-    );
-    await user.click(screen.getByRole('button', { name: 'Next' }));
-    await user.click(screen.getByRole('button', { name: 'Plan my meals' }));
-
-    expect(lastProposeInput().slots[0]).toMatchObject({
-      dinerUserIds: [],
-      fixed: { kind: 'batch', recipeId: 31, portions: 4 },
-    });
+      within(lunch).getByRole('option', { name: 'A batch to cook' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText('Nobody’s eating here, so there’s nothing to cook.'),
+    ).toBeInTheDocument();
   });
 
   it('drops a Fixed meal whose date left the range, so it can’t return where nobody eats', async () => {
@@ -1023,7 +1012,7 @@ describe('Suggest again', () => {
     expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled();
   });
 
-  it('suggests again where nobody eats, saying when nothing’s worth cooking ahead', async () => {
+  it('offers nothing on a slot where nobody eats', async () => {
     const user = userEvent.setup();
     proposeMock.mockResolvedValueOnce({
       ...PROPOSAL,
@@ -1037,16 +1026,6 @@ describe('Suggest again', () => {
         ...PROPOSAL.slots.slice(1),
       ],
     } satisfies ProposePlanResult);
-    proposeSlotMock.mockResolvedValueOnce({
-      slot: {
-        date: MON,
-        occasionId: LUNCH.id,
-        slotType: 'empty',
-        leftoversSource: null,
-        items: [],
-        reason: null,
-      },
-    });
     render(<PlanWizardPage />);
     await finishDates(user);
     await user.click(
@@ -1060,18 +1039,7 @@ describe('Suggest again', () => {
     await user.click(
       screen.getByRole('button', { name: /^Lunch on 2026-11-02/ }),
     );
-    const dialog = screen.getByRole('dialog');
-    expect(
-      within(dialog).queryByRole('button', { name: 'Swap' }),
-    ).not.toBeInTheDocument();
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Suggest again' }),
-    );
-    expect(
-      await within(dialog).findByText(
-        'Nobody eats here, and nothing’s worth cooking ahead.',
-      ),
-    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('fills a dropped slot, and the dropped count goes down', async () => {
@@ -1106,46 +1074,6 @@ describe('Suggest again', () => {
     await user.click(screen.getByRole('button', { name: 'Suggest again' }));
     expect(await screen.findByText('Why Pea Risotto')).toBeVisible();
     expect(screen.queryByText(/couldn’t be suggested/)).not.toBeInTheDocument();
-  });
-
-  it('says nothing’s worth cooking ahead only where nobody eats', async () => {
-    const user = userEvent.setup();
-    proposeSlotMock.mockResolvedValueOnce({
-      slot: suggestion(MON, DINNER.id, 25, 'Pea Risotto'),
-    });
-    render(<PlanWizardPage />);
-    await toReview(user);
-    await user.click(screen.getByRole('button', { name: /Bean Chilli/ }));
-    await user.click(screen.getByRole('button', { name: 'Suggest again' }));
-    await screen.findByText('Why Pea Risotto');
-
-    // Another go leaves the slot empty where people eat.
-    proposeMock.mockResolvedValueOnce({
-      slots: [
-        suggestion(MON, LUNCH.id, 21, 'Lentil Soup'),
-        {
-          ...suggestion(MON, DINNER.id, 22, 'x'),
-          slotType: 'empty',
-          items: [],
-          reason: null,
-        },
-        suggestion(TUE, LUNCH.id, 23, 'Green Salad'),
-        suggestion(TUE, DINNER.id, 24, 'Fish Pie'),
-      ],
-      summary: 'Again.',
-      dropped: 1,
-    } satisfies ProposePlanResult);
-    await user.click(screen.getByRole('button', { name: 'Another go' }));
-    await screen.findByText('Again.');
-
-    await user.click(
-      screen.getByRole('button', { name: /^Dinner on 2026-11-02/ }),
-    );
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Nothing planned here.')).toBeVisible();
-    expect(
-      within(dialog).queryByText(/nothing’s worth cooking ahead/),
-    ).not.toBeInTheDocument();
   });
 
   it('offers nothing on a fixed slot', async () => {

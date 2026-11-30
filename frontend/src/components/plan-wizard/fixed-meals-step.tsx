@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button.tsx';
 import { formatLongDayLabel } from '@/lib/date-utils.ts';
 import {
   batchPortionsError,
-  canFixRecipe,
+  canFixDish,
   groupByDate,
   headcount,
   invalidBatches,
@@ -30,9 +30,9 @@ export interface FixedMealsStepProps {
 type FixedKind = 'none' | FixedChoice['kind'];
 type PickingKind = 'recipe' | 'batch';
 
-// Enough for the slot and as many again, or a few where nobody eats.
+// Enough for the slot and as many again.
 function defaultBatchPortions(eating: number): number {
-  return eating > 0 ? eating * 2 : 4;
+  return eating * 2;
 }
 
 export function FixedMealsStep({
@@ -111,7 +111,7 @@ export function FixedMealsStep({
                   slot.occasionId,
                 );
                 const eating = headcount(slotAttendance);
-                const recipeAllowed = canFixRecipe(slotAttendance);
+                const dishAllowed = canFixDish(slotAttendance);
                 const label = `${slot.occasionName}, ${formatLongDayLabel(slot.date)}`;
                 const portionsId = `fixed-portions-${slot.key}`;
                 const portionsError =
@@ -141,18 +141,19 @@ export function FixedMealsStep({
                         className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                       >
                         <option value="none">Plan it for me</option>
-                        <option value="recipe" disabled={!recipeAllowed}>
+                        <option value="recipe" disabled={!dishAllowed}>
                           A recipe
                         </option>
-                        <option value="batch">A batch to cook</option>
+                        <option value="batch" disabled={!dishAllowed}>
+                          A batch to cook
+                        </option>
                         <option value="eat_out">Eat out</option>
                         <option value="takeaway">Takeaway</option>
                       </select>
                     </div>
-                    {!recipeAllowed && (
+                    {!dishAllowed && (
                       <p className="text-xs text-muted-foreground">
-                        Nobody’s eating here, so it can’t be fixed to a recipe.
-                        A batch is cooked here for later.
+                        Nobody’s eating here, so there’s nothing to cook.
                       </p>
                     )}
                     {(choice?.kind === 'recipe' || choice?.kind === 'batch') &&
@@ -214,9 +215,7 @@ export function FixedMealsStep({
                           }
                         >
                           {portionsError ??
-                            (eating > 0
-                              ? `${String(eating)} eat it here. The rest is planned for later in the plan.`
-                              : 'Nobody eats it here. It’s all planned for later in the plan.')}
+                            `${String(eating)} eat it here. The rest is planned for later in the plan.`}
                         </p>
                       </div>
                     )}

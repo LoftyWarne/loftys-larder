@@ -631,7 +631,7 @@ describe('plan proposal procedures', () => {
       });
     });
 
-    it('sends a rerun’s leftovers and prepared-only Batches as dishes', async () => {
+    it('sends a rerun’s Batches and leftovers as dishes', async () => {
       const id = await seedRecipe({ name: 'Keema' });
       const { planner, requests } = spyPlanner();
       await caller({ planner }).planProposals.propose(
@@ -642,9 +642,9 @@ describe('plan proposal procedures', () => {
               {
                 date: dates[0] ?? '',
                 occasionId: lunchId,
-                slotType: 'empty',
+                slotType: 'recipe',
                 leftoversSource: null,
-                items: [{ recipeId: id, prepared: 6, eaten: 0 }],
+                items: [{ recipeId: id, prepared: 6, eaten: 2 }],
                 reason: 'A cook-up.',
               },
               {
@@ -868,7 +868,7 @@ describe('plan proposal procedures', () => {
       );
     });
 
-    it('asks the model when a slot nobody eats at could cook a fixed variation’s base first', async () => {
+    it('asks no model when the only open slot nobody eats at could cook a fixed variation’s base first', async () => {
       const base = await seedRecipe({ name: 'Tomato Base', isBase: true });
       const pasta = await seedRecipe({
         name: 'Tomato Pasta',
@@ -886,38 +886,15 @@ describe('plan proposal procedures', () => {
           ),
         }),
       );
-      expect(requests).toHaveLength(1);
-      expect(requests[0]?.basesToCook).toEqual([
-        {
-          baseRecipeId: base,
-          portions: 2,
-          neededBy: { date: dates[1], occasion: 'Dinner' },
-        },
-      ]);
-      expect(proposal.slots).toEqual([
-        expect.objectContaining({ date: dates[0], occasionId: lunchId }),
-      ]);
-    });
-
-    it('asks no model when the only slot nobody eats at comes after the base is needed', async () => {
-      const base = await seedRecipe({ name: 'Tomato Base', isBase: true });
-      const pasta = await seedRecipe({
-        name: 'Tomato Pasta',
-        baseRecipeId: base,
-      });
-      const { planner, requests } = spyPlanner();
-      await caller({ planner }).planProposals.propose(
-        input({
-          slots: slots((slot) =>
-            slot.date === dates[2] && slot.occasionId === dinnerId
-              ? { dinerUserIds: [], guestCount: 0 }
-              : slot.date === dates[0] && slot.occasionId === dinnerId
-                ? { fixed: { kind: 'recipe', recipeId: pasta } }
-                : { fixed: { kind: 'takeaway' } },
-          ),
-        }),
-      );
       expect(requests).toHaveLength(0);
+      expect(proposal.slots).toEqual([
+        expect.objectContaining({
+          date: dates[0],
+          occasionId: lunchId,
+          slotType: 'empty',
+          items: [],
+        }),
+      ]);
     });
   });
 
@@ -1059,22 +1036,31 @@ describe('plan proposal procedures', () => {
       );
     });
 
-    it('accepts a prepared-only Batch Fixed meal where nobody eats', async () => {
-      const keema = await seedRecipe({ name: 'Keema' });
-      const proposal = await caller().planProposals.propose(
-        input({
-          slots: slots((slot) =>
-            slot.date === dates[0] && slot.occasionId === lunchId
-              ? {
-                  dinerUserIds: [],
-                  fixed: { kind: 'batch', recipeId: keema, portions: 4 },
-                }
-              : {},
-          ),
-        }),
-      );
-      expect(proposal.slots).toHaveLength(5);
-    });
+    it.each(['recipe', 'batch'] as const)(
+      'refuses a %s Fixed meal where nobody eats',
+      async (kind) => {
+        const keema = await seedRecipe({ name: 'Keema' });
+        await refusedBeforeTheModel(
+          (c) =>
+            c.planProposals.propose(
+              input({
+                slots: slots((slot) =>
+                  slot.date === dates[0] && slot.occasionId === lunchId
+                    ? {
+                        dinerUserIds: [],
+                        fixed:
+                          kind === 'batch'
+                            ? { kind, recipeId: keema, portions: 4 }
+                            : { kind, recipeId: keema },
+                      }
+                    : {},
+                ),
+              }),
+            ),
+          { code: 'BAD_REQUEST' },
+        );
+      },
+    );
 
     it('refuses over the limit, with the seconds until retry', async () => {
       await seedRecipe({ name: 'Lentil Soup' });
@@ -1466,41 +1452,7 @@ describe('plan proposal procedures', () => {
       expect(result.slot.slotType).toBe('leftovers');
     });
 
-    it('cooks a prepared-only Batch, or leaves the slot empty, where nobody eats', async () => {
-      const soup = await seedRecipe({ name: 'Lentil Soup' });
-      const nobodyAtTarget = slots((slot) =>
-        slot.date === dates[1] && slot.occasionId === dinnerId
-          ? { dinerUserIds: [], guestCount: 0 }
-          : {},
-      );
-
-      const empty = await caller().planProposals.proposeSlot(
-        slotInput({ slots: nobodyAtTarget }),
-      );
-      expect(empty.slot).toEqual({
-        date: dates[1],
-        occasionId: dinnerId,
-        slotType: 'empty',
-        leftoversSource: null,
-        items: [],
-        reason: null,
-      });
-
-      const batch = await caller({
-        planner: replying({
-          kind: 'cook',
-          recipeId: soup,
-          prepared: 4,
-          reason: 'For the busy days.',
-        }),
-      }).planProposals.proposeSlot(slotInput({ slots: nobodyAtTarget }));
-      expect(batch.slot).toMatchObject({
-        slotType: 'empty',
-        items: [{ recipeId: soup, prepared: 4, eaten: 0 }],
-      });
-    });
-
-    it('tries again when no dish comes back where people eat', async () => {
+    it('tries again when no dish comes back', async () => {
       await seedRecipe({ name: 'Lentil Soup' });
       await expect(
         caller({ planner: replying(null) }).planProposals.proposeSlot(
@@ -1536,6 +1488,20 @@ describe('plan proposal procedures', () => {
             slots: slots((slot) =>
               slot.date === dates[1] && slot.occasionId === dinnerId
                 ? { fixed: { kind: 'recipe', recipeId: soup } }
+                : {},
+            ),
+          }),
+          { code: 'BAD_REQUEST' },
+        );
+      });
+
+      it('refuses a slot where nobody eats', async () => {
+        await seedRecipe({ name: 'Lentil Soup' });
+        await refusedBeforeTheModel(
+          slotInput({
+            slots: slots((slot) =>
+              slot.date === dates[1] && slot.occasionId === dinnerId
+                ? { dinerUserIds: [], guestCount: 0 }
                 : {},
             ),
           }),

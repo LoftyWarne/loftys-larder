@@ -232,6 +232,13 @@
       "when": 1794780285408,
       "tag": "0032_slot_reservations_index",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796153536541,
+      "tag": "0033_strip_amounts_from_step_text",
+      "breakpoints": true
     }
   ]
 }

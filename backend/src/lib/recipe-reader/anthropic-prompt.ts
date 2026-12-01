@@ -57,7 +57,7 @@ Ingredients
 - isOptional: true only when the line says the ingredient is optional.
 
 Method
-- One step per instruction, in order, with keys "s1", "s2" and so on. instruction: the step's text, faithful to the original, without its step number.
+- One step per instruction, in order, with keys "s1", "s2" and so on. instruction: the step's text, faithful to the original, without its step number and without any fixed amount of an ingredient, in figures or words ("Add 200g of flour and 2 eggs" becomes "Add the flour and the eggs"; "half a lemon" and "a tin" are fixed amounts too). Put those amounts in the step's ingredients instead, because the app scales them with the portions cooked and the text can't. Where a step uses only part of what the recipe uses, say so relative to the recipe's total: "half the lemons", "the rest of the garlic". Keep times, temperatures, sizes ("a 20cm tin"), proportions ("half the sauce") and how many pieces to cut or divide into.
 - safetyNote and tip: copy any the text gives for the step. Add one only where it would really help a home cook, such as a food-safety point or a common pitfall, and mark it.
 - prepAhead: "required" when the step must be started well ahead (marinating overnight, soaking beans), "optional" when it can usefully be done ahead, otherwise null. Mark it unless the text says so.
 - ingredients: the ingredients the step uses, referred to as in the rows, each with the amount used in that step in the ingredient's unit, or null when the step uses all of it or the amount isn't clear. Mark the step's ingredients unless the text spells them out.

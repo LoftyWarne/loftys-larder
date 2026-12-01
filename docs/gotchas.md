@@ -15,7 +15,7 @@ Symptoms whose cause sits somewhere you wouldn't look, and lookups that need a c
 
 - **One request across Sentry and Axiom:** `OPERATIONS.md` § Cross-referencing an incident. The `reqId` tag in Sentry is the `reqId` field in Axiom.
 - **Which release is live, and rolling back:** `OPERATIONS.md` § Releases and rollback.
-- **Production data:** `flyctl postgres connect -a loftys-larder-prod-db`, then `\c loftys_larder_prod`. The session is interactive and ignores piped stdin. `node -e "import('pg')…"` on the app machine fails, because the esbuild bundle has no `node_modules`. The user runs production reads.
+- **Production data:** `flyctl postgres connect -a loftys-larder-prod-db --database loftys_larder_prod`. Piped SQL works, but the session never exits on end of input, so end the pipe with `\q`; wrap reads in `BEGIN TRANSACTION READ ONLY;` … `ROLLBACK;`. The output echoes the prompt and the SQL around the result rows. `node -e "import('pg')…"` on the app machine fails, because the esbuild bundle has no `node_modules`. The user runs production reads.
 - **The CSP production actually serves:** `curl -sD- https://loftys-larder.co.uk/ -o/dev/null | grep -i content-security-policy`. The browser may still be replaying a cached shell's headers.
 - **Axiom:** the `loftys-larder-prod` dataset is on the EU Central edge (`https://eu-central-1.aws.edge.axiom.co`). `api.axiom.co` is the control plane. Ingest needs an API token, not a personal access token.
 - **How many distinct clients reach the app:** in Axiom, `['loftys-larder-prod'] | where msg == 'incoming request' | summarize dcount(['req.remoteAddress'])`.

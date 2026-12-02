@@ -50,6 +50,14 @@ Symptoms whose cause sits somewhere you wouldn't look, and lookups that need a c
 - **Confirm:** the distinct-clients query under Where to look.
 - **Source:** `4a9fdc5`.
 
+### Machines never auto-stop, though almost nothing reaches them
+
+- **Symptom:** the Fly invoice shows hundreds of machine-hours. Machines stay `started` for a day or more while Axiom logs few requests. The proxy logs `could not wake up machine due to a timeout requesting from the machines API` whenever it starts one machine, and that machine takes ~5 s to start where a healthy one takes under 1 s.
+- **Cause:** a machine on a faulty Fly host. The proxy's stop requests time out, so the machine never stops, and other machines in the app tend to stay up with it. Fly can move a machine to a new host without a deploy. `flyctl machines list` then shows a `CREATED` date with no matching release.
+- **Fix:** destroy the machine (`flyctl machines stop <id>`, then `flyctl machines destroy <id>`, both `--app loftys-larder-prod`). To keep the count, clone a healthy machine first.
+- **Confirm:** `flyctl machines status <id>` shows `cordon` (proxy) / `uncordon` (flyd) pairs every few minutes with no `stop` between them. Fly's Prometheus (`https://api.fly.io/prometheus/personal/`, header `Authorization: FlyV1 <flyctl auth token>`) keeps about 11 days. `max_over_time(fly_app_concurrency{app="loftys-larder-prod"}[1d])` stays near 0, which rules out traffic or held connections, and `fly_instance_up` per instance shows the long up-runs. The Machines API keeps only a machine's last 5 events.
+- **Source:** 2026-12-02. November ran ~620 machine-hours after machine `1859235b5d13d8` moved to a new host on 2026-11-12.
+
 ## Observability
 
 ### Axiom's dataset is empty

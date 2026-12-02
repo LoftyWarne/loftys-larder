@@ -28,6 +28,7 @@ The document is the artefact; the [rehearsal log](#rehearsal-log) at the bottom 
 | Fly app (backend + SPA) | `loftys-larder-prod` |
 | Fly Postgres cluster | `loftys-larder-prod-db` (canonical name; verify with `flyctl apps list`) |
 | Fly region | `lhr` (single — DEC-63) |
+| App machines | One, on purpose. With `min_machines_running = 0` a second machine adds no availability, only a second boot on every wake-up. `flyctl deploy` keeps the existing count, so CI won't add one back. Removed 2026-12-02, see `docs/gotchas.md` § Machines never auto-stop |
 | Edge / DNS / TLS | Cloudflare, orange-cloud; `/api/*` cache-bypassed (DEC-72) |
 | Backups (off-site) | Cloudflare R2 bucket, key `dumps/YYYY-MM-DD.dump` (DEC-73) |
 | Logs (30-day) | Axiom dataset configured via `AXIOM_DATASET` (DEC-75) |

@@ -34,6 +34,7 @@ import { makeWithTransaction, type Tx } from '../../db/withTransaction.ts';
 import { formatCivilDate, todayInLondon } from '../../lib/date-utils.ts';
 import {
   aggregateContributions,
+  compareIgnoreCase,
   formatFixed3FromMilli,
   parseMilliFromFixed3,
   type AggregatedShoppingListCategory,
@@ -115,8 +116,13 @@ export const shoppingRouter = router({
         const isCurrent = planRow.endDate >= today;
         return {
           planId: planRow.id,
-          categories: decorateWithCheckState(withStorage, checkRows),
-          ...groupStaples(staples, staplesNeeded, checkRows, isCurrent),
+          categories: placeStaples(
+            decorateWithCheckState(withStorage, checkRows),
+            staples,
+            staplesNeeded,
+            checkRows,
+            isCurrent,
+          ),
           showStorageGlance: planRow.storageGlanceDismissedAt === null,
         };
       });
@@ -570,7 +576,7 @@ async function reconcileCheckState(
   return postWrite;
 }
 
-type StorageLine = Omit<ShoppingListLine, 'isChecked'>;
+type StorageLine = Omit<ShoppingListLine, 'isChecked' | 'kind'>;
 
 interface StorageCategory {
   category: ShoppingListCategory['category'];
@@ -584,13 +590,15 @@ function decorateWithCheckState(
   return categories.map((cat) => ({
     category: cat.category,
     lines: cat.lines.map((line) => ({
+      kind: 'ingredient' as const,
       ...line,
       isChecked: checkRows.get(line.ingredient.id)?.isChecked ?? false,
     })),
   }));
 }
 
-// Takes Staples out of the lines to buy. They're listed in their own groups.
+// Takes Staples out of the lines to buy, which storage decorates. Staple
+// lines go back into their categories afterwards.
 function splitOffStaples(
   categories: AggregatedShoppingListCategory[],
   staples: Map<number, Staple>,
@@ -668,43 +676,57 @@ function decorateWithStorage(
   }));
 }
 
-// The Staples groups (DEC-118). Running-low and out Staples, and any ticked
-// on this plan, go to restock: those the plan needs always, the rest only
-// while the plan hasn't ended. In-stock Staples the plan needs go to "you
-// have".
-function groupStaples(
+// Places the Staple lines into their categories (DEC-118). Running-low and
+// out Staples, and any ticked on this plan, are listed: those the plan needs
+// always, the rest only while the plan hasn't ended. An in-stock Staple is
+// listed only when the plan needs it.
+function placeStaples(
+  categories: ShoppingListCategory[],
   staples: Map<number, Staple>,
   staplesNeeded: Map<number, AggregatedShoppingListLine>,
   checkRows: Map<number, CheckRow>,
   isCurrent: boolean,
-): {
-  staplesToRestock: ShoppingStapleLine[];
-  staplesYouHave: ShoppingStapleLine[];
-} {
-  const staplesToRestock: ShoppingStapleLine[] = [];
-  const staplesYouHave: ShoppingStapleLine[] = [];
-  const sorted = [...staples.values()].sort((a, b) =>
-    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+): ShoppingListCategory[] {
+  const byCategory = new Map<number, ShoppingListCategory>(
+    categories.map((cat) => [
+      cat.category.id,
+      { category: cat.category, lines: [...cat.lines] },
+    ]),
   );
-  for (const staple of sorted) {
+  for (const staple of staples.values()) {
     const needed = staplesNeeded.get(staple.ingredientId);
     const row = checkRows.get(staple.ingredientId);
     const isChecked = row?.isChecked ?? false;
-    const tickedHere = isChecked && row?.replacedStapleState != null;
+    const replacedState = isChecked ? (row?.replacedStapleState ?? null) : null;
+    const listed = needed
+      ? true
+      : (needsRestock(staple.state) || replacedState !== null) && isCurrent;
+    if (!listed) continue;
     const line: ShoppingStapleLine = {
+      kind: 'staple',
       ingredient: { id: staple.ingredientId, name: staple.name },
       unit: { id: staple.unitId, name: staple.unitName },
       location: staple.location,
       state: staple.state,
       neededQuantity: needed?.totalQuantity ?? null,
       contributingSlots: needed?.contributingSlots ?? [],
+      isOptional: needed?.isOptional ?? false,
       isChecked,
+      replacedState,
     };
-    if (needsRestock(staple.state) || tickedHere) {
-      if (needed || isCurrent) staplesToRestock.push(line);
-    } else if (needed) {
-      staplesYouHave.push(line);
+    let cat = byCategory.get(staple.category.id);
+    if (!cat) {
+      cat = { category: staple.category, lines: [] };
+      byCategory.set(staple.category.id, cat);
     }
+    cat.lines.push(line);
   }
-  return { staplesToRestock, staplesYouHave };
+  return [...byCategory.values()]
+    .map((cat) => ({
+      category: cat.category,
+      lines: cat.lines.sort((a, b) =>
+        compareIgnoreCase(a.ingredient.name, b.ingredient.name),
+      ),
+    }))
+    .sort((a, b) => compareIgnoreCase(a.category.name, b.category.name));
 }

@@ -1,5 +1,7 @@
 import type {
   GetShoppingListForPlanResult,
+  ShoppingListEntry,
+  ShoppingStapleLine,
   ToggleShoppingItemCheckedInput,
   ToggleShoppingItemCheckedResult,
 } from '@loftys-larder/shared';
@@ -51,14 +53,13 @@ import { useOptimisticCheckToggle } from './use-optimistic-check-toggle.ts';
 
 const LIST: GetShoppingListForPlanResult = {
   planId: 9,
-  staplesToRestock: [],
-  staplesYouHave: [],
   showStorageGlance: false,
   categories: [
     {
       category: { id: 1, name: 'Produce' },
       lines: [
         {
+          kind: 'ingredient',
           ingredient: { id: 100, name: 'Tomato' },
           unit: { id: 1, name: 'g' },
           totalQuantity: '500.000',
@@ -71,6 +72,7 @@ const LIST: GetShoppingListForPlanResult = {
           isOptional: false,
         },
         {
+          kind: 'ingredient',
           ingredient: { id: 101, name: 'Onion' },
           unit: { id: 1, name: 'g' },
           totalQuantity: '300.000',
@@ -260,22 +262,42 @@ describe('useOptimisticCheckToggle', () => {
     expect(reconciled.categories[0]?.lines[0]?.isChecked).toBe(true);
   });
 
-  it('patches a Staple line, and refreshes storage once its tick lands', async () => {
-    const withStaple: GetShoppingListForPlanResult = {
+  function withStaple(
+    state: ShoppingStapleLine['state'],
+  ): GetShoppingListForPlanResult {
+    return {
       ...LIST,
-      staplesToRestock: [
+      categories: [
+        ...LIST.categories,
         {
-          ingredient: { id: 400, name: 'Olive Oil' },
-          unit: { id: 2, name: 'ml' },
-          location: 'pantry',
-          state: 'running_low',
-          neededQuantity: null,
-          contributingSlots: [],
-          isChecked: false,
+          category: { id: 2, name: 'Oils' },
+          lines: [
+            {
+              kind: 'staple',
+              ingredient: { id: 400, name: 'Olive Oil' },
+              unit: { id: 2, name: 'ml' },
+              location: 'pantry',
+              state,
+              neededQuantity: null,
+              contributingSlots: [],
+              isOptional: false,
+              isChecked: false,
+              replacedState: null,
+            },
+          ],
         },
       ],
     };
-    getDataMock.mockReturnValue(withStaple);
+  }
+
+  function stapleIn(
+    list: GetShoppingListForPlanResult | undefined,
+  ): ShoppingListEntry | undefined {
+    return list?.categories[1]?.lines[0];
+  }
+
+  it('restocks a running-low Staple at once, and refreshes storage once its tick lands', async () => {
+    getDataMock.mockReturnValue(withStaple('running_low'));
     renderHook(() => useOptimisticCheckToggle({ planId: 9 }));
     const input = { planId: 9, ingredientId: 400, isChecked: true };
 
@@ -286,7 +308,25 @@ describe('useOptimisticCheckToggle', () => {
     const patched = setDataMock.mock.calls[0]?.[1] as
       | GetShoppingListForPlanResult
       | undefined;
-    expect(patched?.staplesToRestock[0]?.isChecked).toBe(true);
+    expect(stapleIn(patched)).toMatchObject({
+      isChecked: true,
+      state: 'in_stock',
+      replacedState: 'running_low',
+    });
+
+    // Reapplying on settle leaves the replaced state alone.
+    getDataMock.mockReturnValue(patched);
+    const onSettled = mutationOptions.onSettled as (
+      data: ToggleShoppingItemCheckedResult | undefined,
+    ) => void;
+    onSettled(input);
+    const settled = setDataMock.mock.calls[1]?.[1] as
+      | GetShoppingListForPlanResult
+      | undefined;
+    expect(stapleIn(settled)).toMatchObject({
+      state: 'in_stock',
+      replacedState: 'running_low',
+    });
 
     const onSuccess = mutationOptions.onSuccess as (
       data: ToggleShoppingItemCheckedResult,
@@ -294,5 +334,47 @@ describe('useOptimisticCheckToggle', () => {
     ) => void;
     onSuccess(input, input);
     expect(storageInvalidateMock).toHaveBeenCalled();
+  });
+
+  it('puts the replaced state back on an untick', async () => {
+    const ticked = withStaple('in_stock');
+    const line = stapleIn(ticked);
+    if (line?.kind !== 'staple') throw new Error('expected a Staple line');
+    const category = ticked.categories[1];
+    if (!category) throw new Error('expected the Oils category');
+    category.lines = [{ ...line, isChecked: true, replacedState: 'out' }];
+    getDataMock.mockReturnValue(ticked);
+    renderHook(() => useOptimisticCheckToggle({ planId: 9 }));
+
+    const onMutate = mutationOptions.onMutate as (
+      input: ToggleShoppingItemCheckedInput,
+    ) => Promise<unknown>;
+    await onMutate({ planId: 9, ingredientId: 400, isChecked: false });
+    const patched = setDataMock.mock.calls[0]?.[1] as
+      | GetShoppingListForPlanResult
+      | undefined;
+    expect(stapleIn(patched)).toMatchObject({
+      isChecked: false,
+      state: 'out',
+      replacedState: null,
+    });
+  });
+
+  it('leaves an in-stock Staple’s state alone on a tick', async () => {
+    getDataMock.mockReturnValue(withStaple('in_stock'));
+    renderHook(() => useOptimisticCheckToggle({ planId: 9 }));
+
+    const onMutate = mutationOptions.onMutate as (
+      input: ToggleShoppingItemCheckedInput,
+    ) => Promise<unknown>;
+    await onMutate({ planId: 9, ingredientId: 400, isChecked: true });
+    const patched = setDataMock.mock.calls[0]?.[1] as
+      | GetShoppingListForPlanResult
+      | undefined;
+    expect(stapleIn(patched)).toMatchObject({
+      isChecked: true,
+      state: 'in_stock',
+      replacedState: null,
+    });
   });
 });

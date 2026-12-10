@@ -58,6 +58,14 @@
     color: #000 !important;
   }
 
+  /* A Staple's location and state decide whether to buy it, so they print
+   * as plain text. */
+  [data-shopping-staple-chip] {
+    border: 1px solid #000 !important;
+    background: transparent !important;
+    color: #000 !important;
+  }
+
   /* Anchors and buttons render as plain text. */
   a,
   button {

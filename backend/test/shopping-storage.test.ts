@@ -37,6 +37,7 @@ import {
 import type { AppContext } from '../src/trpc/context.ts';
 import { appRouter } from '../src/trpc/router.ts';
 import { contextDeps } from './helpers/context-deps.ts';
+import { ingredientLines, stapleLines } from './helpers/shopping-lines.ts';
 import {
   startTestDb,
   stopTestDb,
@@ -170,13 +171,14 @@ describe('shopping against storage, and Staples', () => {
   async function insertIngredient(
     name: string,
     staple?: { state: StapleState; location: StorageLocation },
+    category = categoryId,
   ): Promise<number> {
     const [row] = await db
       .insert(ingredients)
       .values({
         householdId: CURRENT_HOUSEHOLD_ID,
         name,
-        categoryId,
+        categoryId: category,
         defaultUnitId: gramsId,
         averageShelfLifeDays: 2,
         stapleState: staple?.state ?? null,
@@ -308,9 +310,9 @@ describe('shopping against storage, and Staples', () => {
 
   async function line(planId: number, ingredientId: number) {
     const list = await caller().shopping.getForPlan({ planId });
-    return list.categories
-      .flatMap((cat) => cat.lines)
-      .find((entry) => entry.ingredient.id === ingredientId);
+    return ingredientLines(list).find(
+      (entry) => entry.ingredient.id === ingredientId,
+    );
   }
 
   // Cod: 500 g in the Freezer, a dish tomorrow needing 400 g.
@@ -768,7 +770,7 @@ describe('shopping against storage, and Staples', () => {
   });
 
   describe('Staples on the list', () => {
-    it('lists running-low and out Staples to restock on a current plan, needed or not', async () => {
+    it('lists running-low and out Staples inline on a current plan, needed or not', async () => {
       const oilId = await insertIngredient('Olive Oil', {
         state: 'running_low',
         location: 'pantry',
@@ -786,25 +788,31 @@ describe('shopping against storage, and Staples', () => {
       await insertSlot(planId, 1, recipeId);
 
       const list = await caller().shopping.getForPlan({ planId });
-      expect(list.categories).toEqual([]);
-      expect(list.staplesToRestock).toEqual([
-        expect.objectContaining({
-          ingredient: { id: oilId, name: 'Olive Oil' },
-          location: 'pantry',
-          state: 'running_low',
-          neededQuantity: null,
-          isChecked: false,
-        }),
-        expect.objectContaining({
-          ingredient: { id: saltId, name: 'Salt' },
-          state: 'out',
-          neededQuantity: '5.000',
-        }),
+      expect(list.categories).toEqual([
+        {
+          category: { id: categoryId, name: 'Fish' },
+          lines: [
+            expect.objectContaining({
+              kind: 'staple',
+              ingredient: { id: oilId, name: 'Olive Oil' },
+              location: 'pantry',
+              state: 'running_low',
+              neededQuantity: null,
+              isChecked: false,
+              replacedState: null,
+            }),
+            expect.objectContaining({
+              kind: 'staple',
+              ingredient: { id: saltId, name: 'Salt' },
+              state: 'out',
+              neededQuantity: '5.000',
+            }),
+          ],
+        },
       ]);
-      expect(list.staplesYouHave).toEqual([]);
     });
 
-    it('lists an in-stock Staple the plan needs under the Staples you have', async () => {
+    it('lists an in-stock Staple the plan needs inline with its amount', async () => {
       const butterId = await insertIngredient('Butter', {
         state: 'in_stock',
         location: 'fridge',
@@ -814,14 +822,66 @@ describe('shopping against storage, and Staples', () => {
       await insertSlot(planId, 1, recipeId);
 
       const list = await caller().shopping.getForPlan({ planId });
-      expect(list.categories).toEqual([]);
-      expect(list.staplesToRestock).toEqual([]);
-      expect(list.staplesYouHave).toEqual([
+      expect(stapleLines(list)).toEqual([
         expect.objectContaining({
           ingredient: { id: butterId, name: 'Butter' },
           location: 'fridge',
+          state: 'in_stock',
           neededQuantity: '20.000',
         }),
+      ]);
+    });
+
+    it('sorts Staple lines by name among the category’s other lines', async () => {
+      const codId = await insertIngredient('Cod');
+      const anchovyId = await insertIngredient('Anchovies', {
+        state: 'in_stock',
+        location: 'pantry',
+      });
+      const tunaId = await insertIngredient('Tuna', {
+        state: 'out',
+        location: 'pantry',
+      });
+      const codRecipe = await insertRecipe('Fish Pie', codId, '400');
+      const anchovyRecipe = await insertRecipe('Puttanesca', anchovyId, '50');
+      const planId = await insertPlan(0, 6);
+      await insertSlot(planId, 1, codRecipe);
+      await insertSlot(planId, 2, anchovyRecipe);
+
+      const list = await caller().shopping.getForPlan({ planId });
+      expect(list.categories).toHaveLength(1);
+      expect(
+        list.categories[0]?.lines.map((line) => [
+          line.kind,
+          line.ingredient.id,
+        ]),
+      ).toEqual([
+        ['staple', anchovyId],
+        ['ingredient', codId],
+        ['staple', tunaId],
+      ]);
+    });
+
+    it('creates a category for Staples alone, in name order', async () => {
+      const [oils] = await db
+        .insert(ingredientCategories)
+        .values({ name: 'Oils' })
+        .returning({ id: ingredientCategories.id });
+      if (!oils) throw new Error('category insert failed');
+      const codId = await insertIngredient('Cod');
+      await insertIngredient(
+        'Olive Oil',
+        { state: 'running_low', location: 'pantry' },
+        oils.id,
+      );
+      const recipeId = await insertRecipe('Fish Pie', codId, '400');
+      const planId = await insertPlan(0, 6);
+      await insertSlot(planId, 1, recipeId);
+
+      const list = await caller().shopping.getForPlan({ planId });
+      expect(list.categories.map((cat) => cat.category.name)).toEqual([
+        'Fish',
+        'Oils',
       ]);
     });
 
@@ -832,10 +892,10 @@ describe('shopping against storage, and Staples', () => {
       });
       const planId = await insertPlan(-10, -4);
       const list = await caller().shopping.getForPlan({ planId });
-      expect(list.staplesToRestock).toEqual([]);
+      expect(list.categories).toEqual([]);
     });
 
-    it('restocks on a tick and restores the replaced state on an untick', async () => {
+    it('restocks on a tick, shows the replaced state, and restores it on an untick', async () => {
       const oilId = await insertIngredient('Olive Oil', {
         state: 'running_low',
         location: 'pantry',
@@ -849,8 +909,12 @@ describe('shopping against storage, and Staples', () => {
       });
       expect(await stapleState(oilId)).toBe('in_stock');
       const ticked = await caller().shopping.getForPlan({ planId });
-      expect(ticked.staplesToRestock).toEqual([
-        expect.objectContaining({ state: 'in_stock', isChecked: true }),
+      expect(stapleLines(ticked)).toEqual([
+        expect.objectContaining({
+          state: 'in_stock',
+          isChecked: true,
+          replacedState: 'running_low',
+        }),
       ]);
 
       await caller().shopping.toggleChecked({
@@ -859,6 +923,39 @@ describe('shopping against storage, and Staples', () => {
         isChecked: false,
       });
       expect(await stapleState(oilId)).toBe('running_low');
+      const unticked = await caller().shopping.getForPlan({ planId });
+      expect(stapleLines(unticked)).toEqual([
+        expect.objectContaining({
+          state: 'running_low',
+          isChecked: false,
+          replacedState: null,
+        }),
+      ]);
+    });
+
+    it('changes nothing when an in-stock Staple is ticked', async () => {
+      const butterId = await insertIngredient('Butter', {
+        state: 'in_stock',
+        location: 'fridge',
+      });
+      const recipeId = await insertRecipe('Toast', butterId, '20');
+      const planId = await insertPlan(0, 6);
+      await insertSlot(planId, 1, recipeId);
+
+      await caller().shopping.toggleChecked({
+        planId,
+        ingredientId: butterId,
+        isChecked: true,
+      });
+      expect(await stapleState(butterId)).toBe('in_stock');
+      const list = await caller().shopping.getForPlan({ planId });
+      expect(stapleLines(list)).toEqual([
+        expect.objectContaining({
+          state: 'in_stock',
+          isChecked: true,
+          replacedState: null,
+        }),
+      ]);
     });
 
     it('keeps the replaced state when a queued tick replays', async () => {
@@ -874,7 +971,7 @@ describe('shopping against storage, and Staples', () => {
       expect(await stapleState(oilId)).toBe('out');
     });
 
-    it('drops a restocked Staple from other plans’ lists', async () => {
+    it('keeps a ticked Staple on its own plan and drops it from others', async () => {
       const oilId = await insertIngredient('Olive Oil', {
         state: 'running_low',
         location: 'pantry',
@@ -886,11 +983,15 @@ describe('shopping against storage, and Staples', () => {
         ingredientId: oilId,
         isChecked: true,
       });
+      const listA = await caller().shopping.getForPlan({ planId: planA });
+      expect(stapleLines(listA)).toEqual([
+        expect.objectContaining({ isChecked: true }),
+      ]);
       const listB = await caller().shopping.getForPlan({ planId: planB });
-      expect(listB.staplesToRestock).toEqual([]);
+      expect(listB.categories).toEqual([]);
     });
 
-    it('never changes a Staple’s state on a quantity reset', async () => {
+    it('unticks a needed Staple on a quantity reset and leaves it in stock', async () => {
       const oilId = await insertIngredient('Olive Oil', {
         state: 'running_low',
         location: 'pantry',
@@ -910,9 +1011,13 @@ describe('shopping against storage, and Staples', () => {
         .where(eq(recipeIngredients.recipeId, recipeId));
       const list = await caller().shopping.getForPlan({ planId });
       expect(await stapleState(oilId)).toBe('in_stock');
-      expect(list.staplesToRestock).toEqual([]);
-      expect(list.staplesYouHave).toEqual([
-        expect.objectContaining({ isChecked: false, neededQuantity: '45.000' }),
+      expect(stapleLines(list)).toEqual([
+        expect.objectContaining({
+          state: 'in_stock',
+          isChecked: false,
+          replacedState: null,
+          neededQuantity: '45.000',
+        }),
       ]);
 
       await caller().shopping.toggleChecked({

@@ -7,6 +7,7 @@ import { ListLine } from './list-line.tsx';
 
 function makeLine(overrides: Partial<ShoppingListLine> = {}): ShoppingListLine {
   return {
+    kind: 'ingredient',
     ingredient: { id: 100, name: 'Tomato' },
     unit: { id: 1, name: 'g' },
     totalQuantity: '500.000',

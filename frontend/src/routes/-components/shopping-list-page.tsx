@@ -1,13 +1,12 @@
 import type {
+  ShoppingListEntry,
   ShoppingListLine,
-  ShoppingStapleLine,
 } from '@loftys-larder/shared';
 import { useParams } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { CategorySection } from '@/components/shopping/category-section.tsx';
 import { ShoppingPlanPicker } from '@/components/shopping/plan-picker.tsx';
-import { StaplesGroups } from '@/components/shopping/staples-groups.tsx';
 import { StorageGlanceBanner } from '@/components/shopping/storage-glance-banner.tsx';
 import { StorageUseSheet } from '@/components/shopping/storage-use-sheet.tsx';
 import { useOfflineQueue } from '@/hooks/use-offline-queue.ts';
@@ -67,10 +66,7 @@ export function ShoppingListPage(): React.ReactElement {
     };
   }, [offline.isOnline, offline.store, utils, planId, idIsValid]);
 
-  function handleToggle(
-    line: ShoppingListLine | ShoppingStapleLine,
-    nextChecked: boolean,
-  ): void {
+  function handleToggle(line: ShoppingListEntry, nextChecked: boolean): void {
     setMutationError(null);
     toggle({
       planId,
@@ -99,14 +95,14 @@ export function ShoppingListPage(): React.ReactElement {
   if (!listQuery.data) return <p role="alert">Shopping list not found.</p>;
 
   const list = listQuery.data;
-  const hasLines =
-    list.categories.some((cat) => cat.lines.length > 0) ||
-    list.staplesToRestock.length > 0 ||
-    list.staplesYouHave.length > 0;
+  const hasLines = list.categories.some((cat) => cat.lines.length > 0);
   const storageLine =
     list.categories
       .flatMap((cat) => cat.lines)
-      .find((line) => line.ingredient.id === storageLineId) ?? null;
+      .find(
+        (line): line is ShoppingListLine =>
+          line.kind !== 'staple' && line.ingredient.id === storageLineId,
+      ) ?? null;
 
   function handleDismissGlance(): void {
     utils.shopping.getForPlan.setData({ planId }, (current) =>
@@ -170,12 +166,6 @@ export function ShoppingListPage(): React.ReactElement {
               canReserve={offline.isOnline}
             />
           ))}
-          <StaplesGroups
-            toRestock={list.staplesToRestock}
-            youHave={list.staplesYouHave}
-            queuedIngredientIds={offline.queuedIngredientIds}
-            onToggle={handleToggle}
-          />
         </div>
       ) : (
         <p role="status" className="text-sm text-muted-foreground">

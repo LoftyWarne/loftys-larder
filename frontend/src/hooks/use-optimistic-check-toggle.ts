@@ -1,5 +1,7 @@
 import type {
   GetShoppingListForPlanResult,
+  ShoppingListEntry,
+  ShoppingStapleLine,
   ToggleShoppingItemCheckedInput,
 } from '@loftys-larder/shared';
 
@@ -114,9 +116,39 @@ function isStapleLine(
   list: GetShoppingListForPlanResult,
   ingredientId: number,
 ): boolean {
-  return [...list.staplesToRestock, ...list.staplesYouHave].some(
-    (line) => line.ingredient.id === ingredientId,
+  return list.categories.some((cat) =>
+    cat.lines.some(
+      (line) => line.kind === 'staple' && line.ingredient.id === ingredientId,
+    ),
   );
+}
+
+// Mirrors the server's tick (DEC-118): ticking a running-low or out Staple
+// restocks it and keeps the state it replaced; unticking puts that state
+// back. A repeat of the line's current check-state changes nothing, so
+// reapplying the patch on settle is safe.
+function patchStaple(
+  line: ShoppingStapleLine,
+  isChecked: boolean,
+): ShoppingStapleLine {
+  if (line.isChecked === isChecked) return line;
+  if (isChecked) {
+    return line.state === 'in_stock'
+      ? { ...line, isChecked }
+      : { ...line, isChecked, state: 'in_stock', replacedState: line.state };
+  }
+  return line.replacedState === null
+    ? { ...line, isChecked }
+    : { ...line, isChecked, state: line.replacedState, replacedState: null };
+}
+
+function patchEntry(
+  line: ShoppingListEntry,
+  isChecked: boolean,
+): ShoppingListEntry {
+  return line.kind === 'staple'
+    ? patchStaple(line, isChecked)
+    : { ...line, isChecked };
 }
 
 function applyCheckPatch(
@@ -124,16 +156,15 @@ function applyCheckPatch(
   ingredientId: number,
   isChecked: boolean,
 ): GetShoppingListForPlanResult {
-  const patch = <T extends { ingredient: { id: number }; isChecked: boolean }>(
-    line: T,
-  ): T => (line.ingredient.id === ingredientId ? { ...line, isChecked } : line);
   return {
     ...list,
     categories: list.categories.map((cat) => ({
       ...cat,
-      lines: cat.lines.map(patch),
+      lines: cat.lines.map((line) =>
+        line.ingredient.id === ingredientId
+          ? patchEntry(line, isChecked)
+          : line,
+      ),
     })),
-    staplesToRestock: list.staplesToRestock.map(patch),
-    staplesYouHave: list.staplesYouHave.map(patch),
   };
 }

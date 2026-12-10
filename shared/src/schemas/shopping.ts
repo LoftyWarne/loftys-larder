@@ -66,6 +66,7 @@ export const shoppingLineStockItemSchema = z.object({
 export type ShoppingLineStockItem = z.infer<typeof shoppingLineStockItemSchema>;
 
 export const shoppingListLineSchema = z.object({
+  kind: z.literal('ingredient'),
   ingredient: z.object({
     id: ingredientIdSchema,
     name: z.string(),
@@ -100,25 +101,12 @@ export const shoppingListLineSchema = z.object({
 });
 export type ShoppingListLine = z.infer<typeof shoppingListLineSchema>;
 
-export const shoppingListCategorySchema = z.object({
-  category: z.object({
-    id: categoryIdSchema,
-    name: z.string(),
-  }),
-  lines: z.array(shoppingListLineSchema),
-});
-export type ShoppingListCategory = z.infer<typeof shoppingListCategorySchema>;
-
-export const getShoppingListForPlanInputSchema = z.object({
-  planId: planIdSchema,
-});
-export type GetShoppingListForPlanInput = z.infer<
-  typeof getShoppingListForPlanInputSchema
->;
-
-// A Staple on the list (DEC-118). `neededQuantity` is the plan's amount, or
-// null when the plan doesn't use it and it's listed only to restock.
+// A Staple on the list (DEC-118), in its ingredient's category. `neededQuantity`
+// is the plan's amount, or null when the plan doesn't use it and it's listed
+// only to restock. `replacedState` is the state this plan's tick replaced,
+// set only while that tick stands, so the line can show what the tick did.
 export const shoppingStapleLineSchema = z.object({
+  kind: z.literal('staple'),
   ingredient: z.object({
     id: ingredientIdSchema,
     name: z.string(),
@@ -131,19 +119,39 @@ export const shoppingStapleLineSchema = z.object({
   state: stapleStateSchema,
   neededQuantity: quantitySchema.nullable(),
   contributingSlots: z.array(shoppingListContributingSlotSchema),
+  // As on an ingredient line; false when the plan doesn't use it.
+  isOptional: z.boolean(),
   isChecked: z.boolean(),
+  replacedState: stapleStateSchema.nullable(),
 });
 export type ShoppingStapleLine = z.infer<typeof shoppingStapleLineSchema>;
 
+export const shoppingListEntrySchema = z.discriminatedUnion('kind', [
+  shoppingListLineSchema,
+  shoppingStapleLineSchema,
+]);
+export type ShoppingListEntry = z.infer<typeof shoppingListEntrySchema>;
+
+export const shoppingListCategorySchema = z.object({
+  category: z.object({
+    id: categoryIdSchema,
+    name: z.string(),
+  }),
+  lines: z.array(shoppingListEntrySchema),
+});
+export type ShoppingListCategory = z.infer<typeof shoppingListCategorySchema>;
+
+export const getShoppingListForPlanInputSchema = z.object({
+  planId: planIdSchema,
+});
+export type GetShoppingListForPlanInput = z.infer<
+  typeof getShoppingListForPlanInputSchema
+>;
+
 export const getShoppingListForPlanResultSchema = z.object({
   planId: planIdSchema,
-  // Lines to buy, Staples excluded.
+  // Every line, Staples included, by category.
   categories: z.array(shoppingListCategorySchema),
-  // Running-low and out Staples, plus any ticked on this plan. Un-needed ones
-  // appear only while the plan hasn't ended.
-  staplesToRestock: z.array(shoppingStapleLineSchema),
-  // In-stock Staples the plan needs. Shown collapsed, nothing to buy.
-  staplesYouHave: z.array(shoppingStapleLineSchema),
   // The "Check your Staples and storage" banner, until dismissed.
   showStorageGlance: z.boolean(),
 });

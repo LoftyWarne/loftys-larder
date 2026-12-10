@@ -35,6 +35,7 @@ import {
 import type { AppContext } from '../src/trpc/context.ts';
 import { appRouter } from '../src/trpc/router.ts';
 import { contextDeps } from './helpers/context-deps.ts';
+import { ingredientLines } from './helpers/shopping-lines.ts';
 import {
   startTestDb,
   stopTestDb,
@@ -490,7 +491,7 @@ describe('plan apply and review procedures', () => {
 
       // 100 g of lentils per 4 portions, for the 14 portions cooked.
       const list = await caller().shopping.getForPlan({ planId: plan.id });
-      const line = list.categories[0]?.lines[0];
+      const line = ingredientLines(list)[0];
       expect(line?.ingredient.name).toBe('Red Lentils');
       expect(line?.totalQuantity).toBe('350.000');
       expect(

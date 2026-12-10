@@ -1,11 +1,11 @@
 import type { ShoppingListLine } from '@loftys-larder/shared';
 
 import { Checkbox } from '@/components/ui/checkbox.tsx';
-import { formatDayLabel } from '@/lib/date-utils.ts';
 import { formatQuantity } from '@/lib/format-quantity.ts';
 import { cn } from '@/lib/utils.ts';
 
 import { HoldingsChip } from './holdings-chip.tsx';
+import { LineContributors } from './line-contributors.tsx';
 import { ShelfLifeBadge } from './shelf-life-badge.tsx';
 
 export interface ListLineProps {
@@ -24,9 +24,7 @@ export interface ListLineProps {
 }
 
 // One shopping-list row. Tap-target sizing (min 44 px) and single-row layout
-// keep it one-handed on a phone. Contributing recipes hide behind a native
-// `<details>` so the disclosure is keyboard-friendly and screen-reader-clean;
-// print CSS hides the whole `<details>` regardless.
+// keep it one-handed on a phone.
 export function ListLine({
   line,
   onToggle,
@@ -130,38 +128,11 @@ export function ListLine({
           />
         </div>
       )}
-      <details
-        data-shopping-contributors
-        className="ml-8 text-sm text-muted-foreground"
-      >
-        <summary className="cursor-pointer select-none text-xs uppercase tracking-wide">
-          From {String(line.contributingSlots.length)} meal
-          {line.contributingSlots.length === 1 ? '' : 's'}
-        </summary>
-        <ul className="mt-1 space-y-0.5">
-          {line.contributingSlots.map((slot) => (
-            <li
-              key={slot.slotId}
-              className="flex flex-wrap items-baseline justify-between gap-x-3"
-            >
-              <span>
-                {slot.recipeName}
-                {/* Only worth calling out on a mixed line — a fully optional
-                    line is already labelled above. */}
-                {!line.isOptional && slot.isOptional && ' (optional)'}
-              </span>
-              <span className="flex items-baseline gap-2 text-muted-foreground/80">
-                <span>{formatDayLabel(slot.date)}</span>
-                <span aria-hidden="true">·</span>
-                <span className="tabular-nums">
-                  {formatQuantity(slot.scaledQuantity, line.unit.name)}{' '}
-                  {line.unit.name}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </details>
+      <LineContributors
+        slots={line.contributingSlots}
+        unitName={unit}
+        lineIsOptional={line.isOptional}
+      />
     </li>
   );
 }

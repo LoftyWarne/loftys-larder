@@ -597,18 +597,27 @@ test.describe('a11y — authed views', () => {
       await runAxe(page, theme);
     });
 
-    // The holdings chip's sheet, and the Staples groups with "Staples you
-    // have" opened, on a list whose banner is showing.
+    // The holdings chip's sheet, and Staple lines in each state, before and
+    // after a restocking tick, on a list whose banner is showing.
     test(`shopping against storage passes axe at phone width in ${theme} theme`, async ({
       page,
     }) => {
       const planId = await seedShoppingStorage();
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto(`/plans/${String(planId)}/shopping`);
+      for (const state of ['in_stock', 'running_low', 'out']) {
+        await expect(
+          page.locator(
+            `[data-shopping-staple-chip][data-staple-state="${state}"]`,
+          ),
+        ).toBeVisible();
+      }
+      await runAxe(page, theme);
+
+      await page.getByRole('checkbox', { name: /Olive oil/i }).click();
       await expect(
-        page.getByRole('heading', { name: 'Staples to restock' }),
+        page.getByText('In pantry: running low → in stock'),
       ).toBeVisible();
-      await page.getByText(/^Staples you have/).click();
       await runAxe(page, theme);
 
       await page
@@ -690,8 +699,8 @@ async function openImportReview(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
-// Cod held in the Freezer for a plan that needs it, a running-low and an
-// in-stock Staple, the latter needed by the plan.
+// Cod held in the Freezer for a plan that needs it, a running-low, an out and
+// an in-stock Staple, the last needed by the plan.
 async function seedShoppingStorage(): Promise<number> {
   const cod = await createIngredient({
     name: 'Cod',
@@ -715,6 +724,15 @@ async function seedShoppingStorage(): Promise<number> {
   await getPool().query(
     `update ingredients set staple_state = 'in_stock', staple_location = 'fridge' where id = $1`,
     [butter],
+  );
+  const salt = await createIngredient({
+    name: 'Salt',
+    unit: 'g',
+    category: 'Pantry',
+  });
+  await getPool().query(
+    `update ingredients set staple_state = 'out', staple_location = 'pantry' where id = $1`,
+    [salt],
   );
   const pie = await createRecipe({
     name: 'Fish pie',

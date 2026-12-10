@@ -496,6 +496,8 @@ export {
   type ShoppingListLine,
   shoppingListCategorySchema,
   type ShoppingListCategory,
+  shoppingListEntrySchema,
+  type ShoppingListEntry,
   getShoppingListForPlanInputSchema,
   type GetShoppingListForPlanInput,
   getShoppingListForPlanResultSchema,

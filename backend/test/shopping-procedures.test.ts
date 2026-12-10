@@ -34,6 +34,7 @@ import {
   type TestDb,
 } from './helpers/test-db.ts';
 import { contextDeps } from './helpers/context-deps.ts';
+import { ingredientLines } from './helpers/shopping-lines.ts';
 
 type Schema = typeof schema;
 
@@ -337,7 +338,7 @@ describe('shopping procedures', () => {
 
       expect(result.planId).toBe(planId);
       expect(result.categories).toHaveLength(1);
-      const line = result.categories[0]?.lines[0];
+      const line = ingredientLines(result)[0];
       expect(line?.ingredient.name).toBe('Onion');
       expect(line?.unit.name).toBe('unit');
       expect(line?.totalQuantity).toBe('2.000');
@@ -382,7 +383,7 @@ describe('shopping procedures', () => {
       const result = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      const line = result.categories[0]?.lines[0];
+      const line = ingredientLines(result)[0];
       // 2 × (8/4) + 2 × (2/4) = 4 + 1 = 5
       expect(line?.totalQuantity).toBe('5.000');
       expect(line?.contributingSlots.map((c) => c.scaledQuantity)).toEqual([
@@ -422,7 +423,7 @@ describe('shopping procedures', () => {
       const result = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      const line = result.categories[0]?.lines[0];
+      const line = ingredientLines(result)[0];
       expect(line?.totalQuantity).toBe('3.000');
       expect(line?.contributingSlots).toHaveLength(2);
       expect(line?.contributingSlots.map((c) => c.recipeName)).toEqual([
@@ -464,7 +465,7 @@ describe('shopping procedures', () => {
       const result = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      const lines = result.categories.flatMap((c) => c.lines);
+      const lines = ingredientLines(result);
       const chilli = lines.find((l) => l.ingredient.id === chilliId);
       const onion = lines.find((l) => l.ingredient.id === onionId);
       expect(chilli).toMatchObject({
@@ -506,7 +507,7 @@ describe('shopping procedures', () => {
       const result = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      const line = result.categories[0]?.lines[0];
+      const line = ingredientLines(result)[0];
       expect(line?.totalQuantity).toBe('2.000');
       expect(line?.contributingSlots).toHaveLength(1);
       expect(line?.contributingSlots[0]?.scaledQuantity).toBe('2.000');
@@ -536,8 +537,6 @@ describe('shopping procedures', () => {
       expect(result).toEqual({
         planId,
         categories: [],
-        staplesToRestock: [],
-        staplesYouHave: [],
         showStorageGlance: true,
       });
     });
@@ -569,7 +568,7 @@ describe('shopping procedures', () => {
       const result = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      const line = result.categories[0]?.lines[0];
+      const line = ingredientLines(result)[0];
       expect(line?.totalQuantity).toBe('2.000');
       expect(line?.contributingSlots).toHaveLength(1);
     });
@@ -670,10 +669,8 @@ describe('shopping procedures', () => {
       });
 
       const allIngredients: Record<string, string> = {};
-      for (const cat of result.categories) {
-        for (const line of cat.lines) {
-          allIngredients[line.ingredient.name] = line.totalQuantity;
-        }
+      for (const line of ingredientLines(result)) {
+        allIngredients[line.ingredient.name] = line.totalQuantity;
       }
       // Chickpea: 400 × (4/4) = 400 — base only.
       expect(allIngredients.Chickpea).toBe('400.000');
@@ -684,9 +681,9 @@ describe('shopping procedures', () => {
 
       // Same slot (tuesday) appears twice in the onion line: once as batch
       // contribution, once as base contribution — different recipeIds.
-      const onionLine = result.categories
-        .flatMap((c) => c.lines)
-        .find((l) => l.ingredient.name === 'Onion');
+      const onionLine = ingredientLines(result).find(
+        (l) => l.ingredient.name === 'Onion',
+      );
       const tuesdayContribs = onionLine?.contributingSlots.filter(
         (c) => c.slotId === tuesdayId,
       );
@@ -736,9 +733,9 @@ describe('shopping procedures', () => {
       const result = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      const flourLine = result.categories
-        .flatMap((c) => c.lines)
-        .find((l) => l.ingredient.name === 'Flour');
+      const flourLine = ingredientLines(result).find(
+        (l) => l.ingredient.name === 'Flour',
+      );
       // 400 × (10/4) = 1000
       expect(flourLine?.totalQuantity).toBe('1000.000');
       expect(flourLine?.contributingSlots[0]?.recipeName).toBe('Dough');
@@ -768,7 +765,7 @@ describe('shopping procedures', () => {
       const result = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      const line = result.categories[0]?.lines[0];
+      const line = ingredientLines(result)[0];
       expect(line?.totalQuantity).toBe('2.000');
     });
 
@@ -896,7 +893,7 @@ describe('shopping procedures', () => {
         planId,
       });
 
-      const lines = result.categories.flatMap((c) => c.lines);
+      const lines = ingredientLines(result);
       expect(lines.every((line) => !line.isChecked)).toBe(true);
 
       const after = await db.select().from(shoppingListItems);
@@ -930,7 +927,7 @@ describe('shopping procedures', () => {
       const result = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      const line = result.categories[0]?.lines[0];
+      const line = ingredientLines(result)[0];
       expect(line?.isChecked).toBe(true);
 
       const persisted = await db
@@ -968,7 +965,7 @@ describe('shopping procedures', () => {
       const result = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      const line = result.categories[0]?.lines[0];
+      const line = ingredientLines(result)[0];
       expect(line?.isChecked).toBe(false);
       expect(line?.totalQuantity).toBe('4.000');
 
@@ -1006,7 +1003,7 @@ describe('shopping procedures', () => {
       const result = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      const line = result.categories[0]?.lines[0];
+      const line = ingredientLines(result)[0];
       expect(line?.isChecked).toBe(false);
       expect(line?.totalQuantity).toBe('1.000');
     });
@@ -1063,7 +1060,7 @@ describe('shopping procedures', () => {
       const result = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      const allLines = result.categories.flatMap((c) => c.lines);
+      const allLines = ingredientLines(result);
       const onionLine = allLines.find((l) => l.ingredient.id === onionId);
       const carrotLine = allLines.find((l) => l.ingredient.id === carrotId);
       // Onion total moved to 3.000; reset to false.
@@ -1088,7 +1085,7 @@ describe('shopping procedures', () => {
       const result = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      expect(result.categories[0]?.lines[0]?.isChecked).toBe(true);
+      expect(ingredientLines(result)[0]?.isChecked).toBe(true);
     });
 
     it('does not affect rows whose ingredient no longer contributes to the plan', async () => {
@@ -1258,7 +1255,7 @@ describe('shopping procedures', () => {
       const checked = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      expect(checked.categories[0]?.lines[0]?.isChecked).toBe(true);
+      expect(ingredientLines(checked)[0]?.isChecked).toBe(true);
 
       await createCaller(makeContext()).shopping.toggleChecked({
         planId,
@@ -1268,7 +1265,7 @@ describe('shopping procedures', () => {
       const unchecked = await createCaller(makeContext()).shopping.getForPlan({
         planId,
       });
-      expect(unchecked.categories[0]?.lines[0]?.isChecked).toBe(false);
+      expect(ingredientLines(unchecked)[0]?.isChecked).toBe(false);
     });
 
     it('advances updatedAt on every write', async () => {

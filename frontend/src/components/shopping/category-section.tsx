@@ -1,20 +1,22 @@
 import type {
   ShoppingListCategory,
+  ShoppingListEntry,
   ShoppingListLine,
 } from '@loftys-larder/shared';
 
 import { ListLine } from './list-line.tsx';
+import { StapleLine } from './staple-line.tsx';
 
 export interface CategorySectionProps {
   category: ShoppingListCategory;
-  onToggle: (line: ShoppingListLine, nextChecked: boolean) => void;
+  onToggle: (line: ShoppingListEntry, nextChecked: boolean) => void;
   queuedIngredientIds?: ReadonlySet<number>;
   onOpenStorage?: (line: ShoppingListLine) => void;
   canReserve?: boolean;
 }
 
-// Section per ingredient category. Headers render in the order the server
-// returns — display order is decided by the aggregation procedure.
+// Section per ingredient category. Headers and lines, Staples among them,
+// render in the order the server returns.
 export function CategorySection({
   category,
   onToggle,
@@ -32,16 +34,27 @@ export function CategorySection({
         {category.category.name}
       </h2>
       <ul className="rounded-md border bg-card px-3">
-        {category.lines.map((line) => (
-          <ListLine
-            key={line.ingredient.id}
-            line={line}
-            onToggle={onToggle}
-            isQueued={queuedIngredientIds?.has(line.ingredient.id) ?? false}
-            onOpenStorage={onOpenStorage}
-            canReserve={canReserve}
-          />
-        ))}
+        {category.lines.map((line) => {
+          const isQueued =
+            queuedIngredientIds?.has(line.ingredient.id) ?? false;
+          return line.kind === 'staple' ? (
+            <StapleLine
+              key={line.ingredient.id}
+              line={line}
+              onToggle={onToggle}
+              isQueued={isQueued}
+            />
+          ) : (
+            <ListLine
+              key={line.ingredient.id}
+              line={line}
+              onToggle={onToggle}
+              isQueued={isQueued}
+              onOpenStorage={onOpenStorage}
+              canReserve={canReserve}
+            />
+          );
+        })}
       </ul>
     </section>
   );

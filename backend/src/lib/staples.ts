@@ -6,7 +6,10 @@ import type {
 } from '../../../shared/src/index.ts';
 import { CURRENT_HOUSEHOLD_ID } from '../config.ts';
 import { ingredients } from '../db/schema/ingredients.ts';
-import { unitsOfMeasurement } from '../db/schema/reference.ts';
+import {
+  ingredientCategories,
+  unitsOfMeasurement,
+} from '../db/schema/reference.ts';
 import type { Tx } from '../db/withTransaction.ts';
 
 // Staples (DEC-118): a state on an ingredient, kept in one Storage location,
@@ -16,6 +19,7 @@ import type { Tx } from '../db/withTransaction.ts';
 export interface Staple {
   ingredientId: number;
   name: string;
+  category: { id: number; name: string };
   unitId: number;
   unitName: string;
   state: StapleState;
@@ -31,6 +35,8 @@ export async function loadStaples(tx: Tx): Promise<Map<number, Staple>> {
     .select({
       ingredientId: ingredients.id,
       name: ingredients.name,
+      categoryId: ingredientCategories.id,
+      categoryName: ingredientCategories.name,
       unitId: unitsOfMeasurement.id,
       unitName: unitsOfMeasurement.name,
       state: ingredients.stapleState,
@@ -40,6 +46,10 @@ export async function loadStaples(tx: Tx): Promise<Map<number, Staple>> {
     .innerJoin(
       unitsOfMeasurement,
       eq(unitsOfMeasurement.id, ingredients.defaultUnitId),
+    )
+    .innerJoin(
+      ingredientCategories,
+      eq(ingredientCategories.id, ingredients.categoryId),
     )
     .where(
       and(
@@ -54,6 +64,7 @@ export async function loadStaples(tx: Tx): Promise<Map<number, Staple>> {
     staples.set(row.ingredientId, {
       ingredientId: row.ingredientId,
       name: row.name,
+      category: { id: row.categoryId, name: row.categoryName },
       unitId: row.unitId,
       unitName: row.unitName,
       state: row.state,

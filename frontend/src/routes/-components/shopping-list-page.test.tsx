@@ -1,6 +1,7 @@
 import type {
   GetShoppingListForPlanResult,
   ShoppingListLine,
+  ShoppingStapleLine,
 } from '@loftys-larder/shared';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -98,14 +99,13 @@ import { ShoppingListPage } from './shopping-list-page.tsx';
 
 const LIST: GetShoppingListForPlanResult = {
   planId: 9,
-  staplesToRestock: [],
-  staplesYouHave: [],
   showStorageGlance: false,
   categories: [
     {
       category: { id: 1, name: 'Produce' },
       lines: [
         {
+          kind: 'ingredient',
           ingredient: { id: 100, name: 'Tomato' },
           unit: { id: 1, name: 'g' },
           totalQuantity: '500.000',
@@ -132,6 +132,7 @@ const LIST: GetShoppingListForPlanResult = {
       category: { id: 2, name: 'Pantry' },
       lines: [
         {
+          kind: 'ingredient',
           ingredient: { id: 200, name: 'Pasta' },
           unit: { id: 1, name: 'g' },
           totalQuantity: '400.000',
@@ -226,8 +227,6 @@ describe('ShoppingListPage', () => {
       list: {
         planId: 9,
         categories: [],
-        staplesToRestock: [],
-        staplesYouHave: [],
         showStorageGlance: false,
       },
     });
@@ -363,6 +362,7 @@ describe('ShoppingListPage', () => {
 
   describe('shopping against storage', () => {
     const COD_LINE: ShoppingListLine = {
+      kind: 'ingredient',
       ingredient: { id: 300, name: 'Cod' },
       unit: { id: 1, name: 'g' },
       totalQuantity: '400.000',
@@ -405,8 +405,6 @@ describe('ShoppingListPage', () => {
             lines: [{ ...COD_LINE, ...overrides }],
           },
         ],
-        staplesToRestock: [],
-        staplesYouHave: [],
         showStorageGlance: false,
         ...list,
       };
@@ -557,45 +555,53 @@ describe('ShoppingListPage', () => {
       expect(setDataMock).toHaveBeenCalled();
     });
 
-    it('lists Staples to restock, ticked like any line, and the Staples you have folded away', async () => {
-      setup({
-        list: withCod(
-          {},
-          {
-            staplesToRestock: [
-              {
-                ingredient: { id: 400, name: 'Olive Oil' },
-                unit: { id: 2, name: 'ml' },
-                location: 'pantry',
-                state: 'running_low',
-                neededQuantity: null,
-                contributingSlots: [],
-                isChecked: false,
-              },
-            ],
-            staplesYouHave: [
-              {
-                ingredient: { id: 401, name: 'Butter' },
-                unit: { id: 1, name: 'g' },
-                location: 'fridge',
-                state: 'in_stock',
-                neededQuantity: '20.000',
-                contributingSlots: [],
-                isChecked: false,
-              },
-            ],
-          },
-        ),
+    function stapleLine(
+      overrides: Partial<ShoppingStapleLine>,
+    ): ShoppingStapleLine {
+      return {
+        kind: 'staple',
+        ingredient: { id: 400, name: 'Olive Oil' },
+        unit: { id: 2, name: 'ml' },
+        location: 'pantry',
+        state: 'running_low',
+        neededQuantity: null,
+        contributingSlots: [],
+        isOptional: false,
+        isChecked: false,
+        replacedState: null,
+        ...overrides,
+      };
+    }
+
+    it('lists Staples inline in their category, ticked like any line, with no Staples groups', async () => {
+      const list = withCod();
+      list.categories[0]?.lines.push(
+        stapleLine({
+          ingredient: { id: 401, name: 'Tinned Tomatoes' },
+          unit: { id: 1, name: 'g' },
+          state: 'in_stock',
+          neededQuantity: '400.000',
+        }),
+      );
+      list.categories.push({
+        category: { id: 4, name: 'Oils' },
+        lines: [stapleLine({})],
       });
+      setup({ list });
       const user = userEvent.setup();
       render(<ShoppingListPage />);
 
-      const restock = screen
-        .getByRole('heading', { name: 'Staples to restock' })
+      const fish = screen
+        .getByRole('heading', { name: 'Fish' })
         .closest('section');
-      expect(restock).toHaveTextContent('Olive Oil');
-      expect(restock).toHaveTextContent('Pantry');
-      expect(restock).toHaveTextContent('Running low');
+      expect(fish).toHaveTextContent('Tinned Tomatoes');
+      expect(fish).toHaveTextContent('400 g');
+      expect(fish).toHaveTextContent('In pantry: in stock');
+      const oils = screen
+        .getByRole('heading', { name: 'Oils' })
+        .closest('section');
+      expect(oils).toHaveTextContent('In pantry: running low');
+
       await user.click(
         screen.getByRole('checkbox', { name: 'Mark Olive Oil as bought' }),
       );
@@ -604,9 +610,10 @@ describe('ShoppingListPage', () => {
         ingredientId: 400,
         isChecked: true,
       });
-
-      expect(screen.getByText('Staples you have (1)')).toBeInTheDocument();
-      expect(screen.getByText('Butter')).not.toBeVisible();
+      expect(
+        screen.queryByRole('heading', { name: 'Staples to restock' }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText(/Staples you have/)).not.toBeInTheDocument();
     });
   });
 });

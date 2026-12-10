@@ -13,7 +13,7 @@ import { addDays, parseCivilDate } from './date-utils.ts';
 // aggregation knows nothing about check state or storage.
 export type AggregatedShoppingListLine = Omit<
   ShoppingListLine,
-  'isChecked' | 'reserved' | 'leftToBuy' | 'fromStorage' | 'stockItems'
+  'kind' | 'isChecked' | 'reserved' | 'leftToBuy' | 'fromStorage' | 'stockItems'
 >;
 
 export interface AggregatedShoppingListCategory {
@@ -234,7 +234,7 @@ function compareContribution(
   return a.slotId - b.slotId;
 }
 
-function compareIgnoreCase(a: string, b: string): number {
+export function compareIgnoreCase(a: string, b: string): number {
   return a.localeCompare(b, undefined, { sensitivity: 'base' });
 }
 

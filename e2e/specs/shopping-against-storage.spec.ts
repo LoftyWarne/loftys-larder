@@ -103,12 +103,19 @@ test.describe('shopping against storage, and Staples', () => {
     ).toHaveAttribute('aria-checked', 'true');
 
     await page.goto(`/plans/${String(plan.id)}/shopping`);
-    const restock = page.locator('[data-shopping-staples-restock]');
-    await expect(restock).toContainText('Olive oil');
-    await expect(restock).toContainText('Pantry');
-    const tick = restock.getByRole('checkbox', { name: /Olive oil/i });
+    const pantry = page.locator('[data-shopping-category]', {
+      has: page.getByRole('heading', { name: 'Pantry' }),
+    });
+    const line = pantry.locator('[data-shopping-staple]', {
+      hasText: 'Olive oil',
+    });
+    const chip = line.locator('[data-shopping-staple-chip]');
+    await expect(chip).toHaveText('In pantry: running low');
+    await expect(page.getByText('Staples to restock')).toHaveCount(0);
+    const tick = line.getByRole('checkbox', { name: /Olive oil/i });
     await tick.click();
     await expect(tick).toBeChecked();
+    await expect(chip).toHaveText('In pantry: running low → in stock');
     await expect.poll(stapleState).toBe('in_stock');
 
     await page.goto('/storage?location=pantry');
@@ -118,12 +125,51 @@ test.describe('shopping against storage, and Staples', () => {
     );
 
     await page.goto(`/plans/${String(plan.id)}/shopping`);
-    await restock.getByRole('checkbox', { name: /Olive oil/i }).click();
+    await line.getByRole('checkbox', { name: /Olive oil/i }).click();
+    await expect(chip).toHaveText('In pantry: running low');
     await expect.poll(stapleState).toBe('running_low');
     await page.goto('/storage?location=pantry');
     await expect(
       oil.getByRole('radio', { name: 'Running low' }),
     ).toHaveAttribute('aria-checked', 'true');
+  });
+});
+
+test.describe('Staples inline on the list', () => {
+  test.beforeEach(async () => {
+    await resetHouseholdData();
+  });
+
+  test('restocks a Staple from a tick made offline once the tick drains', async ({
+    page,
+    context,
+  }) => {
+    const oil = await createIngredient({
+      name: 'Olive oil',
+      unit: 'ml',
+      category: 'Pantry',
+    });
+    await getPool().query(
+      `update ingredients set staple_state = 'out', staple_location = 'pantry' where id = $1`,
+      [oil],
+    );
+    const today = ymd(new Date());
+    const plan = await createPlan(today, ymd(addDays(new Date(), 1)));
+
+    await page.goto(`/plans/${String(plan.id)}/shopping`);
+    const line = page.locator('[data-shopping-staple]', {
+      hasText: 'Olive oil',
+    });
+    const chip = line.locator('[data-shopping-staple-chip]');
+    await expect(chip).toHaveText('In pantry: out');
+
+    await context.setOffline(true);
+    await line.getByRole('checkbox', { name: /Olive oil/i }).click();
+    await expect(chip).toHaveText('In pantry: out → in stock');
+    expect(await stapleState()).toBe('out');
+
+    await context.setOffline(false);
+    await expect.poll(stapleState).toBe('in_stock');
   });
 });
 

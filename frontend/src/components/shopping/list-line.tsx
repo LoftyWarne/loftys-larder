@@ -132,11 +132,14 @@ export function ListLine({
           </span>
         </label>
       </div>
-      {onToggleMark && line.isChecked && !fromStorage && (
-        <div className="ml-8">
-          <AddToStorageChip line={line} onToggleMark={onToggleMark} />
-        </div>
-      )}
+      {/* An added line says so even unticked, or it would look unbought. */}
+      {onToggleMark &&
+        (line.isChecked || line.addedToStorage) &&
+        !fromStorage && (
+          <div className="ml-8">
+            <AddToStorageChip line={line} onToggleMark={onToggleMark} />
+          </div>
+        )}
       {onOpenStorage && canUseStorage && line.stockItems.length > 0 && (
         <div className="ml-8">
           <HoldingsChip

@@ -253,6 +253,19 @@ describe('ListLine', () => {
       expect(onToggleMark.mock.calls[0]?.[1]).toBe(false);
     });
 
+    it('keeps the label on an added line that’s unticked', () => {
+      renderLine({
+        isChecked: false,
+        addedToStorage: true,
+        reserved: '500.000',
+        leftToBuy: '0.000',
+        fromStorage: true,
+      });
+      expect(screen.getByRole('checkbox')).not.toBeChecked();
+      expect(screen.getByText('Added to storage')).toBeInTheDocument();
+      expect(chip()).toBe(null);
+    });
+
     it('gives way to a label once added, and the line keeps its tick and amount', () => {
       renderLine({
         isChecked: true,

@@ -4106,7 +4106,7 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
   - [ ] An extra that's on this plan's list counts as that line: confirming ticks it and reserves what the plan needs
 
 *After confirming:*
-- [ ] **Covered:** the line stays ticked, with "Added to storage" in place of the chip. The label can't be tapped, and unticking and re-ticking doesn't bring the chip back
+- [ ] **Covered:** the line stays ticked, with "Added to storage" in place of the chip. The label can't be tapped. Unticking keeps it, so the line doesn't look unbought, and re-ticking doesn't bring the chip back
 - [ ] **Bought too little:** the line unticks and shows what's left to buy. Ticking it brings the chip back. The same happens if the plan later needs more, or the Stock item is deleted while still reserved
 - [ ] **Once only:** the same shopping can't be confirmed twice, even by two people at once. The second sees that it's already been added
 

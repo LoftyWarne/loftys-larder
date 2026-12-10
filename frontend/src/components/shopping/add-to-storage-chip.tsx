@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils.ts';
 
 // Marks a ticked line for the plan's Storage Review, or unmarks it (DEC-118).
 // Nothing goes into storage until it's confirmed there. A line already added
-// shows that instead, with nothing to tap.
+// shows that instead, with nothing to tap, in print too.
 export function AddToStorageChip({
   line,
   onToggleMark,
@@ -17,7 +17,6 @@ export function AddToStorageChip({
     return (
       <span
         data-shopping-added
-        data-print-hide
         className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground"
       >
         <Check aria-hidden="true" className="size-3.5" />

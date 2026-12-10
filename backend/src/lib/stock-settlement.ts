@@ -11,6 +11,9 @@ import { formatCivilDate } from './date-utils.ts';
 // transaction. So does every write to Stock items, so all paths lock
 // Reservations before items and can't deadlock against a settle.
 //
+// A shopping line's settled amount is also added to its check row, so the
+// line still counts the food as covered.
+//
 // It's one statement so two reads at once can't count a Reservation twice:
 // the second read's DELETE waits on the first's row locks, then finds the
 // rows gone and returns nothing, so its totals are empty.
@@ -26,11 +29,23 @@ export async function settleReservations(tx: Tx, today: Date): Promise<number> {
       delete from stock_reservations
       where household_id = ${CURRENT_HOUSEHOLD_ID}
         and needed_on < ${formatCivilDate(today)}::date
-      returning stock_item_id, amount
+      returning stock_item_id, plan_id, ingredient_id, amount
     ), totals as (
       select stock_item_id, sum(amount) as amount
       from settled
       group by stock_item_id
+    ), used as (
+      insert into shopping_list_items
+        (plan_id, ingredient_id, used_from_storage)
+      select plan_id, ingredient_id, sum(amount)
+      from settled
+      where ingredient_id is not null
+      group by plan_id, ingredient_id
+      order by plan_id, ingredient_id
+      on conflict (plan_id, ingredient_id) do update
+      set used_from_storage =
+            shopping_list_items.used_from_storage + excluded.used_from_storage,
+          updated_at = now()
     ), locked as (
       select s.id, s.quantity
       from stock_items s

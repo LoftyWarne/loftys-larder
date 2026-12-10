@@ -2,6 +2,7 @@ import type { ShoppingListLine } from '@loftys-larder/shared';
 
 import { Checkbox } from '@/components/ui/checkbox.tsx';
 import { formatQuantity } from '@/lib/format-quantity.ts';
+import { fromMilli, toMilli, usedMilli } from '@/lib/stock-draws.ts';
 import { cn } from '@/lib/utils.ts';
 
 import { HoldingsChip } from './holdings-chip.tsx';
@@ -36,10 +37,13 @@ export function ListLine({
   const unit = line.unit.name;
   const show = (quantity: string): string =>
     `${formatQuantity(quantity, unit)} ${unit}`;
-  const partlyReserved = Number(line.reserved) > 0 && !line.fromStorage;
+  const coveredMilli = toMilli(line.reserved) + usedMilli(line);
+  const partlyCovered = coveredMilli > 0 && !line.fromStorage;
+  // Once it has all been used, there's nothing left to reserve.
+  const canUseStorage = toMilli(line.reserved) > 0 || !line.fromStorage;
   const totalLabel = line.fromStorage
     ? 'From storage'
-    : partlyReserved
+    : partlyCovered
       ? `${show(line.leftToBuy)} to buy`
       : show(line.totalQuantity);
 
@@ -94,12 +98,12 @@ export function ListLine({
             >
               {totalLabel}
             </span>
-            {partlyReserved && (
+            {partlyCovered && (
               <span
                 data-shopping-reserved
                 className="text-sm text-muted-foreground"
               >
-                ({show(line.reserved)} from storage)
+                ({show(fromMilli(coveredMilli))} from storage)
               </span>
             )}
             {line.shelfLifeWarning && (
@@ -119,7 +123,7 @@ export function ListLine({
           </span>
         </label>
       </div>
-      {onOpenStorage && line.stockItems.length > 0 && (
+      {onOpenStorage && canUseStorage && line.stockItems.length > 0 && (
         <div className="ml-8">
           <HoldingsChip
             line={line}

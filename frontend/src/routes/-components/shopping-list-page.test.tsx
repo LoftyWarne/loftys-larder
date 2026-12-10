@@ -110,6 +110,7 @@ const LIST: GetShoppingListForPlanResult = {
           unit: { id: 1, name: 'g' },
           totalQuantity: '500.000',
           reserved: '0.000',
+          usedFromStorage: '0.000',
           leftToBuy: '500.000',
           fromStorage: false,
           stockItems: [],
@@ -137,6 +138,7 @@ const LIST: GetShoppingListForPlanResult = {
           unit: { id: 1, name: 'g' },
           totalQuantity: '400.000',
           reserved: '0.000',
+          usedFromStorage: '0.000',
           leftToBuy: '400.000',
           fromStorage: false,
           stockItems: [],
@@ -379,6 +381,7 @@ describe('ShoppingListPage', () => {
       isChecked: false,
       isOptional: false,
       reserved: '0.000',
+      usedFromStorage: '0.000',
       leftToBuy: '400.000',
       fromStorage: false,
       stockItems: [
@@ -510,6 +513,7 @@ describe('ShoppingListPage', () => {
         list: {
           ...withCod({
             reserved: '150.000',
+            usedFromStorage: '0.000',
             leftToBuy: '250.000',
           }),
         },
@@ -522,6 +526,7 @@ describe('ShoppingListPage', () => {
       setup({
         list: withCod({
           reserved: '400.000',
+          usedFromStorage: '0.000',
           leftToBuy: '0.000',
           fromStorage: true,
         }),

@@ -88,11 +88,13 @@ export const shoppingListLineSchema = z.object({
   // Absent when the line is fully covered from storage: the warning is about
   // food still to buy (DEC-37).
   shelfLifeWarning: shelfLifeWarningSchema.optional(),
-  // What this line has set aside from storage, and what's left to buy:
-  // `totalQuantity - reserved`. The DEC-31 tick records `leftToBuy`.
+  // What this line has set aside from storage, what it has already used, and
+  // what's left to buy: `totalQuantity - reserved - usedFromStorage`. The
+  // DEC-31 tick records `leftToBuy`.
   reserved: quantitySchema,
+  usedFromStorage: quantitySchema,
   leftToBuy: quantitySchema,
-  // Reserved and nothing left to buy. The line shows "From storage" and has
+  // Covered from storage and nothing left to buy. The line shows "From storage" and has
   // no tick.
   fromStorage: z.boolean(),
   // Empty when nothing is held. Includes items this line already reserves

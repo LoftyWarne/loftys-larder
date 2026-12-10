@@ -13,7 +13,13 @@ import { addDays, parseCivilDate } from './date-utils.ts';
 // aggregation knows nothing about check state or storage.
 export type AggregatedShoppingListLine = Omit<
   ShoppingListLine,
-  'kind' | 'isChecked' | 'reserved' | 'leftToBuy' | 'fromStorage' | 'stockItems'
+  | 'kind'
+  | 'isChecked'
+  | 'reserved'
+  | 'usedFromStorage'
+  | 'leftToBuy'
+  | 'fromStorage'
+  | 'stockItems'
 >;
 
 export interface AggregatedShoppingListCategory {

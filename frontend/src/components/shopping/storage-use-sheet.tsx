@@ -22,6 +22,7 @@ import {
   fromMilli,
   toMilli,
   totalAvailableMilli,
+  usedMilli,
 } from '@/lib/stock-draws.ts';
 import { trpc } from '@/lib/trpc.ts';
 
@@ -89,7 +90,11 @@ function SheetBody({
   const show = (quantity: string): string =>
     `${formatQuantity(quantity, unit)} ${unit}`;
 
-  const neededMilli = toMilli(line.totalQuantity);
+  // Food this line has already used from storage isn't needed again.
+  const neededMilli = Math.max(
+    0,
+    toMilli(line.totalQuantity) - usedMilli(line),
+  );
   const availableMilli = totalAvailableMilli(line.stockItems);
   const reservedMilli = toMilli(line.reserved);
   const [amount, setAmount] = useState(
@@ -175,7 +180,7 @@ function SheetBody({
   const busy = mutation.isPending || !online;
   const useAllLabel =
     availableMilli >= neededMilli
-      ? `Use ${show(line.totalQuantity)} from storage`
+      ? `Use ${show(fromMilli(neededMilli))} from storage`
       : `Use all ${show(fromMilli(availableMilli))} from storage`;
 
   return (
@@ -183,7 +188,8 @@ function SheetBody({
       <DialogHeader>
         <DialogTitle>{line.ingredient.name}</DialogTitle>
         <DialogDescription>
-          This plan needs {show(line.totalQuantity)}. You have{' '}
+          This plan {neededMilli < toMilli(line.totalQuantity) ? 'still ' : ''}
+          needs {show(fromMilli(neededMilli))}. You have{' '}
           {show(fromMilli(availableMilli))} you could use.
           {reservedMilli > 0 && ` ${show(line.reserved)} is set aside now.`}
         </DialogDescription>

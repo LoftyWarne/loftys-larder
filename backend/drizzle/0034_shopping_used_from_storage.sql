@@ -1,0 +1,1 @@
+ALTER TABLE "shopping_list_items" ADD COLUMN "used_from_storage" numeric(10, 3) DEFAULT '0' NOT NULL;

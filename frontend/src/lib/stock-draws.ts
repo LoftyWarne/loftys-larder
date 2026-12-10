@@ -1,4 +1,7 @@
-import type { ShoppingLineStockItem } from '@loftys-larder/shared';
+import type {
+  ShoppingLineStockItem,
+  ShoppingListLine,
+} from '@loftys-larder/shared';
 
 // Amounts in thousandths, so sums are exact.
 export function toMilli(quantity: string): number {
@@ -7,6 +10,14 @@ export function toMilli(quantity: string): number {
 
 export function fromMilli(milli: number): string {
   return (milli / 1000).toFixed(3);
+}
+
+// What a line has already used from storage. A list cached before the app
+// recorded it has no amount.
+export function usedMilli(
+  line: Partial<Pick<ShoppingListLine, 'usedFromStorage'>>,
+): number {
+  return toMilli(line.usedFromStorage ?? '0');
 }
 
 // Fills `targetMilli` from the items in the order the server listed them,

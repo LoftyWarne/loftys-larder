@@ -12,6 +12,7 @@ function makeLine(overrides: Partial<ShoppingListLine> = {}): ShoppingListLine {
     unit: { id: 1, name: 'g' },
     totalQuantity: '500.000',
     reserved: '0.000',
+    usedFromStorage: '0.000',
     leftToBuy: '500.000',
     fromStorage: false,
     stockItems: [],
@@ -164,5 +165,48 @@ describe('ListLine', () => {
     // the disclosure default state.
     expect(screen.getByText('Tomato pasta')).toBeInTheDocument();
     expect(screen.getByText('Bruschetta')).toBeInTheDocument();
+  });
+
+  it('shows a line covered by food already used as From storage, with nothing more to use', () => {
+    render(
+      <ListLine
+        line={makeLine({
+          usedFromStorage: '500.000',
+          leftToBuy: '0.000',
+          fromStorage: true,
+          stockItems: [
+            {
+              stockItemId: 1,
+              location: 'freezer',
+              available: '100.000',
+              reservedByLine: '0.000',
+              addedOn: '2026-06-01',
+              useBy: null,
+            },
+          ],
+        })}
+        onToggle={() => undefined}
+        onOpenStorage={() => undefined}
+      />,
+    );
+    expect(screen.getByText('From storage')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tomato: In freezer/ })).toBe(
+      null,
+    );
+  });
+
+  it('counts food already used towards a part-covered line', () => {
+    render(
+      <ListLine
+        line={makeLine({
+          reserved: '100.000',
+          usedFromStorage: '150.000',
+          leftToBuy: '250.000',
+        })}
+        onToggle={() => undefined}
+      />,
+    );
+    expect(screen.getByText('250 g to buy')).toBeInTheDocument();
+    expect(screen.getByText('(250 g from storage)')).toBeInTheDocument();
   });
 });

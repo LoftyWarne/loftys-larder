@@ -49,6 +49,7 @@ import {
 import {
   lineReservedMilli,
   loadLineHoldings,
+  loadUsedFromStorage,
   reconcileLineReservations,
   replaceLineReservations,
   type LineNeed,
@@ -90,17 +91,18 @@ export const shoppingRouter = router({
         const staples = await loadStaples(tx);
         const { toBuy, staplesNeeded } = splitOffStaples(aggregated, staples);
 
+        const used = await loadUsedFromStorage(tx, planRow.id);
         const needs = new Map<number, LineNeed>();
         for (const cat of toBuy) {
           for (const line of cat.lines) {
-            needs.set(line.ingredient.id, lineNeed(line));
+            needs.set(line.ingredient.id, lineNeed(line, used));
           }
         }
         await reconcileLineReservations(tx, planRow.id, needs);
         const holdings = await loadLineHoldings(tx, planRow.id, [
           ...needs.keys(),
         ]);
-        const withStorage = decorateWithStorage(toBuy, holdings);
+        const withStorage = decorateWithStorage(toBuy, holdings, used);
 
         const lineTotals = new Map<number, string>();
         for (const cat of withStorage) {
@@ -169,12 +171,16 @@ export const shoppingRouter = router({
             const total = parseMilliFromFixed3(
               computeIngredientTotal(contributions, planRow.startDate),
             );
-            const reserved =
-              stapleState === null
-                ? await lineReservedMilli(tx, planRow.id, input.ingredientId)
-                : 0n;
-            const left = total > reserved ? total - reserved : 0n;
-            lastCheckedQuantity = formatFixed3FromMilli(left);
+            let covered = 0n;
+            if (stapleState === null) {
+              const used = await loadUsedFromStorage(tx, planRow.id);
+              covered =
+                (used.get(input.ingredientId) ?? 0n) +
+                (await lineReservedMilli(tx, planRow.id, input.ingredientId));
+            }
+            lastCheckedQuantity = formatFixed3FromMilli(
+              lessCovered(total, covered),
+            );
           }
 
           const [existing] = await tx
@@ -266,7 +272,7 @@ export const shoppingRouter = router({
           tx,
           planRow.id,
           input.ingredientId,
-          lineNeed(line),
+          lineNeed(line, await loadUsedFromStorage(tx, planRow.id)),
           input.choice,
         );
         return {
@@ -622,23 +628,34 @@ function splitOffStaples(
   return { toBuy, staplesNeeded };
 }
 
-function lineNeed(line: AggregatedShoppingListLine): LineNeed {
+function lessCovered(totalMilli: bigint, coveredMilli: bigint): bigint {
+  return totalMilli > coveredMilli ? totalMilli - coveredMilli : 0n;
+}
+
+function lineNeed(
+  line: AggregatedShoppingListLine,
+  used: Map<number, bigint>,
+): LineNeed {
   const first = line.contributingSlots[0];
   if (!first) {
     throw new Error('shopping: a line with no contributing slot');
   }
   return {
-    neededMilli: parseMilliFromFixed3(line.totalQuantity),
+    neededMilli: lessCovered(
+      parseMilliFromFixed3(line.totalQuantity),
+      used.get(line.ingredient.id) ?? 0n,
+    ),
     neededOn: first.date,
   };
 }
 
 // The second step after the sum (DEC-118): what each line holds, has
-// reserved and still has to buy. A line fully covered from storage drops its
+// reserved or already used, and still has to buy. A line fully covered from storage drops its
 // shelf-life warning, which is about food still to buy (DEC-37).
 function decorateWithStorage(
   categories: AggregatedShoppingListCategory[],
   holdings: Map<number, HeldItem[]>,
+  used: Map<number, bigint>,
 ): StorageCategory[] {
   return categories.map((cat) => ({
     category: cat.category,
@@ -661,13 +678,16 @@ function decorateWithStorage(
         0n,
       );
       const total = parseMilliFromFixed3(line.totalQuantity);
-      const left = total > reserved ? total - reserved : 0n;
-      const fromStorage = reserved > 0n && left === 0n;
+      const usedMilli = used.get(line.ingredient.id) ?? 0n;
+      const covered = reserved + usedMilli;
+      const left = lessCovered(total, covered);
+      const fromStorage = covered > 0n && left === 0n;
       const { shelfLifeWarning, ...rest } = line;
       return {
         ...rest,
         ...(shelfLifeWarning && !fromStorage && { shelfLifeWarning }),
         reserved: formatFixed3FromMilli(reserved),
+        usedFromStorage: formatFixed3FromMilli(usedMilli),
         leftToBuy: formatFixed3FromMilli(left),
         fromStorage,
         stockItems,

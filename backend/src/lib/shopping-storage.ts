@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 
 import type { LineReservationChoice } from '../../../shared/src/index.ts';
 import { CURRENT_HOUSEHOLD_ID } from '../config.ts';
+import { shoppingListItems } from '../db/schema/shopping-list.ts';
 import { stockItems, stockReservations } from '../db/schema/storage.ts';
 import type { Tx } from '../db/withTransaction.ts';
 import { formatCivilDate, parseCivilDate } from './date-utils.ts';
@@ -23,9 +24,28 @@ import {
 // its Reservations are the plan's rows with that `ingredient_id`.
 
 export interface LineNeed {
+  // What the plan needs, less what the line has already used from storage.
   neededMilli: bigint;
   // The date of the first slot in the plan that uses the ingredient.
   neededOn: string;
+}
+
+// What each of the plan's lines has already used from storage: its settled
+// Reservations.
+export async function loadUsedFromStorage(
+  tx: Tx,
+  planId: number,
+): Promise<Map<number, bigint>> {
+  const rows = await tx
+    .select({
+      ingredientId: shoppingListItems.ingredientId,
+      used: shoppingListItems.usedFromStorage,
+    })
+    .from(shoppingListItems)
+    .where(eq(shoppingListItems.planId, planId));
+  return new Map(
+    rows.map((row) => [row.ingredientId, parseMilliFromFixed3(row.used)]),
+  );
 }
 
 async function lockStockItems(

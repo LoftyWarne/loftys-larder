@@ -32,6 +32,12 @@ export const shoppingListItems = pgTable(
     // The Staple state a tick replaced with in stock, so unticking can put it
     // back (DEC-118). NULL when the tick changed nothing.
     replacedStapleState: stapleState(),
+    // What the line's settled Reservations took out of storage (DEC-118). The
+    // Reservations are gone by then, so without this the list would ask for
+    // the food again.
+    usedFromStorage: numeric({ precision: 10, scale: 3 })
+      .notNull()
+      .default('0'),
     createdAt: timestamp({ withTimezone: true })
       .notNull()
       .default(sql`now()`),

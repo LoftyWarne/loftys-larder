@@ -653,6 +653,103 @@ describe('shopping against storage, and Staples', () => {
     });
   });
 
+  describe('food already used', () => {
+    // A plan whose one Cod dish was yesterday, with `amount` of it reserved.
+    async function usedScenario(amount: string) {
+      const codId = await insertIngredient('Cod');
+      const recipeId = await insertRecipe('Fish Pie', codId, '400');
+      const planId = await insertPlan(-3, 3);
+      const { slotId } = await insertSlot(planId, 1, recipeId);
+      await insertStock(codId, 'freezer', '500');
+      await caller().shopping.setLineReservations({
+        planId,
+        ingredientId: codId,
+        choice: { kind: 'amount', amount },
+      });
+      const passDay = async (): Promise<void> => {
+        await db
+          .update(mealPlanSlots)
+          .set({ date: day(-1) })
+          .where(eq(mealPlanSlots.id, slotId));
+        await db.update(stockReservations).set({ neededOn: day(-1) });
+      };
+      return { codId, recipeId, planId, slotId, passDay };
+    }
+
+    it('still covers the line', async () => {
+      const { codId, planId, passDay } = await usedScenario('400');
+      await passDay();
+      for (let read = 0; read < 2; read += 1) {
+        expect(await line(planId, codId)).toMatchObject({
+          reserved: '0.000',
+          usedFromStorage: '400.000',
+          leftToBuy: '0.000',
+          fromStorage: true,
+        });
+      }
+      expect(await lineReservations(planId, codId)).toEqual([]);
+    });
+
+    it('leaves only the rest to buy, and keeps the tick', async () => {
+      const { codId, planId, passDay } = await usedScenario('150');
+      await caller().shopping.toggleChecked({
+        planId,
+        ingredientId: codId,
+        isChecked: true,
+      });
+      await passDay();
+      expect(await line(planId, codId)).toMatchObject({
+        usedFromStorage: '150.000',
+        leftToBuy: '250.000',
+        isChecked: true,
+      });
+
+      // A tick after settling records the same amount.
+      await caller().shopping.toggleChecked({
+        planId,
+        ingredientId: codId,
+        isChecked: true,
+      });
+      expect(await line(planId, codId)).toMatchObject({ isChecked: true });
+    });
+
+    it('counts towards a need that grows, and leaves nothing to buy when it shrinks', async () => {
+      const { codId, recipeId, planId, passDay } = await usedScenario('400');
+      await passDay();
+      await line(planId, codId);
+      await db
+        .update(recipeIngredients)
+        .set({ quantity: '450' })
+        .where(eq(recipeIngredients.recipeId, recipeId));
+      expect(await line(planId, codId)).toMatchObject({ leftToBuy: '50.000' });
+      await db
+        .update(recipeIngredients)
+        .set({ quantity: '300' })
+        .where(eq(recipeIngredients.recipeId, recipeId));
+      expect(await line(planId, codId)).toMatchObject({ leftToBuy: '0.000' });
+    });
+
+    it('isn’t reserved a second time', async () => {
+      const { codId, planId, passDay } = await usedScenario('350');
+      await passDay();
+      await line(planId, codId);
+      await expectDomainError(
+        caller().shopping.setLineReservations({
+          planId,
+          ingredientId: codId,
+          choice: { kind: 'amount', amount: '60' },
+        }),
+        'SHOPPING_RESERVE_TOO_MUCH',
+      );
+      const { reserved } = await caller().shopping.setLineReservations({
+        planId,
+        ingredientId: codId,
+        choice: { kind: 'all' },
+      });
+      expect(reserved).toBe('50.000');
+    });
+  });
+
   describe('releasing', () => {
     it('releases the excess when the plan needs less, the last-drawn item first', async () => {
       const codId = await insertIngredient('Cod');

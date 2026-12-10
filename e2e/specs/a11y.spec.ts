@@ -631,6 +631,52 @@ test.describe('a11y — authed views', () => {
       await runAxe(page, theme);
     });
 
+    // The Add to storage chip unmarked and marked, the Storage Review with an
+    // amount, a Staple and an extra, and a line once it's added.
+    test(`the Storage Review passes axe at phone width in ${theme} theme`, async ({
+      page,
+    }) => {
+      const planId = await seedShoppingStorage();
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(`/plans/${String(planId)}/shopping`);
+      await page.getByRole('checkbox', { name: /Cod/ }).click();
+      const chip = page.getByRole('button', { name: 'Add to storage: Cod' });
+      await expect(chip).toBeVisible();
+      await runAxe(page, theme);
+      await chip.click();
+      await expect(chip).toHaveAttribute('aria-pressed', 'true');
+      await runAxe(page, theme);
+
+      await page.getByRole('link', { name: 'Storage review (1)' }).click();
+      const item = page.getByRole('form', { name: 'Cod' });
+      await item.getByRole('button', { name: 'Confirm Cod' }).click();
+      await expect(item.getByText('Choose where it lives')).toBeVisible();
+      await item.getByLabel('Where').selectOption('fridge');
+      await page.getByLabel('Bought something else?').fill('Olive oil');
+      await page.getByRole('option', { name: 'Olive oil' }).click();
+      await expect(page.getByText('Staple in the Pantry')).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(
+            'document.documentElement.scrollWidth <= window.innerWidth',
+          ),
+        )
+        .toBe(true);
+      await runAxe(page, theme);
+      await item.getByRole('radio', { name: 'Staple' }).click();
+      await runAxe(page, theme);
+
+      await item.getByRole('radio', { name: 'Amount' }).click();
+      await item.getByLabel('Amount').fill('5000');
+      await item.getByRole('button', { name: 'Confirm Cod' }).click();
+      await expect(page.getByText('Added Cod to the Fridge.')).toBeVisible();
+      await page
+        .getByRole('link', { name: 'Back to the shopping list' })
+        .click();
+      await expect(page.getByText('Added to storage')).toBeVisible();
+      await runAxe(page, theme);
+    });
+
     test(`storage's Staples section passes axe at phone width in ${theme} theme`, async ({
       page,
     }) => {

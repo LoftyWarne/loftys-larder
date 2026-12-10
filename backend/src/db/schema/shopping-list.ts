@@ -32,6 +32,11 @@ export const shoppingListItems = pgTable(
     // The Staple state a tick replaced with in stock, so unticking can put it
     // back (DEC-118). NULL when the tick changed nothing.
     replacedStapleState: stapleState(),
+    // Ticked and to be gone through in the plan's Storage Review (DEC-118).
+    isMarked: boolean().notNull().default(false),
+    // Confirmed in a Storage Review, which covered all the line had left to
+    // buy. It ends when the line has something to buy again.
+    addedToStorage: boolean().notNull().default(false),
     // What the line's settled Reservations took out of storage (DEC-118). The
     // Reservations are gone by then, so without this the list would ask for
     // the food again.

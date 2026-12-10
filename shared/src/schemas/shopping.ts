@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  formUseBySchema,
   stapleStateSchema,
   stockQuantitySchema,
   storageLocationSchema,
@@ -97,6 +98,10 @@ export const shoppingListLineSchema = z.object({
   // Covered from storage and nothing left to buy. The line shows "From storage" and has
   // no tick.
   fromStorage: z.boolean(),
+  // Ticked and waiting in the plan's Storage Review.
+  isMarked: z.boolean(),
+  // Confirmed in a Storage Review, with nothing left to buy. Keeps its tick.
+  addedToStorage: z.boolean(),
   // Empty when nothing is held. Includes items this line already reserves
   // from, even if nothing more is available.
   stockItems: z.array(shoppingLineStockItemSchema),
@@ -169,6 +174,9 @@ export const toggleShoppingItemCheckedInputSchema = z.object({
   planId: planIdSchema,
   ingredientId: ingredientIdSchema,
   isChecked: z.boolean(),
+  // Whether a ticked line is marked for the Storage Review. Omitted leaves it
+  // alone; unticking always clears it.
+  isMarked: z.boolean().optional(),
 });
 export type ToggleShoppingItemCheckedInput = z.infer<
   typeof toggleShoppingItemCheckedInputSchema
@@ -178,6 +186,7 @@ export const toggleShoppingItemCheckedResultSchema = z.object({
   planId: planIdSchema,
   ingredientId: ingredientIdSchema,
   isChecked: z.boolean(),
+  isMarked: z.boolean(),
 });
 export type ToggleShoppingItemCheckedResult = z.infer<
   typeof toggleShoppingItemCheckedResultSchema
@@ -231,3 +240,57 @@ export const dismissStorageGlanceInputSchema = z.object({
 export type DismissStorageGlanceInput = z.infer<
   typeof dismissStorageGlanceInputSchema
 >;
+
+// One item of a plan's Storage Review (DEC-118). `marked` is a line marked on
+// the list; `extra` is anything else the cook bought.
+export const confirmReviewItemInputSchema = z.object({
+  planId: planIdSchema,
+  ingredientId: ingredientIdSchema,
+  source: z.enum(['marked', 'extra']),
+  outcome: z.discriminatedUnion('kind', [
+    z
+      .object({
+        kind: z.literal('amount'),
+        location: storageLocationSchema,
+        quantity: stockQuantitySchema,
+        addedOn: civilDateSchema,
+        // Omitted: the default Use-by applies. Null: no Use-by.
+        useBy: civilDateSchema.nullable().optional(),
+      })
+      .refine((value) => value.location === 'fridge' || value.useBy == null, {
+        message: 'Only Fridge items have a Use-by',
+        path: ['useBy'],
+      }),
+    z.object({
+      kind: z.literal('staple'),
+      location: storageLocationSchema,
+      state: stapleStateSchema,
+      // Set once the cook has agreed to delete the ingredient's Stock items.
+      deleteStock: z.boolean().optional(),
+    }),
+  ]),
+});
+export type ConfirmReviewItemInput = z.infer<
+  typeof confirmReviewItemInputSchema
+>;
+
+export const reviewItemResultSchema = z.object({
+  planId: planIdSchema,
+  ingredientId: ingredientIdSchema,
+});
+export type ReviewItemResult = z.infer<typeof reviewItemResultSchema>;
+
+export const skipReviewItemInputSchema = reviewItemResultSchema;
+export type SkipReviewItemInput = z.infer<typeof skipReviewItemInputSchema>;
+
+// A Storage Review item's form. Nothing is assumed about where it went or
+// how much was bought, so both start blank.
+export const reviewItemFormSchema = z.object({
+  location: z
+    .union([storageLocationSchema, z.literal('')])
+    .refine((value) => value !== '', 'Choose where it lives'),
+  quantity: stockQuantitySchema,
+  addedOn: civilDateSchema,
+  useBy: formUseBySchema,
+});
+export type ReviewItemForm = z.input<typeof reviewItemFormSchema>;

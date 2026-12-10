@@ -1,7 +1,5 @@
 import {
-  defaultUseBy,
   stockItemAddFormSchema,
-  STORAGE_LOCATIONS,
   type CreateIngredientInput,
   type StockItemAddForm,
   type StorageLocation,
@@ -18,10 +16,9 @@ import {
   type SearchableComboboxOption,
 } from '@/components/searchable-combobox.tsx';
 import { LOCATION_LABELS } from '@/components/storage/location-tabs.tsx';
-import { SELECT_CLASS } from '@/components/storage/select-class.ts';
 import { StapleAddForm } from '@/components/storage/staple-add-form.tsx';
+import { StockDetailsFields } from '@/components/storage/stock-details-fields.tsx';
 import { Button } from '@/components/ui/button.tsx';
-import { DateInput } from '@/components/ui/date-input.tsx';
 import {
   Dialog,
   DialogContent,
@@ -30,10 +27,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog.tsx';
-import { Input } from '@/components/ui/input.tsx';
 import type { StapleMarking } from '@/hooks/use-staple-marking.ts';
 import { getDomainErrorCode } from '@/lib/domain-error.ts';
 import { trpc } from '@/lib/trpc.ts';
+import { initialUseBy } from '@/lib/initial-use-by.ts';
 
 type Kind = 'ingredient' | 'recipe' | 'staple';
 
@@ -143,13 +140,9 @@ function AddForm({
     const option = next.option === undefined ? picked : next.option;
     const where = next.location ?? form.getValues('location');
     const addedOn = next.addedOn ?? form.getValues('addedOn');
-    if (where !== 'fridge' || !option || !/^\d{4}-\d{2}-\d{2}$/.test(addedOn)) {
-      form.setValue('useBy', '');
-      return;
-    }
     form.setValue(
       'useBy',
-      defaultUseBy(addedOn, shelfLifeTargetOf(option)) ?? '',
+      initialUseBy(where, addedOn, option ? shelfLifeTargetOf(option) : null),
     );
   }
 
@@ -418,105 +411,42 @@ function AddForm({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1">
-            <label
-              htmlFor={`${fieldId}-quantity`}
-              className="text-sm font-medium"
-            >
-              Amount
-            </label>
-            <div className="flex items-center gap-2">
-              <Input
-                id={`${fieldId}-quantity`}
-                className="min-w-0"
-                inputMode="decimal"
-                autoComplete="off"
-                disabled={submitting}
-                aria-invalid={errors.quantity ? true : undefined}
-                aria-describedby={`${fieldId}-unit`}
-                {...form.register('quantity')}
-              />
-              <span
-                id={`${fieldId}-unit`}
-                className="min-w-[3ch] shrink-0 text-sm text-muted-foreground"
-              >
-                {unitLabel}
-              </span>
-            </div>
-            {errors.quantity && (
-              <p role="alert" className="text-sm text-destructive">
-                {errors.quantity.message}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-1">
-            <label
-              htmlFor={`${fieldId}-location`}
-              className="text-sm font-medium"
-            >
-              Where
-            </label>
-            <select
-              id={`${fieldId}-location`}
-              disabled={submitting}
-              className={SELECT_CLASS}
-              {...form.register('location', {
-                onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
-                  refreshUseBy({
-                    location: event.target.value as StorageLocation,
-                  });
-                },
-              })}
-            >
-              {STORAGE_LOCATIONS.map((value) => (
-                <option key={value} value={value}>
-                  {LOCATION_LABELS[value]}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1">
-            <label htmlFor={`${fieldId}-added`} className="text-sm font-medium">
-              {currentLocation === 'freezer' ? 'Frozen on' : 'Added on'}
-            </label>
-            <DateInput
-              id={`${fieldId}-added`}
-              max={today}
-              disabled={submitting}
-              aria-invalid={errors.addedOn ? true : undefined}
-              {...form.register('addedOn', {
-                onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
-                  refreshUseBy({ addedOn: event.target.value });
-                },
-              })}
-            />
-          </div>
-
-          {currentLocation === 'fridge' && (
-            <div className="space-y-1">
-              <label
-                htmlFor={`${fieldId}-use-by`}
-                className="text-sm font-medium"
-              >
-                Use by
-              </label>
-              <DateInput
-                id={`${fieldId}-use-by`}
-                disabled={submitting}
-                {...form.register('useBy', {
-                  onChange: () => {
-                    setUseByTouched(true);
-                  },
-                })}
-              />
-            </div>
-          )}
-        </div>
+        <StockDetailsFields
+          fieldId={fieldId}
+          location={currentLocation}
+          unitLabel={unitLabel}
+          today={today}
+          disabled={submitting}
+          quantity={{
+            registration: form.register('quantity'),
+            error: errors.quantity?.message,
+          }}
+          where={{
+            registration: form.register('location', {
+              onChange: (event: React.ChangeEvent<HTMLSelectElement>) => {
+                refreshUseBy({
+                  location: event.target.value as StorageLocation,
+                });
+              },
+            }),
+            error: errors.location?.message,
+          }}
+          addedOn={{
+            registration: form.register('addedOn', {
+              onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                refreshUseBy({ addedOn: event.target.value });
+              },
+            }),
+            error: errors.addedOn?.message,
+          }}
+          useBy={{
+            registration: form.register('useBy', {
+              onChange: () => {
+                setUseByTouched(true);
+              },
+            }),
+          }}
+        />
 
         {submitError && (
           <p role="alert" className="text-sm text-destructive">

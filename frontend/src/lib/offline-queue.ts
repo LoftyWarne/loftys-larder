@@ -17,6 +17,8 @@ export interface QueuedToggle {
   planId: number;
   ingredientId: number;
   isChecked: boolean;
+  // Absent from an entry queued before lines could be marked.
+  isMarked?: boolean;
   queuedAt: number;
 }
 
@@ -42,6 +44,7 @@ export function toMutationInput(
     planId: entry.planId,
     ingredientId: entry.ingredientId,
     isChecked: entry.isChecked,
+    ...(entry.isMarked !== undefined && { isMarked: entry.isMarked }),
   };
 }
 
@@ -64,6 +67,7 @@ export function createInMemoryQueueStore(): OfflineQueueStore {
         planId: input.planId,
         ingredientId: input.ingredientId,
         isChecked: input.isChecked,
+        ...(input.isMarked !== undefined && { isMarked: input.isMarked }),
         queuedAt,
       });
       notify();
@@ -166,6 +170,7 @@ export function createIndexedDBQueueStore(idb: IDBFactory): OfflineQueueStore {
         planId: input.planId,
         ingredientId: input.ingredientId,
         isChecked: input.isChecked,
+        ...(input.isMarked !== undefined && { isMarked: input.isMarked }),
         queuedAt,
       };
       await withStore('readwrite', async (store) => {
@@ -178,10 +183,11 @@ export function createIndexedDBQueueStore(idb: IDBFactory): OfflineQueueStore {
         return promisifyRequest(store.getAll() as IDBRequest<StoredRecord[]>);
       });
       return records
-        .map(({ planId, ingredientId, isChecked, queuedAt }) => ({
+        .map(({ planId, ingredientId, isChecked, isMarked, queuedAt }) => ({
           planId,
           ingredientId,
           isChecked,
+          ...(isMarked !== undefined && { isMarked }),
           queuedAt,
         }))
         .sort(byQueuedAtAsc);

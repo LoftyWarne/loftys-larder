@@ -1,15 +1,19 @@
 import { TRPCError } from '@trpc/server';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import {
+  confirmReviewItemInputSchema,
   dismissStorageGlanceInputSchema,
   getShoppingListForPlanInputSchema,
   getShoppingListForPlanResultSchema,
+  reviewItemResultSchema,
   setLineReservationsInputSchema,
   setLineReservationsResultSchema,
+  skipReviewItemInputSchema,
   toggleShoppingItemCheckedInputSchema,
   toggleShoppingItemCheckedResultSchema,
   type GetShoppingListForPlanResult,
+  type ReviewItemResult,
   type SetLineReservationsResult,
   type ShoppingListCategory,
   type ShoppingListLine,
@@ -30,8 +34,13 @@ import {
 } from '../../db/schema/reference.ts';
 import { recipeIngredients, recipes } from '../../db/schema/recipes.ts';
 import { shoppingListItems } from '../../db/schema/shopping-list.ts';
+import { stockReservations } from '../../db/schema/storage.ts';
 import { makeWithTransaction, type Tx } from '../../db/withTransaction.ts';
-import { formatCivilDate, todayInLondon } from '../../lib/date-utils.ts';
+import {
+  formatCivilDate,
+  parseCivilDate,
+  todayInLondon,
+} from '../../lib/date-utils.ts';
 import {
   aggregateContributions,
   compareIgnoreCase,
@@ -55,12 +64,18 @@ import {
   type LineNeed,
 } from '../../lib/shopping-storage.ts';
 import {
+  applyStapleLocation,
   applyStapleTick,
   loadStaples,
   lockStapleState,
   needsRestock,
   type Staple,
 } from '../../lib/staples.ts';
+import {
+  assertAddedOnNotFuture,
+  insertStockItem,
+  loadStockableIngredient,
+} from '../../lib/stock-items.ts';
 import { settleReservations } from '../../lib/stock-settlement.ts';
 import { protectedProcedure, router } from '../init.ts';
 
@@ -91,7 +106,15 @@ export const shoppingRouter = router({
         const staples = await loadStaples(tx);
         const { toBuy, staplesNeeded } = splitOffStaples(aggregated, staples);
 
-        const used = await loadUsedFromStorage(tx, planRow.id);
+        // Read before the Reservations, so that a confirmation landing between
+        // the two is never mistaken for a line that has changed.
+        const existingRows = await loadCheckRows(tx, planRow.id);
+        const used = new Map(
+          existingRows.map((row) => [
+            row.ingredientId,
+            parseMilliFromFixed3(row.usedFromStorage),
+          ]),
+        );
         const needs = new Map<number, LineNeed>();
         for (const cat of toBuy) {
           for (const line of cat.lines) {
@@ -113,7 +136,12 @@ export const shoppingRouter = router({
         for (const line of staplesNeeded.values()) {
           lineTotals.set(line.ingredient.id, line.totalQuantity);
         }
-        const checkRows = await reconcileCheckState(tx, planRow.id, lineTotals);
+        const checkRows = await reconcileCheckState(
+          tx,
+          planRow.id,
+          lineTotals,
+          existingRows,
+        );
 
         const isCurrent = planRow.endDate >= today;
         return {
@@ -185,6 +213,9 @@ export const shoppingRouter = router({
 
           const [existing] = await tx
             .select({
+              isChecked: shoppingListItems.isChecked,
+              isMarked: shoppingListItems.isMarked,
+              addedToStorage: shoppingListItems.addedToStorage,
               replacedStapleState: shoppingListItems.replacedStapleState,
             })
             .from(shoppingListItems)
@@ -208,12 +239,21 @@ export const shoppingRouter = router({
                   existing?.replacedStapleState ?? null,
                 );
 
+          // A Staple's tick has already restocked it, and an added line has
+          // already been reviewed, so neither can be marked.
+          const isMarked =
+            input.isChecked &&
+            stapleState === null &&
+            !(existing?.addedToStorage ?? false) &&
+            (input.isMarked ?? existing?.isMarked ?? false);
+
           await tx
             .insert(shoppingListItems)
             .values({
               planId: planRow.id,
               ingredientId: input.ingredientId,
               isChecked: input.isChecked,
+              isMarked,
               lastCheckedQuantity,
               replacedStapleState,
             })
@@ -224,6 +264,7 @@ export const shoppingRouter = router({
               ],
               set: {
                 isChecked: input.isChecked,
+                isMarked,
                 lastCheckedQuantity,
                 replacedStapleState,
               },
@@ -233,6 +274,7 @@ export const shoppingRouter = router({
             planId: planRow.id,
             ingredientId: input.ingredientId,
             isChecked: input.isChecked,
+            isMarked,
           };
         });
       },
@@ -283,6 +325,175 @@ export const shoppingRouter = router({
       });
     }),
 
+  // Confirms one item of the plan's Storage Review (DEC-118). An amount
+  // becomes a Stock item, with what the plan still needs reserved from it. A
+  // Staple takes its location and state.
+  confirmReviewItem: protectedProcedure
+    .input(confirmReviewItemInputSchema)
+    .output(reviewItemResultSchema)
+    .mutation(async ({ ctx, input }): Promise<ReviewItemResult> => {
+      const { ingredientId, outcome } = input;
+      const today = todayInLondon();
+      if (outcome.kind === 'amount') {
+        assertAddedOnNotFuture(outcome.addedOn, today);
+      }
+      const withTransaction = makeWithTransaction(ctx.db);
+      return await withTransaction(async (tx) => {
+        await settleReservations(tx, today);
+        const planRow = await loadHouseholdPlan(tx, input.planId);
+        // Makes a second confirmation, or a tick, wait for this one.
+        const stapleState = await lockIngredient(tx, ingredientId);
+
+        const rowWhere = and(
+          eq(shoppingListItems.planId, planRow.id),
+          eq(shoppingListItems.ingredientId, ingredientId),
+        );
+        const [row] = await tx
+          .select({
+            isChecked: shoppingListItems.isChecked,
+            isMarked: shoppingListItems.isMarked,
+            addedToStorage: shoppingListItems.addedToStorage,
+            usedFromStorage: shoppingListItems.usedFromStorage,
+          })
+          .from(shoppingListItems)
+          .where(rowWhere);
+        const contributions = await selectIngredientContributions(
+          tx,
+          planRow.id,
+          ingredientId,
+        );
+        const line =
+          contributions.length === 0
+            ? undefined
+            : aggregateContributions(contributions, {
+                planStart: planRow.startDate,
+              })[0]?.lines[0];
+        // Only while it's still a line to buy. The plan may have dropped it, or
+        // it may have become a Staple.
+        const alreadyAdded =
+          (row?.addedToStorage ?? false) &&
+          line !== undefined &&
+          stapleState === null;
+        const waiting = row !== undefined && row.isChecked && row.isMarked;
+        if (alreadyAdded || (input.source === 'marked' && !waiting)) {
+          throw new TRPCError({
+            code: 'CONFLICT',
+            message: 'This has already been reviewed',
+            cause: { code: 'SHOPPING_ALREADY_REVIEWED' },
+          });
+        }
+
+        // A mark is done with, whatever else happens to the row.
+        let check: Partial<typeof shoppingListItems.$inferInsert> = {
+          isMarked: false,
+        };
+        // A Staple the plan doesn't use is listed while it needs restocking.
+        const isListed =
+          line !== undefined ||
+          (outcome.kind === 'staple' && needsRestock(outcome.state));
+
+        if (outcome.kind === 'staple') {
+          await applyStapleLocation(
+            tx,
+            ingredientId,
+            outcome.location,
+            outcome.deleteStock ?? false,
+            outcome.state,
+          );
+          // Bought, so ticked if it's listed. The state was chosen here, so
+          // unticking has none to put back.
+          check = {
+            isMarked: false,
+            addedToStorage: false,
+            isChecked: isListed,
+            lastCheckedQuantity: line?.totalQuantity ?? null,
+            replacedStapleState: null,
+          };
+        } else {
+          const useByTarget = await loadStockableIngredient(tx, ingredientId);
+          const stockItemId = await insertStockItem(tx, {
+            target: { ingredientId },
+            useByTarget,
+            location: outcome.location,
+            quantity: outcome.quantity,
+            addedOn: outcome.addedOn,
+            useBy: outcome.useBy,
+          });
+          if (line) {
+            const need = lineNeed(
+              line,
+              new Map([
+                [
+                  ingredientId,
+                  parseMilliFromFixed3(row?.usedFromStorage ?? '0'),
+                ],
+              ]),
+            );
+            const left = lessCovered(
+              need.neededMilli,
+              await lineReservedMilli(tx, planRow.id, ingredientId),
+            );
+            const added = parseMilliFromFixed3(outcome.quantity);
+            const reserve = added < left ? added : left;
+            if (reserve > 0n) {
+              await tx.insert(stockReservations).values({
+                householdId: CURRENT_HOUSEHOLD_ID,
+                stockItemId,
+                planId: planRow.id,
+                ingredientId,
+                amount: formatFixed3FromMilli(reserve),
+                neededOn: parseCivilDate(need.neededOn),
+              });
+              const covered = reserve === left;
+              check = {
+                isMarked: false,
+                isChecked: covered,
+                addedToStorage: covered,
+                lastCheckedQuantity: covered ? formatFixed3FromMilli(0n) : null,
+              };
+            }
+          }
+        }
+
+        if (isListed) {
+          await tx
+            .insert(shoppingListItems)
+            .values({ planId: planRow.id, ingredientId, ...check })
+            .onConflictDoUpdate({
+              target: [
+                shoppingListItems.planId,
+                shoppingListItems.ingredientId,
+              ],
+              set: check,
+            });
+        } else {
+          await tx.update(shoppingListItems).set(check).where(rowWhere);
+        }
+        return { planId: planRow.id, ingredientId };
+      });
+    }),
+
+  // Takes an item out of the plan's Storage Review. Storage doesn't change.
+  skipReviewItem: protectedProcedure
+    .input(skipReviewItemInputSchema)
+    .output(reviewItemResultSchema)
+    .mutation(async ({ ctx, input }): Promise<ReviewItemResult> => {
+      const withTransaction = makeWithTransaction(ctx.db);
+      return await withTransaction(async (tx) => {
+        const planRow = await loadHouseholdPlan(tx, input.planId);
+        await tx
+          .update(shoppingListItems)
+          .set({ isMarked: false })
+          .where(
+            and(
+              eq(shoppingListItems.planId, planRow.id),
+              eq(shoppingListItems.ingredientId, input.ingredientId),
+            ),
+          );
+        return { planId: planRow.id, ingredientId: input.ingredientId };
+      });
+    }),
+
   dismissStorageGlance: protectedProcedure
     .input(dismissStorageGlanceInputSchema)
     .output(dismissStorageGlanceInputSchema)
@@ -304,6 +515,32 @@ export const shoppingRouter = router({
       return { planId: row.id };
     }),
 });
+
+// Locks an ingredient's row and returns its Staple state, null when it isn't a
+// Staple.
+async function lockIngredient(
+  tx: Tx,
+  ingredientId: number,
+): Promise<StapleState | null> {
+  const [row] = await tx
+    .select({ stapleState: ingredients.stapleState })
+    .from(ingredients)
+    .where(
+      and(
+        eq(ingredients.id, ingredientId),
+        eq(ingredients.householdId, CURRENT_HOUSEHOLD_ID),
+      ),
+    )
+    .for('no key update');
+  if (!row) {
+    throw new TRPCError({
+      code: 'NOT_FOUND',
+      message: 'Ingredient not found',
+      cause: { code: 'STOCK_TARGET_NOT_FOUND' },
+    });
+  }
+  return row.stapleState;
+}
 
 interface PlanRow {
   id: number;
@@ -476,15 +713,17 @@ function computeIngredientTotal(
 
 // Lazy-create + quantity-bound reset (DEC-30, DEC-31). Returns every check
 // row for the plan, post-write, keyed by ingredient. A reset also forgets the
-// Staple state a tick replaced, so it never changes a Staple's state.
+// Staple state a tick replaced, so it never changes a Staple's state, and the
+// line's place in the Storage Review.
 //
 // Strategy (bulk SELECT-then-upsert):
-//   1. Read every existing row for the plan in one query.
+//   1. The caller reads every existing row for the plan in one query, before
+//      working out what's left to buy.
 //   2. In memory, partition into: missing rows → insert (false / NULL);
 //      checked-with-stale-total → reset (false / NULL); unchanged → no-op.
 //   3. Bulk-insert the missing set with `ON CONFLICT DO NOTHING` (concurrent
 //      first-reads).
-//   4. Bulk-update the reset set with one statement scoped by ingredient_id.
+//   4. Update the reset set, each row only if it's still as it was read.
 //
 // Only ingredients in `ingredientTotals` are reconciled. A Staple listed only
 // to restock has no total, so its tick is never reset.
@@ -493,40 +732,65 @@ function computeIngredientTotal(
 // equal); naive string compare would over-fire the reset.
 interface CheckRow {
   isChecked: boolean;
+  isMarked: boolean;
+  addedToStorage: boolean;
   replacedStapleState: StapleState | null;
+}
+
+interface StoredCheckRow extends CheckRow {
+  ingredientId: number;
+  lastCheckedQuantity: string | null;
+  usedFromStorage: string;
+}
+
+async function loadCheckRows(
+  tx: Tx,
+  planId: number,
+): Promise<StoredCheckRow[]> {
+  return tx
+    .select({
+      ingredientId: shoppingListItems.ingredientId,
+      isChecked: shoppingListItems.isChecked,
+      isMarked: shoppingListItems.isMarked,
+      addedToStorage: shoppingListItems.addedToStorage,
+      lastCheckedQuantity: shoppingListItems.lastCheckedQuantity,
+      usedFromStorage: shoppingListItems.usedFromStorage,
+      replacedStapleState: shoppingListItems.replacedStapleState,
+    })
+    .from(shoppingListItems)
+    .where(eq(shoppingListItems.planId, planId));
+}
+
+function toCheckRow(row: StoredCheckRow): CheckRow {
+  return {
+    isChecked: row.isChecked,
+    isMarked: row.isMarked,
+    addedToStorage: row.addedToStorage,
+    replacedStapleState: row.replacedStapleState,
+  };
 }
 
 async function reconcileCheckState(
   tx: Tx,
   planId: number,
   ingredientTotals: Map<number, string>,
+  existing: StoredCheckRow[],
 ): Promise<Map<number, CheckRow>> {
-  const existing = await tx
-    .select({
-      ingredientId: shoppingListItems.ingredientId,
-      isChecked: shoppingListItems.isChecked,
-      lastCheckedQuantity: shoppingListItems.lastCheckedQuantity,
-      replacedStapleState: shoppingListItems.replacedStapleState,
-    })
-    .from(shoppingListItems)
-    .where(eq(shoppingListItems.planId, planId));
-
   const postWrite = new Map<number, CheckRow>(
-    existing.map((row) => [
-      row.ingredientId,
-      {
-        isChecked: row.isChecked,
-        replacedStapleState: row.replacedStapleState,
-      },
-    ]),
+    existing.map((row) => [row.ingredientId, toCheckRow(row)]),
   );
   const existingByIngredient = new Map(
     existing.map((row) => [row.ingredientId, row]),
   );
 
   const toInsert: { ingredientId: number }[] = [];
-  const toReset: number[] = [];
-  const cleared: CheckRow = { isChecked: false, replacedStapleState: null };
+  const toReset: StoredCheckRow[] = [];
+  const cleared: CheckRow = {
+    isChecked: false,
+    isMarked: false,
+    addedToStorage: false,
+    replacedStapleState: null,
+  };
 
   for (const [ingredientId, currentTotal] of ingredientTotals) {
     const row = existingByIngredient.get(ingredientId);
@@ -535,15 +799,16 @@ async function reconcileCheckState(
       postWrite.set(ingredientId, cleared);
       continue;
     }
-    if (row.isChecked) {
-      const stale =
-        row.lastCheckedQuantity === null ||
-        parseMilliFromFixed3(row.lastCheckedQuantity) !==
-          parseMilliFromFixed3(currentTotal);
-      if (stale) {
-        toReset.push(ingredientId);
-        postWrite.set(ingredientId, cleared);
-      }
+    const totalMilli = parseMilliFromFixed3(currentTotal);
+    const staleTick =
+      row.isChecked &&
+      (row.lastCheckedQuantity === null ||
+        parseMilliFromFixed3(row.lastCheckedQuantity) !== totalMilli);
+    // Something to buy again, so there's something to review again.
+    const staleAdded = row.addedToStorage && totalMilli > 0n;
+    if (staleTick || staleAdded) {
+      toReset.push(row);
+      postWrite.set(ingredientId, cleared);
     }
   }
 
@@ -563,26 +828,47 @@ async function reconcileCheckState(
       });
   }
 
-  if (toReset.length > 0) {
-    await tx
+  // Each reset applies only to the row it was decided on. One ticked,
+  // confirmed or settled meanwhile keeps what was just written.
+  let missed = false;
+  // Locked in one order, so two reads at once can't deadlock.
+  toReset.sort((a, b) => a.ingredientId - b.ingredientId);
+  for (const row of toReset) {
+    const reset = await tx
       .update(shoppingListItems)
       .set({
         isChecked: false,
+        isMarked: false,
+        addedToStorage: false,
         lastCheckedQuantity: null,
         replacedStapleState: null,
       })
       .where(
         and(
           eq(shoppingListItems.planId, planId),
-          inArray(shoppingListItems.ingredientId, toReset),
+          eq(shoppingListItems.ingredientId, row.ingredientId),
+          eq(shoppingListItems.isChecked, row.isChecked),
+          eq(shoppingListItems.addedToStorage, row.addedToStorage),
+          eq(shoppingListItems.usedFromStorage, row.usedFromStorage),
+          sql`${shoppingListItems.lastCheckedQuantity} is not distinct from ${row.lastCheckedQuantity}::numeric`,
         ),
-      );
+      )
+      .returning({ ingredientId: shoppingListItems.ingredientId });
+    if (reset.length === 0) missed = true;
+  }
+  if (missed) {
+    for (const row of await loadCheckRows(tx, planId)) {
+      postWrite.set(row.ingredientId, toCheckRow(row));
+    }
   }
 
   return postWrite;
 }
 
-type StorageLine = Omit<ShoppingListLine, 'isChecked' | 'kind'>;
+type StorageLine = Omit<
+  ShoppingListLine,
+  'isChecked' | 'isMarked' | 'addedToStorage' | 'kind'
+>;
 
 interface StorageCategory {
   category: ShoppingListCategory['category'];
@@ -595,11 +881,16 @@ function decorateWithCheckState(
 ): ShoppingListCategory[] {
   return categories.map((cat) => ({
     category: cat.category,
-    lines: cat.lines.map((line) => ({
-      kind: 'ingredient' as const,
-      ...line,
-      isChecked: checkRows.get(line.ingredient.id)?.isChecked ?? false,
-    })),
+    lines: cat.lines.map((line) => {
+      const row = checkRows.get(line.ingredient.id);
+      return {
+        kind: 'ingredient' as const,
+        ...line,
+        isChecked: row?.isChecked ?? false,
+        isMarked: row?.isMarked ?? false,
+        addedToStorage: row?.addedToStorage ?? false,
+      };
+    }),
   }));
 }
 

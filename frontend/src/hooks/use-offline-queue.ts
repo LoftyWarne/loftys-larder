@@ -38,6 +38,7 @@ function sameEntries(
       left.planId !== right.planId ||
       left.ingredientId !== right.ingredientId ||
       left.isChecked !== right.isChecked ||
+      left.isMarked !== right.isMarked ||
       left.queuedAt !== right.queuedAt
     ) {
       return false;

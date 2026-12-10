@@ -12,6 +12,23 @@ beforeEach(() => {
   __resetOfflineQueueStoreForTests(null);
 });
 
+describe('toMutationInput with a mark', () => {
+  it('carries the mark, and leaves it out of an entry without one', async () => {
+    const store = createInMemoryQueueStore();
+    await store.enqueue({
+      planId: 1,
+      ingredientId: 10,
+      isChecked: true,
+      isMarked: true,
+    });
+    await store.enqueue({ planId: 1, ingredientId: 11, isChecked: true });
+    expect((await store.list()).map(toMutationInput)).toEqual([
+      { planId: 1, ingredientId: 10, isChecked: true, isMarked: true },
+      { planId: 1, ingredientId: 11, isChecked: true },
+    ]);
+  });
+});
+
 describe('createInMemoryQueueStore', () => {
   it('enqueues distinct entries and lists them in queuedAt order', async () => {
     const store = createInMemoryQueueStore();

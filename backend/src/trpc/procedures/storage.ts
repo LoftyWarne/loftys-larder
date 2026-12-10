@@ -35,6 +35,11 @@ import {
   todayInLondon,
 } from '../../lib/date-utils.ts';
 import { pickableRecipesWhere } from '../../lib/pickable-recipes.ts';
+import {
+  assertAddedOnNotFuture,
+  insertStockItem,
+  loadStockableIngredient,
+} from '../../lib/stock-items.ts';
 import { settleReservations } from '../../lib/stock-settlement.ts';
 import { protectedProcedure, router } from '../init.ts';
 
@@ -66,16 +71,6 @@ function toMilli(quantity: string): number {
 
 function fromMilli(milli: number): string {
   return (milli / 1000).toFixed(3);
-}
-
-function assertNotFuture(addedOn: string, today: Date): void {
-  if (parseCivilDate(addedOn) > today) {
-    throw domainError(
-      'BAD_REQUEST',
-      'STOCK_ADDED_ON_FUTURE',
-      'An item can’t be added after today',
-    );
-  }
 }
 
 const reservedSql = sql<string>`coalesce((
@@ -324,46 +319,16 @@ export const storageRouter = router({
     .output(stockItemSchema.pick({ id: true }))
     .mutation(async ({ ctx, input }) => {
       const today = todayInLondon();
-      assertNotFuture(input.addedOn, today);
+      assertAddedOnNotFuture(input.addedOn, today);
 
       const withTransaction = makeWithTransaction(ctx.db);
       return withTransaction(async (tx) => {
         let useByTarget: UseByTarget;
         if (input.target.kind === 'ingredient') {
-          const rows = await tx
-            .select({
-              averageShelfLifeDays: ingredients.averageShelfLifeDays,
-              stapleState: ingredients.stapleState,
-            })
-            .from(ingredients)
-            .where(
-              and(
-                eq(ingredients.id, input.target.ingredientId),
-                eq(ingredients.householdId, CURRENT_HOUSEHOLD_ID),
-              ),
-            )
-            // Holds off the ingredient's delete or unit change until this
-            // item is in, so their storage guards see it.
-            .for('key share');
-          const row = rows[0];
-          if (!row) {
-            throw domainError(
-              'NOT_FOUND',
-              'STOCK_TARGET_NOT_FOUND',
-              'Ingredient not found',
-            );
-          }
-          if (row.stapleState !== null) {
-            throw domainError(
-              'CONFLICT',
-              'STOCK_INGREDIENT_IS_STAPLE',
-              'A Staple is tracked by its state, not as stock',
-            );
-          }
-          useByTarget = {
-            kind: 'ingredient',
-            averageShelfLifeDays: row.averageShelfLifeDays,
-          };
+          useByTarget = await loadStockableIngredient(
+            tx,
+            input.target.ingredientId,
+          );
         } else {
           const rows = await tx
             .select({ id: recipes.id })
@@ -384,38 +349,18 @@ export const storageRouter = router({
           useByTarget = { kind: 'recipe' };
         }
 
-        let useBy: string | null = null;
-        if (input.location === 'fridge') {
-          useBy =
-            input.useBy === undefined
-              ? defaultUseBy(input.addedOn, useByTarget)
-              : input.useBy;
-        }
-
-        const inserted = await tx
-          .insert(stockItems)
-          .values({
-            householdId: CURRENT_HOUSEHOLD_ID,
-            location: input.location,
-            ingredientId:
-              input.target.kind === 'ingredient'
-                ? input.target.ingredientId
-                : null,
-            recipeId:
-              input.target.kind === 'recipe' ? input.target.recipeId : null,
-            quantity: input.quantity,
-            addedOn: parseCivilDate(input.addedOn),
-            useBy: useBy === null ? null : parseCivilDate(useBy),
-          })
-          .returning({ id: stockItems.id });
-        const row = inserted[0];
-        if (!row) {
-          throw new TRPCError({
-            code: 'INTERNAL_SERVER_ERROR',
-            message: 'Insert returned no row',
-          });
-        }
-        return { id: row.id };
+        const id = await insertStockItem(tx, {
+          target:
+            input.target.kind === 'ingredient'
+              ? { ingredientId: input.target.ingredientId }
+              : { recipeId: input.target.recipeId },
+          useByTarget,
+          location: input.location,
+          quantity: input.quantity,
+          addedOn: input.addedOn,
+          useBy: input.useBy,
+        });
+        return { id };
       });
     }),
 
@@ -425,7 +370,8 @@ export const storageRouter = router({
     .mutation(async ({ ctx, input }): Promise<UpdateStockItemResult> => {
       const { patch } = input;
       const today = todayInLondon();
-      if (patch.addedOn !== undefined) assertNotFuture(patch.addedOn, today);
+      if (patch.addedOn !== undefined)
+        assertAddedOnNotFuture(patch.addedOn, today);
 
       const withTransaction = makeWithTransaction(ctx.db);
       return withTransaction(async (tx) => {

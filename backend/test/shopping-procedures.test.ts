@@ -1161,6 +1161,7 @@ describe('shopping procedures', () => {
         planId,
         ingredientId: onionId,
         isChecked: true,
+        isMarked: false,
       });
 
       const row = await db

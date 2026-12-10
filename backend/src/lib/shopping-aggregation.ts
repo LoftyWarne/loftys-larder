@@ -20,6 +20,8 @@ export type AggregatedShoppingListLine = Omit<
   | 'leftToBuy'
   | 'fromStorage'
   | 'stockItems'
+  | 'isMarked'
+  | 'addedToStorage'
 >;
 
 export interface AggregatedShoppingListCategory {

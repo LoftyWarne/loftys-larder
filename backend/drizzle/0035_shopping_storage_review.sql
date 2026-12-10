@@ -1,0 +1,2 @@
+ALTER TABLE "shopping_list_items" ADD COLUMN "is_marked" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "shopping_list_items" ADD COLUMN "added_to_storage" boolean DEFAULT false NOT NULL;

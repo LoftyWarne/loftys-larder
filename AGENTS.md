@@ -12,7 +12,7 @@ Read the part a task needs, not the whole set.
 |---|---|---|
 | `README.md` | What ships today, and how to run it | Setting up, or a change alters what ships |
 | `CONTEXT.md` | Domain glossary, terms only | A term in a FEAT or DEC is unclear |
-| `docs/feature-specs.md` | FEAT-01 … FEAT-83, and cross-cutting concerns #1–#23 (§Cross-feature concerns) | Working on a FEAT: read that FEAT and the concerns it threads through |
+| `docs/feature-specs.md` | FEAT-01 … FEAT-84, and cross-cutting concerns #1–#23 (§Cross-feature concerns) | Working on a FEAT: read that FEAT and the concerns it threads through |
 | `docs/design-decisions.md` | DEC-01 … DEC-118 | A FEAT cites a DEC, or a change touches behaviour a DEC decides |
 | `docs/plan.md` | Strategy, data model, build order | A FEAT or DEC cites a section |
 | `docs/non-goals.md` | What v1 leaves out, and why | Work drifts towards something no FEAT asks for |

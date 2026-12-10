@@ -12,7 +12,6 @@ import {
   type DomainErrorCode,
   type IngredientListItem,
   type IngredientReferences,
-  type StorageLocation,
 } from '../../../../shared/src/index.ts';
 import { CURRENT_HOUSEHOLD_ID } from '../../config.ts';
 import { ingredients } from '../../db/schema/ingredients.ts';
@@ -26,10 +25,9 @@ import {
   recipeMethodIngredients,
 } from '../../db/schema/recipes.ts';
 import { shoppingListItems } from '../../db/schema/shopping-list.ts';
-import { stockItems, stockReservations } from '../../db/schema/storage.ts';
-import { makeWithTransaction, type Tx } from '../../db/withTransaction.ts';
-import { todayInLondon } from '../../lib/date-utils.ts';
-import { settleReservations } from '../../lib/stock-settlement.ts';
+import { stockItems } from '../../db/schema/storage.ts';
+import { makeWithTransaction } from '../../db/withTransaction.ts';
+import { applyStapleLocation } from '../../lib/staples.ts';
 import { protectedProcedure, router } from '../init.ts';
 import { z } from 'zod';
 
@@ -239,6 +237,11 @@ export const ingredientsRouter = router({
                   'The ingredient is held in storage in its current unit',
                 );
               }
+              // What shopping lines have already used is in the old unit too.
+              await tx
+                .update(shoppingListItems)
+                .set({ usedFromStorage: '0' })
+                .where(eq(shoppingListItems.ingredientId, id));
             }
           }
 
@@ -418,98 +421,6 @@ export const ingredientsRouter = router({
       return { id: row.id };
     }),
 });
-
-// Marks, moves or unmarks a Staple (DEC-118). A Staple is never a Stock item,
-// so marking a held ingredient deletes its Stock items, which releases their
-// Reservations, once the cook has agreed. Moving keeps the state, and a new
-// Staple starts in stock.
-async function applyStapleLocation(
-  tx: Tx,
-  id: number,
-  location: StorageLocation | null,
-  deleteStock: boolean,
-): Promise<void> {
-  if (location === null) {
-    await tx
-      .update(ingredients)
-      .set({ stapleState: null, stapleLocation: null })
-      .where(
-        and(
-          eq(ingredients.id, id),
-          eq(ingredients.householdId, CURRENT_HOUSEHOLD_ID),
-        ),
-      );
-    return;
-  }
-
-  // Settling locks Reservations before Stock items, the order every storage
-  // path takes. The ingredient's row lock then holds off a Stock item being
-  // added meanwhile.
-  await settleReservations(tx, todayInLondon());
-  const [current] = await tx
-    .select({ stapleState: ingredients.stapleState })
-    .from(ingredients)
-    .where(
-      and(
-        eq(ingredients.id, id),
-        eq(ingredients.householdId, CURRENT_HOUSEHOLD_ID),
-      ),
-    )
-    .for('update');
-  if (!current) return;
-
-  if (current.stapleState === null) {
-    const [held] = await tx
-      .select({
-        stockItems: sql<number>`count(distinct ${stockItems.id})::int`,
-        reservations: sql<number>`count(${stockReservations.id})::int`,
-      })
-      .from(stockItems)
-      .leftJoin(
-        stockReservations,
-        and(
-          eq(stockReservations.stockItemId, stockItems.id),
-          eq(stockReservations.householdId, CURRENT_HOUSEHOLD_ID),
-        ),
-      )
-      .where(
-        and(
-          eq(stockItems.ingredientId, id),
-          eq(stockItems.householdId, CURRENT_HOUSEHOLD_ID),
-        ),
-      );
-    if (held && held.stockItems > 0) {
-      if (!deleteStock) {
-        throw domainConflict(
-          'INGREDIENT_STAPLE_HAS_STOCK',
-          'The ingredient is held in storage',
-          { stockItems: held.stockItems, reservations: held.reservations },
-        );
-      }
-      await tx
-        .delete(stockItems)
-        .where(
-          and(
-            eq(stockItems.ingredientId, id),
-            eq(stockItems.householdId, CURRENT_HOUSEHOLD_ID),
-          ),
-        );
-    }
-  }
-
-  await tx
-    .update(ingredients)
-    .set({
-      stapleLocation: location,
-      stapleState: current.stapleState ?? 'in_stock',
-    })
-    .where(
-      and(
-        eq(ingredients.id, id),
-        eq(ingredients.householdId, CURRENT_HOUSEHOLD_ID),
-      ),
-    );
-}
 
 async function loadIngredient(
   db: import('../../db/index.ts').Db,

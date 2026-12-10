@@ -61,7 +61,12 @@ export function useOptimisticCheckToggle({
       }
       utils.shopping.getForPlan.setData(
         { planId },
-        applyCheckPatch(previous, input.ingredientId, input.isChecked),
+        applyCheckPatch(
+          previous,
+          input.ingredientId,
+          input.isChecked,
+          input.isMarked,
+        ),
       );
       return { previous };
     },
@@ -72,6 +77,9 @@ export function useOptimisticCheckToggle({
           planId: input.planId,
           ingredientId: input.ingredientId,
           isChecked: input.isChecked,
+          // A tick starts unmarked. Said outright, as this entry may replace
+          // a queued untick that would have cleared the mark.
+          isMarked: input.isMarked ?? false,
         });
         return;
       }
@@ -91,15 +99,21 @@ export function useOptimisticCheckToggle({
         void utils.storage.list.invalidate();
       }
     },
-    onSettled: (data) => {
-      // The server response only carries `{ planId, ingredientId, isChecked }`
+    onSettled: (data, _error, input) => {
+      // The server response only carries the line's check-state and mark
       // — enough to reconcile the one line without a refetch (DEC-36 LWW).
       if (!data) return;
       const current = utils.shopping.getForPlan.getData({ planId });
       if (!current) return;
       utils.shopping.getForPlan.setData(
         { planId },
-        applyCheckPatch(current, data.ingredientId, data.isChecked),
+        applyCheckPatch(
+          current,
+          data.ingredientId,
+          data.isChecked,
+          // A plain tick's answer may arrive after the line has been marked.
+          input.isMarked === undefined ? undefined : data.isMarked,
+        ),
       );
     },
   });
@@ -145,16 +159,22 @@ function patchStaple(
 function patchEntry(
   line: ShoppingListEntry,
   isChecked: boolean,
+  isMarked: boolean | undefined,
 ): ShoppingListEntry {
   return line.kind === 'staple'
     ? patchStaple(line, isChecked)
-    : { ...line, isChecked };
+    : {
+        ...line,
+        isChecked,
+        isMarked: isChecked && (isMarked ?? line.isMarked),
+      };
 }
 
 function applyCheckPatch(
   list: GetShoppingListForPlanResult,
   ingredientId: number,
   isChecked: boolean,
+  isMarked: boolean | undefined,
 ): GetShoppingListForPlanResult {
   return {
     ...list,
@@ -162,7 +182,7 @@ function applyCheckPatch(
       ...cat,
       lines: cat.lines.map((line) =>
         line.ingredient.id === ingredientId
-          ? patchEntry(line, isChecked)
+          ? patchEntry(line, isChecked, isMarked)
           : line,
       ),
     })),

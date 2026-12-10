@@ -65,6 +65,8 @@ const LIST: GetShoppingListForPlanResult = {
           totalQuantity: '500.000',
           reserved: '0.000',
           usedFromStorage: '0.000',
+          isMarked: false,
+          addedToStorage: false,
           leftToBuy: '500.000',
           fromStorage: false,
           stockItems: [],
@@ -79,6 +81,8 @@ const LIST: GetShoppingListForPlanResult = {
           totalQuantity: '300.000',
           reserved: '0.000',
           usedFromStorage: '0.000',
+          isMarked: false,
+          addedToStorage: false,
           leftToBuy: '300.000',
           fromStorage: false,
           stockItems: [],
@@ -217,6 +221,7 @@ describe('useOptimisticCheckToggle', () => {
           planId: 9,
           ingredientId: 100,
           isChecked: true,
+          isMarked: false,
         }),
       ]);
     });
@@ -238,7 +243,7 @@ describe('useOptimisticCheckToggle', () => {
       vars: ToggleShoppingItemCheckedInput,
     ) => void;
     onSuccess(
-      { planId: 9, ingredientId: 100, isChecked: true },
+      { planId: 9, ingredientId: 100, isChecked: true, isMarked: false },
       { planId: 9, ingredientId: 100, isChecked: true },
     );
 
@@ -253,9 +258,11 @@ describe('useOptimisticCheckToggle', () => {
 
     const onSettled = mutationOptions.onSettled as (
       data: ToggleShoppingItemCheckedResult | undefined,
+      error: unknown,
+      input: ToggleShoppingItemCheckedInput,
     ) => void;
 
-    onSettled({ planId: 9, ingredientId: 100, isChecked: true });
+    onSettled({ ...INPUT, isMarked: false }, null, INPUT);
 
     expect(setDataMock).toHaveBeenCalledTimes(1);
     const call = setDataMock.mock.calls[0];
@@ -320,8 +327,10 @@ describe('useOptimisticCheckToggle', () => {
     getDataMock.mockReturnValue(patched);
     const onSettled = mutationOptions.onSettled as (
       data: ToggleShoppingItemCheckedResult | undefined,
+      error: unknown,
+      input: ToggleShoppingItemCheckedInput,
     ) => void;
-    onSettled(input);
+    onSettled({ ...input, isMarked: false }, null, input);
     const settled = setDataMock.mock.calls[1]?.[1] as
       | GetShoppingListForPlanResult
       | undefined;
@@ -334,7 +343,7 @@ describe('useOptimisticCheckToggle', () => {
       data: ToggleShoppingItemCheckedResult,
       input: ToggleShoppingItemCheckedInput,
     ) => void;
-    onSuccess(input, input);
+    onSuccess({ ...input, isMarked: false }, input);
     expect(storageInvalidateMock).toHaveBeenCalled();
   });
 
@@ -377,6 +386,87 @@ describe('useOptimisticCheckToggle', () => {
       isChecked: true,
       state: 'in_stock',
       replacedState: null,
+    });
+  });
+
+  describe('marks', () => {
+    const MARK: ToggleShoppingItemCheckedInput = { ...INPUT, isMarked: true };
+
+    function patchedTomato() {
+      const calls = setDataMock.mock.calls;
+      const list = calls[calls.length - 1]?.[1] as
+        | GetShoppingListForPlanResult
+        | undefined;
+      return list?.categories[0]?.lines[0];
+    }
+
+    function listWithMark(): GetShoppingListForPlanResult {
+      const list = structuredClone(LIST);
+      const line = list.categories[0]?.lines[0];
+      if (line?.kind !== 'ingredient') throw new Error('expected a line');
+      line.isChecked = true;
+      line.isMarked = true;
+      return list;
+    }
+
+    async function mutate(input: ToggleShoppingItemCheckedInput) {
+      const onMutate = mutationOptions.onMutate as (
+        input: ToggleShoppingItemCheckedInput,
+      ) => Promise<unknown>;
+      await onMutate(input);
+    }
+
+    it('shows a mark at once, and drops it on an untick', async () => {
+      getDataMock.mockReturnValue(LIST);
+      renderHook(() => useOptimisticCheckToggle({ planId: 9 }));
+      await mutate(MARK);
+      expect(patchedTomato()).toMatchObject({
+        isChecked: true,
+        isMarked: true,
+      });
+
+      getDataMock.mockReturnValue(listWithMark());
+      await mutate({ ...INPUT, isChecked: false });
+      expect(patchedTomato()).toMatchObject({
+        isChecked: false,
+        isMarked: false,
+      });
+    });
+
+    it('keeps a mark made before its tick’s answer arrived', () => {
+      getDataMock.mockReturnValue(listWithMark());
+      renderHook(() => useOptimisticCheckToggle({ planId: 9 }));
+      const onSettled = mutationOptions.onSettled as (
+        data: ToggleShoppingItemCheckedResult | undefined,
+        error: unknown,
+        input: ToggleShoppingItemCheckedInput,
+      ) => void;
+      onSettled({ ...INPUT, isMarked: false }, null, INPUT);
+      expect(patchedTomato()).toMatchObject({ isMarked: true });
+
+      // The answer to the mark itself counts, as when another person has
+      // already added the line.
+      onSettled({ ...INPUT, isMarked: false }, null, MARK);
+      expect(patchedTomato()).toMatchObject({ isMarked: false });
+    });
+
+    it('queues a mark made offline with its tick', async () => {
+      setOnline(false);
+      const store = createInMemoryQueueStore();
+      renderHook(() =>
+        useOptimisticCheckToggle({ planId: 9, offlineQueueStore: store }),
+      );
+      const onError = mutationOptions.onError as (
+        err: unknown,
+        vars: ToggleShoppingItemCheckedInput,
+        ctx: undefined,
+      ) => void;
+      onError(new TypeError('Failed to fetch'), MARK, undefined);
+      await vi.waitFor(async () => {
+        expect(await store.list()).toMatchObject([
+          { isChecked: true, isMarked: true },
+        ]);
+      });
     });
   });
 });

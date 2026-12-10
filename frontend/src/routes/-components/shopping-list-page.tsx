@@ -2,13 +2,14 @@ import type {
   ShoppingListEntry,
   ShoppingListLine,
 } from '@loftys-larder/shared';
-import { useParams } from '@tanstack/react-router';
+import { Link, useParams } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { CategorySection } from '@/components/shopping/category-section.tsx';
 import { ShoppingPlanPicker } from '@/components/shopping/plan-picker.tsx';
 import { StorageGlanceBanner } from '@/components/shopping/storage-glance-banner.tsx';
 import { StorageUseSheet } from '@/components/shopping/storage-use-sheet.tsx';
+import { Button } from '@/components/ui/button.tsx';
 import { useOfflineQueue } from '@/hooks/use-offline-queue.ts';
 import { useOptimisticCheckToggle } from '@/hooks/use-optimistic-check-toggle.ts';
 import { drainOfflineQueue } from '@/lib/offline-queue-drain.ts';
@@ -75,6 +76,16 @@ export function ShoppingListPage(): React.ReactElement {
     });
   }
 
+  function handleToggleMark(line: ShoppingListLine, nextMarked: boolean): void {
+    setMutationError(null);
+    toggle({
+      planId,
+      ingredientId: line.ingredient.id,
+      isChecked: true,
+      isMarked: nextMarked,
+    });
+  }
+
   if (!idIsValid) {
     return <p role="alert">Invalid plan id.</p>;
   }
@@ -96,6 +107,15 @@ export function ShoppingListPage(): React.ReactElement {
 
   const list = listQuery.data;
   const hasLines = list.categories.some((cat) => cat.lines.length > 0);
+  const markedCount = list.categories
+    .flatMap((cat) => cat.lines)
+    .filter(
+      (line) => line.kind !== 'staple' && line.isChecked && line.isMarked,
+    ).length;
+  const reviewLabel =
+    markedCount > 0
+      ? `Storage review (${String(markedCount)})`
+      : 'Storage review';
   const storageLine =
     list.categories
       .flatMap((cat) => cat.lines)
@@ -131,6 +151,20 @@ export function ShoppingListPage(): React.ReactElement {
           </p>
         </div>
         <ShoppingPlanPicker currentPlanId={planId} />
+        {offline.isOnline ? (
+          <Button asChild variant="outline">
+            <Link
+              to="/plans/$planId/storage-review"
+              params={{ planId: String(planId) }}
+            >
+              {reviewLabel}
+            </Link>
+          </Button>
+        ) : (
+          <Button variant="outline" disabled>
+            {reviewLabel}
+          </Button>
+        )}
         {!offline.isOnline && (
           <p
             data-shopping-offline-banner
@@ -159,6 +193,7 @@ export function ShoppingListPage(): React.ReactElement {
               key={cat.category.id}
               category={cat}
               onToggle={handleToggle}
+              onToggleMark={handleToggleMark}
               queuedIngredientIds={offline.queuedIngredientIds}
               onOpenStorage={(line) => {
                 setStorageLineId(line.ingredient.id);

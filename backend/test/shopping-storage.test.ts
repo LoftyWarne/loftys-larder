@@ -729,6 +729,25 @@ describe('shopping against storage, and Staples', () => {
       expect(await line(planId, codId)).toMatchObject({ leftToBuy: '0.000' });
     });
 
+    it('is forgotten when the ingredient’s unit changes', async () => {
+      const { codId, planId, passDay } = await usedScenario('400');
+      await passDay();
+      await line(planId, codId);
+      await db.delete(stockReservations);
+      await db.delete(stockItems);
+      const [kilos] = await db
+        .insert(unitsOfMeasurement)
+        .values({ name: 'kg' })
+        .returning({ id: unitsOfMeasurement.id });
+      await caller().ingredients.update({
+        id: codId,
+        patch: { defaultUnitId: kilos?.id ?? 0 },
+      });
+      expect(await line(planId, codId)).toMatchObject({
+        usedFromStorage: '0.000',
+      });
+    });
+
     it('isn’t reserved a second time', async () => {
       const { codId, planId, passDay } = await usedScenario('350');
       await passDay();

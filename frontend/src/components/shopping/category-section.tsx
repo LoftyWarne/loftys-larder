@@ -10,6 +10,7 @@ import { StapleLine } from './staple-line.tsx';
 export interface CategorySectionProps {
   category: ShoppingListCategory;
   onToggle: (line: ShoppingListEntry, nextChecked: boolean) => void;
+  onToggleMark?: (line: ShoppingListLine, nextMarked: boolean) => void;
   queuedIngredientIds?: ReadonlySet<number>;
   onOpenStorage?: (line: ShoppingListLine) => void;
   canReserve?: boolean;
@@ -20,6 +21,7 @@ export interface CategorySectionProps {
 export function CategorySection({
   category,
   onToggle,
+  onToggleMark,
   queuedIngredientIds,
   onOpenStorage,
   canReserve,
@@ -50,6 +52,7 @@ export function CategorySection({
               line={line}
               onToggle={onToggle}
               isQueued={isQueued}
+              onToggleMark={onToggleMark}
               onOpenStorage={onOpenStorage}
               canReserve={canReserve}
             />

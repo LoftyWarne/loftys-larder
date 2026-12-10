@@ -1,4 +1,5 @@
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { TRPCError } from '@trpc/server';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 
 import type {
   StapleState,
@@ -10,7 +11,10 @@ import {
   ingredientCategories,
   unitsOfMeasurement,
 } from '../db/schema/reference.ts';
+import { stockItems, stockReservations } from '../db/schema/storage.ts';
 import type { Tx } from '../db/withTransaction.ts';
+import { todayInLondon } from './date-utils.ts';
+import { settleReservations } from './stock-settlement.ts';
 
 // Staples (DEC-118): a state on an ingredient, kept in one Storage location,
 // never a Stock item. The state is household-wide, so every plan's list sees
@@ -130,6 +134,103 @@ async function setState(
         eq(ingredients.id, ingredientId),
         eq(ingredients.householdId, CURRENT_HOUSEHOLD_ID),
         isNotNull(ingredients.stapleState),
+      ),
+    );
+}
+
+// Marks, moves or unmarks a Staple (DEC-118). A Staple is never a Stock item,
+// so marking a held ingredient deletes its Stock items, which releases their
+// Reservations, once the cook has agreed. Moving keeps the state, and a new
+// Staple starts in stock, unless `state` sets one.
+export async function applyStapleLocation(
+  tx: Tx,
+  id: number,
+  location: StorageLocation | null,
+  deleteStock: boolean,
+  state?: StapleState,
+): Promise<void> {
+  if (location === null) {
+    await tx
+      .update(ingredients)
+      .set({ stapleState: null, stapleLocation: null })
+      .where(
+        and(
+          eq(ingredients.id, id),
+          eq(ingredients.householdId, CURRENT_HOUSEHOLD_ID),
+        ),
+      );
+    return;
+  }
+
+  // Settling locks Reservations before Stock items, the order every storage
+  // path takes. The ingredient's row lock then holds off a Stock item being
+  // added meanwhile.
+  await settleReservations(tx, todayInLondon());
+  const [current] = await tx
+    .select({ stapleState: ingredients.stapleState })
+    .from(ingredients)
+    .where(
+      and(
+        eq(ingredients.id, id),
+        eq(ingredients.householdId, CURRENT_HOUSEHOLD_ID),
+      ),
+    )
+    .for('update');
+  if (!current) return;
+
+  if (current.stapleState === null) {
+    const [held] = await tx
+      .select({
+        stockItems: sql<number>`count(distinct ${stockItems.id})::int`,
+        reservations: sql<number>`count(${stockReservations.id})::int`,
+      })
+      .from(stockItems)
+      .leftJoin(
+        stockReservations,
+        and(
+          eq(stockReservations.stockItemId, stockItems.id),
+          eq(stockReservations.householdId, CURRENT_HOUSEHOLD_ID),
+        ),
+      )
+      .where(
+        and(
+          eq(stockItems.ingredientId, id),
+          eq(stockItems.householdId, CURRENT_HOUSEHOLD_ID),
+        ),
+      );
+    if (held && held.stockItems > 0) {
+      if (!deleteStock) {
+        throw new TRPCError({
+          code: 'CONFLICT',
+          message: 'The ingredient is held in storage',
+          cause: {
+            code: 'INGREDIENT_STAPLE_HAS_STOCK',
+            stockItems: held.stockItems,
+            reservations: held.reservations,
+          },
+        });
+      }
+      await tx
+        .delete(stockItems)
+        .where(
+          and(
+            eq(stockItems.ingredientId, id),
+            eq(stockItems.householdId, CURRENT_HOUSEHOLD_ID),
+          ),
+        );
+    }
+  }
+
+  await tx
+    .update(ingredients)
+    .set({
+      stapleLocation: location,
+      stapleState: state ?? current.stapleState ?? 'in_stock',
+    })
+    .where(
+      and(
+        eq(ingredients.id, id),
+        eq(ingredients.householdId, CURRENT_HOUSEHOLD_ID),
       ),
     );
 }

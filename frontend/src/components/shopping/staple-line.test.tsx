@@ -127,4 +127,19 @@ describe('StapleLine', () => {
     );
     expect(onToggle).toHaveBeenCalledWith(line, true);
   });
+
+  it('has no Add to storage chip, ticked or not', () => {
+    const { rerender } = render(
+      <StapleLine line={makeLine()} onToggle={() => undefined} />,
+    );
+    const chip = { name: /Add to storage/ };
+    expect(screen.queryByRole('button', chip)).toBe(null);
+    rerender(
+      <StapleLine
+        line={makeLine({ isChecked: true })}
+        onToggle={() => undefined}
+      />,
+    );
+    expect(screen.queryByRole('button', chip)).toBe(null);
+  });
 });

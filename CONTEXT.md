@@ -92,6 +92,10 @@ _Avoid_: hold, allocation, claim
 An ingredient the household always keeps in one Storage location, such as olive oil in the Pantry, tracked only as in stock, running low or out, never as an amount. A Staple is never a Stock item.
 _Avoid_: basic, essential, pantry item
 
+**Storage Review**:
+The step, once a plan's shopping is home, where a cook confirms or skips each bought item they marked on the list, along with anything extra they bought. Storage changes only for what's confirmed.
+_Avoid_: check-in, put-away, stock take
+
 ### Judging recipes
 
 **Health Score**:

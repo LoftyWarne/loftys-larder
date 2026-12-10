@@ -192,7 +192,7 @@ export const storageSearchSchema = z.object({
 
 export type StorageSearch = z.infer<typeof storageSearchSchema>;
 
-const formUseBySchema = z.union([civilDateSchema, z.literal('')]);
+export const formUseBySchema = z.union([civilDateSchema, z.literal('')]);
 
 // The add sheet. `target` is null until something is picked; a blank Use-by
 // is the date input's empty value.

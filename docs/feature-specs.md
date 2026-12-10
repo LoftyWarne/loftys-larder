@@ -3832,6 +3832,7 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 - The aggregation stays a pure sum per ingredient (DEC-18). Holdings and Reservations are a second step after the sum, never folded into it.
 - A Staple's state is household-wide. It's not per plan, so two plans' lists show the same Staple lines.
 - Shelf-life warnings (DEC-37) apply to what's left to buy. A line fully covered from storage shows no shelf-life warning.
+- Amended at Storage Review scoping (2026-12-10): FEAT-84 adds bought food to storage when a cook confirms it. Ticks still move no stock (DEC-118).
 - Amended at inline Staples scoping (2026-12-10): FEAT-83 moves Staple lines into their categories and removes the "Staples to restock" and "Staples you have" groups (DEC-118).
 
 **Readings (agreed at kick-off):**
@@ -4060,6 +4061,92 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 
 ---
 
+### FEAT-84 — Storage Review: adding bought food to storage
+
+**Goal:** A cook marks bought items on the shopping list while shopping, then, once the food is home, adds them to storage in one Storage Review. Each item gets the amount really bought, not the recipe's amount. (DEC-118, amended; DEC-18, DEC-31, DEC-36)
+
+**Estimate:** 2 days. **Depends on:** FEAT-80, FEAT-83. **Enables:** none specifically.
+
+**Files:**
+- `backend/src/db/schema/shopping-list.ts` and a migration: each check row saves whether it's marked, whether it's been added to storage, and how much storage food it has used. Approved in principle; kick-off confirms the columns
+- `backend/src/lib/stock-settlement.ts`, `backend/src/lib/shopping-storage.ts`, `backend/src/trpc/procedures/shopping.ts` (the settled-line fix, marking, confirming, skipping). The `settleReservations` change is approved
+- `shared/src/schemas/shopping.ts`
+- `frontend/src/components/shopping/` (the chip, the Storage Review), `frontend/src/routes/-components/shopping-list-page.tsx`
+- `frontend/src/lib/offline-queue.ts`, `frontend/src/hooks/use-optimistic-check-toggle.ts` (marks queue with ticks)
+- `e2e/specs/shopping-against-storage.spec.ts`, `e2e/specs/a11y.spec.ts`
+
+**Acceptance criteria:**
+
+*Settled lines (the bug fix, first, in its own commit):*
+- [ ] Once a line's Reservation settles, the line still counts that food as covered. A fully covered line stays "From storage", and a partly covered one still shows only the rest to buy
+- [ ] Settling never unticks a line
+
+*On the list:*
+- [ ] **The chip:** a ticked line shows an "Add to storage" chip under its name. One tap marks it and another unmarks it. Unticked lines look as they do today
+- [ ] **Staples have no chip:** a Staple's tick still restocks it (FEAT-83)
+- [ ] **Unticking** a line, by hand or by a DEC-31 reset, removes its chip and its mark
+- [ ] **No stock moves** when a non-Staple line is ticked, unticked, marked or unmarked
+- [ ] **Saved:** marks are saved with ticks, shared by the household, and queue offline (DEC-36)
+- [ ] **Readable:** the chip isn't struck through or faded, and passes AA in both themes (DEC-55)
+- [ ] **The button:** "Storage review" is always on a plan's list, with a count when items are marked ("Storage review (3)"). It's off while offline
+
+*In the Storage Review:*
+- [ ] It lists only that plan's lines that are both marked and ticked
+- [ ] **Each item** offers Amount or Staple, starting on Amount, and a Storage location
+  - [ ] **Amount** starts blank, in the ingredient's unit, and is never filled with the plan's amount
+  - [ ] **Location** starts on the one place the ingredient is held. If it's held nowhere, or in several places, it starts blank and is required
+  - [ ] **Date added** starts as today and can be changed. A Fridge item has its usual Use-by default
+  - [ ] **Staple** makes the ingredient a Staple in that location, with a state starting as in stock and no amount. If the ingredient has Stock items, the existing warning comes first
+- [ ] **Confirm** saves that item straight away
+  - [ ] An Amount adds a Stock item of the same ingredient. Freezer and Pantry amounts show as one row, and Fridge items stay separate (DEC-118)
+  - [ ] It reserves what the plan still needs, up to the amount added. The rest is free
+- [ ] **Skip** clears the item's mark and changes nothing in storage
+- [ ] Items neither confirmed nor skipped stay marked
+- [ ] **Extras:** the cook can add an ingredient that isn't marked, picking one or creating it. An extra that's already a Staple only gets a state. Extras aren't added to the list
+  - [ ] An extra that's on this plan's list counts as that line: confirming ticks it and reserves what the plan needs
+
+*After confirming:*
+- [ ] **Covered:** the line stays ticked, with "Added to storage" in place of the chip. The label can't be tapped, and unticking and re-ticking doesn't bring the chip back
+- [ ] **Bought too little:** the line unticks and shows what's left to buy. Ticking it brings the chip back. The same happens if the plan later needs more, or the Stock item is deleted while still reserved
+- [ ] **Once only:** the same shopping can't be confirmed twice, even by two people at once. The second sees that it's already been added
+
+**Implementation notes:**
+- **The bug:** `getForPlan` works out what's left to buy from live Reservations only. Settling deletes them, so a covered line goes back to "to buy" the day after its first meal. Found by reading the code, not yet reproduced: start with a failing test.
+- The settled amount has to reach every place that compares what's needed with what's reserved: the list, the amount a tick records, `reconcileLineReservations` and `replaceLineReservations`.
+- Confirming lowers what's left to buy, which DEC-31 would read as a change and untick the line. Confirming has to record the new amount on the tick, in the same transaction.
+- Today a fully covered line has no checkbox (FEAT-80 reading 13). One added by a Storage Review keeps its ticked checkbox.
+- Settling is unchanged otherwise: a line's whole Reservation leaves storage after the first day the plan uses the ingredient. Reviewing later than that takes the plan's amount off straight away, food for later meals included.
+- Storage writes keep their lock order (`docs/gotchas.md`).
+- Cooked dishes are still added from the Storage screen.
+
+**Out of scope:** receipt or barcode scanning, a prompt on each tick, and any change to how Staples and Stock items are modelled.
+
+**Manual verification:**
+1. Plan a dish needing 400 g of mince on a later day. Tick mince and tap "Add to storage": storage doesn't change. Reload: it's still ticked and marked. Open "Storage review (1)", choose Fridge, enter 500 g and confirm. The line stays ticked with "Added to storage", and the Fridge shows 500 g, 400 g reserved.
+2. Tick and mark a new spice. In the review, choose Staple and Pantry, then confirm. The Pantry tab lists it as a Staple, in stock.
+3. In the review, add tinned soup as an extra. It's in the Pantry, and not on the list.
+4. Mark an item the plan needs 500 g of, and confirm 300 g. The line unticks and shows 200 g to buy.
+
+**Definition of done:**
+- Tests cover:
+  - a covered and a partly covered line after settling, and a tick surviving it
+  - marking, unmarking, and the mark lost on an untick and on a DEC-31 reset
+  - no stock moving on a tick or mark
+  - no chip on an unticked line or a Staple line
+  - the offline drain of a mark
+  - the review listing only marked and ticked lines, and the amount starting blank
+  - confirming an amount: the Stock item, the Reservation, the line staying ticked
+  - confirming too little, and deleting the Stock item afterwards
+  - confirming as a Staple, with and without Stock items held
+  - skip, and leaving an item undecided
+  - an extra on the list, and one not on it
+  - two confirmations at once adding one Stock item
+  - axe scans of the chip and the Storage Review in both themes
+- Commits: `fix(shopping): keep lines covered once their reserved stock is used`, then `feat(shopping): add bought food to storage in a review`
+- Gate check: manual verification steps 1–4.
+
+---
+
 ## Cross-feature concerns and reuse-from-day-one
 
 The 53 features above are sequenced for incremental delivery, but several concerns thread through many of them. Each item below is something where a *decision or pattern made in an early feature locks in costs or affordances for later ones*. Surfacing them now prevents the small inconsistencies that compound over a project of this size.
@@ -4215,7 +4302,7 @@ Every model feature follows the rules in DEC-110 and is built the same way (DEC-
 
 **Threads through:** FEAT-78 (the helper and the Storage screen), FEAT-80 (the shopping list), FEAT-81 (the planner and Plan Proposals), and any future read that shows what's held or what a plan will use.
 
-A Reservation leaves storage once the day it's needed has passed, but nothing runs on a schedule: Fly auto-stops (DEC-64) and there is no job runner. So **every read that shows held stock, or plans against it, calls `settleReservations` from `backend/src/lib/stock-settlement.ts` first**, inside a `withTransaction`. A read that skips it shows food that has already been eaten. The helper deletes each due Reservation and lowers its Stock item in one statement, so two reads at once can't count one Reservation twice (DEC-118). Today comes from `dateUtils` (DEC-33).
+A Reservation leaves storage once the day it's needed has passed, but nothing runs on a schedule: Fly auto-stops (DEC-64) and there is no job runner. So **every read that shows held stock, or plans against it, calls `settleReservations` from `backend/src/lib/stock-settlement.ts` first**, inside a `withTransaction`. A read that skips it shows food that has already been eaten. The helper deletes each due Reservation and lowers its Stock item in one statement, so two reads at once can't count one Reservation twice (DEC-118). From FEAT-84, it also records what each shopping line's Reservations settled, so the list doesn't ask for that food again. Today comes from `dateUtils` (DEC-33).
 
 **Named trigger:** if a background job runner ever arrives, settling moves to it, and this list of call sites is the checklist for removing them.
 

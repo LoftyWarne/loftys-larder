@@ -95,6 +95,9 @@ export const DOMAIN_ERROR_CODES = [
   // A shopping line's Reservation asks for more than is available or
   // needed. Metadata `available`, `needed`.
   'SHOPPING_RESERVE_TOO_MUCH',
+  // A Storage Review item that has already been confirmed, skipped or
+  // unticked.
+  'SHOPPING_ALREADY_REVIEWED',
 ] as const;
 
 export const domainErrorCodeSchema = z.enum(DOMAIN_ERROR_CODES);

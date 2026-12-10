@@ -111,6 +111,8 @@ const LIST: GetShoppingListForPlanResult = {
           totalQuantity: '500.000',
           reserved: '0.000',
           usedFromStorage: '0.000',
+          isMarked: false,
+          addedToStorage: false,
           leftToBuy: '500.000',
           fromStorage: false,
           stockItems: [],
@@ -139,6 +141,8 @@ const LIST: GetShoppingListForPlanResult = {
           totalQuantity: '400.000',
           reserved: '0.000',
           usedFromStorage: '0.000',
+          isMarked: false,
+          addedToStorage: false,
           leftToBuy: '400.000',
           fromStorage: false,
           stockItems: [],
@@ -382,6 +386,8 @@ describe('ShoppingListPage', () => {
       isOptional: false,
       reserved: '0.000',
       usedFromStorage: '0.000',
+      isMarked: false,
+      addedToStorage: false,
       leftToBuy: '400.000',
       fromStorage: false,
       stockItems: [
@@ -514,6 +520,8 @@ describe('ShoppingListPage', () => {
           ...withCod({
             reserved: '150.000',
             usedFromStorage: '0.000',
+            isMarked: false,
+            addedToStorage: false,
             leftToBuy: '250.000',
           }),
         },
@@ -527,6 +535,8 @@ describe('ShoppingListPage', () => {
         list: withCod({
           reserved: '400.000',
           usedFromStorage: '0.000',
+          isMarked: false,
+          addedToStorage: false,
           leftToBuy: '0.000',
           fromStorage: true,
         }),
@@ -619,6 +629,56 @@ describe('ShoppingListPage', () => {
         screen.queryByRole('heading', { name: 'Staples to restock' }),
       ).not.toBeInTheDocument();
       expect(screen.queryByText(/Staples you have/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('the Storage Review', () => {
+    function withMarked(): GetShoppingListForPlanResult {
+      const list = structuredClone(LIST);
+      for (const line of list.categories.flatMap((cat) => cat.lines)) {
+        if (line.kind === 'ingredient' && line.ingredient.id === 100) {
+          line.isChecked = true;
+          line.isMarked = true;
+        }
+      }
+      return list;
+    }
+
+    it('is always linked, counting marked lines', () => {
+      setup();
+      const { unmount } = render(<ShoppingListPage />);
+      expect(screen.getByText('Storage review')).toBeEnabled();
+      unmount();
+
+      setup({ list: withMarked() });
+      render(<ShoppingListPage />);
+      expect(screen.getByText('Storage review (1)')).toBeInTheDocument();
+    });
+
+    it('is off while offline', async () => {
+      setOnline(false);
+      setup();
+      render(<ShoppingListPage />);
+      expect(
+        screen.getByRole('button', { name: 'Storage review' }),
+      ).toBeDisabled();
+      await act(async () => {
+        await Promise.resolve();
+      });
+    });
+
+    it('unmarks a marked line, keeping its tick', async () => {
+      setup({ list: withMarked() });
+      render(<ShoppingListPage />);
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Add to storage: Tomato' }),
+      );
+      expect(toggleMutateMock).toHaveBeenCalledWith({
+        planId: 9,
+        ingredientId: 100,
+        isChecked: true,
+        isMarked: false,
+      });
     });
   });
 });

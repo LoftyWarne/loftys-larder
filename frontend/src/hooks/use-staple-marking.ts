@@ -11,7 +11,7 @@ export interface StapleStockConfirmation {
 }
 
 interface Pending extends StapleStockConfirmation {
-  input: UpdateIngredientInput;
+  run: (deleteStock: boolean) => Promise<unknown>;
   onSaved: () => void;
 }
 
@@ -20,6 +20,13 @@ export interface StapleMarking {
   // it stops and asks first (`confirming`). Other errors are thrown.
   save: (
     input: UpdateIngredientInput,
+    name: string,
+    onSaved: () => void,
+  ) => Promise<void>;
+  // The same, for another write that can mark a held ingredient as a Staple.
+  // `run` is called again with `deleteStock` once the cook agrees.
+  saveWith: (
+    run: (deleteStock: boolean) => Promise<unknown>,
     name: string,
     onSaved: () => void,
   ) => Promise<void>;
@@ -41,6 +48,7 @@ export function useStapleMarking(): StapleMarking {
   const mutation = trpc.ingredients.update.useMutation();
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   async function refresh(): Promise<void> {
     await Promise.all([
@@ -50,19 +58,19 @@ export function useStapleMarking(): StapleMarking {
     ]);
   }
 
-  async function save(
-    input: UpdateIngredientInput,
+  async function saveWith(
+    run: (deleteStock: boolean) => Promise<unknown>,
     name: string,
     onSaved: () => void,
   ): Promise<void> {
     try {
-      await mutation.mutateAsync(input);
+      await run(false);
     } catch (caught) {
       const cause = getDomainErrorCause(caught);
       if (cause?.code === 'INGREDIENT_STAPLE_HAS_STOCK') {
         setError(null);
         setPending({
-          input,
+          run,
           onSaved,
           name,
           stockItems: count(cause.stockItems),
@@ -76,13 +84,29 @@ export function useStapleMarking(): StapleMarking {
     onSaved();
   }
 
+  function save(
+    input: UpdateIngredientInput,
+    name: string,
+    onSaved: () => void,
+  ): Promise<void> {
+    return saveWith(
+      (deleteStock) =>
+        mutation.mutateAsync(deleteStock ? { ...input, deleteStock } : input),
+      name,
+      onSaved,
+    );
+  }
+
   async function confirm(): Promise<void> {
     if (!pending) return;
+    setConfirmBusy(true);
     try {
-      await mutation.mutateAsync({ ...pending.input, deleteStock: true });
+      await pending.run(true);
     } catch {
       setError('Couldn’t make it a Staple. Try again.');
       return;
+    } finally {
+      setConfirmBusy(false);
     }
     const { onSaved } = pending;
     setPending(null);
@@ -92,13 +116,14 @@ export function useStapleMarking(): StapleMarking {
 
   return {
     save,
+    saveWith,
     confirming: pending,
     confirm,
     cancel: () => {
       setPending(null);
       setError(null);
     },
-    isPending: mutation.isPending,
+    isPending: mutation.isPending || confirmBusy,
     error,
   };
 }

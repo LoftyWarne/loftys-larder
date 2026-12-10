@@ -13,6 +13,8 @@ function makeLine(overrides: Partial<ShoppingListLine> = {}): ShoppingListLine {
     totalQuantity: '500.000',
     reserved: '0.000',
     usedFromStorage: '0.000',
+    isMarked: false,
+    addedToStorage: false,
     leftToBuy: '500.000',
     fromStorage: false,
     stockItems: [],
@@ -208,5 +210,73 @@ describe('ListLine', () => {
     );
     expect(screen.getByText('250 g to buy')).toBeInTheDocument();
     expect(screen.getByText('(250 g from storage)')).toBeInTheDocument();
+  });
+
+  describe('the Add to storage chip', () => {
+    function renderLine(overrides: Partial<ShoppingListLine>) {
+      const onToggleMark =
+        vi.fn<(line: ShoppingListLine, next: boolean) => void>();
+      render(
+        <ListLine
+          line={makeLine(overrides)}
+          onToggle={() => undefined}
+          onToggleMark={onToggleMark}
+          onOpenStorage={() => undefined}
+        />,
+      );
+      return onToggleMark;
+    }
+    const chip = () =>
+      screen.queryByRole('button', { name: 'Add to storage: Tomato' });
+
+    it('is missing from an unticked line', () => {
+      renderLine({ isChecked: false });
+      expect(chip()).toBe(null);
+    });
+
+    it('marks a ticked line, outside the struck-through part', async () => {
+      const onToggleMark = renderLine({ isChecked: true });
+      const button = chip();
+      if (!button) throw new Error('expected the chip');
+      expect(button).toHaveAttribute('aria-pressed', 'false');
+      expect(button.closest('.line-through')).toBe(null);
+      await userEvent.click(button);
+      expect(onToggleMark.mock.calls[0]?.[1]).toBe(true);
+    });
+
+    it('unmarks a marked line', async () => {
+      const onToggleMark = renderLine({ isChecked: true, isMarked: true });
+      const button = chip();
+      if (!button) throw new Error('expected the chip');
+      expect(button).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(button);
+      expect(onToggleMark.mock.calls[0]?.[1]).toBe(false);
+    });
+
+    it('gives way to a label once added, and the line keeps its tick and amount', () => {
+      renderLine({
+        isChecked: true,
+        addedToStorage: true,
+        reserved: '500.000',
+        leftToBuy: '0.000',
+        fromStorage: true,
+        stockItems: [
+          {
+            stockItemId: 1,
+            location: 'fridge',
+            available: '500.000',
+            reservedByLine: '500.000',
+            addedOn: '2026-06-01',
+            useBy: null,
+          },
+        ],
+      });
+      expect(chip()).toBe(null);
+      expect(screen.getByText('Added to storage')).toBeInTheDocument();
+      expect(screen.getByRole('checkbox')).toBeChecked();
+      expect(screen.getByText('500 g')).toBeInTheDocument();
+      expect(screen.queryByText('From storage')).toBe(null);
+      expect(screen.queryByRole('button', { name: /In fridge/ })).toBe(null);
+    });
   });
 });

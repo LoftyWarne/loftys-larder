@@ -27,6 +27,7 @@ import { Route as AuthedRecipesRecipeIdIndexRouteImport } from './routes/_authed
 import { Route as AuthedRecipesImportDraftIdRouteImport } from './routes/_authed/recipes/import.$draftId'
 import { Route as AuthedRecipesRecipeIdEditRouteImport } from './routes/_authed/recipes/$recipeId.edit'
 import { Route as AuthedRecipesRecipeIdCookRouteImport } from './routes/_authed/recipes/$recipeId.cook'
+import { Route as AuthedPlansPlanIdStorageReviewRouteImport } from './routes/_authed/plans/$planId_.storage-review'
 import { Route as AuthedPlansPlanIdShoppingRouteImport } from './routes/_authed/plans/$planId_.shopping'
 
 const WelcomeRoute = WelcomeRouteImport.update({
@@ -123,6 +124,12 @@ const AuthedRecipesRecipeIdCookRoute =
     path: '/recipes/$recipeId/cook',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedPlansPlanIdStorageReviewRoute =
+  AuthedPlansPlanIdStorageReviewRouteImport.update({
+    id: '/plans/$planId_/storage-review',
+    path: '/plans/$planId/storage-review',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedPlansPlanIdShoppingRoute =
   AuthedPlansPlanIdShoppingRouteImport.update({
     id: '/plans/$planId_/shopping',
@@ -144,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/plans/': typeof AuthedPlansIndexRoute
   '/recipes/': typeof AuthedRecipesIndexRoute
   '/plans/$planId/shopping': typeof AuthedPlansPlanIdShoppingRoute
+  '/plans/$planId/storage-review': typeof AuthedPlansPlanIdStorageReviewRoute
   '/recipes/$recipeId/cook': typeof AuthedRecipesRecipeIdCookRoute
   '/recipes/$recipeId/edit': typeof AuthedRecipesRecipeIdEditRoute
   '/recipes/import/$draftId': typeof AuthedRecipesImportDraftIdRoute
@@ -164,6 +172,7 @@ export interface FileRoutesByTo {
   '/plans': typeof AuthedPlansIndexRoute
   '/recipes': typeof AuthedRecipesIndexRoute
   '/plans/$planId/shopping': typeof AuthedPlansPlanIdShoppingRoute
+  '/plans/$planId/storage-review': typeof AuthedPlansPlanIdStorageReviewRoute
   '/recipes/$recipeId/cook': typeof AuthedRecipesRecipeIdCookRoute
   '/recipes/$recipeId/edit': typeof AuthedRecipesRecipeIdEditRoute
   '/recipes/import/$draftId': typeof AuthedRecipesImportDraftIdRoute
@@ -186,6 +195,7 @@ export interface FileRoutesById {
   '/_authed/plans/': typeof AuthedPlansIndexRoute
   '/_authed/recipes/': typeof AuthedRecipesIndexRoute
   '/_authed/plans/$planId_/shopping': typeof AuthedPlansPlanIdShoppingRoute
+  '/_authed/plans/$planId_/storage-review': typeof AuthedPlansPlanIdStorageReviewRoute
   '/_authed/recipes/$recipeId/cook': typeof AuthedRecipesRecipeIdCookRoute
   '/_authed/recipes/$recipeId/edit': typeof AuthedRecipesRecipeIdEditRoute
   '/_authed/recipes/import/$draftId': typeof AuthedRecipesImportDraftIdRoute
@@ -208,6 +218,7 @@ export interface FileRouteTypes {
     | '/plans/'
     | '/recipes/'
     | '/plans/$planId/shopping'
+    | '/plans/$planId/storage-review'
     | '/recipes/$recipeId/cook'
     | '/recipes/$recipeId/edit'
     | '/recipes/import/$draftId'
@@ -228,6 +239,7 @@ export interface FileRouteTypes {
     | '/plans'
     | '/recipes'
     | '/plans/$planId/shopping'
+    | '/plans/$planId/storage-review'
     | '/recipes/$recipeId/cook'
     | '/recipes/$recipeId/edit'
     | '/recipes/import/$draftId'
@@ -249,6 +261,7 @@ export interface FileRouteTypes {
     | '/_authed/plans/'
     | '/_authed/recipes/'
     | '/_authed/plans/$planId_/shopping'
+    | '/_authed/plans/$planId_/storage-review'
     | '/_authed/recipes/$recipeId/cook'
     | '/_authed/recipes/$recipeId/edit'
     | '/_authed/recipes/import/$draftId'
@@ -390,6 +403,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedRecipesRecipeIdCookRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/plans/$planId_/storage-review': {
+      id: '/_authed/plans/$planId_/storage-review'
+      path: '/plans/$planId/storage-review'
+      fullPath: '/plans/$planId/storage-review'
+      preLoaderRoute: typeof AuthedPlansPlanIdStorageReviewRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/plans/$planId_/shopping': {
       id: '/_authed/plans/$planId_/shopping'
       path: '/plans/$planId/shopping'
@@ -412,6 +432,7 @@ interface AuthedRouteChildren {
   AuthedPlansIndexRoute: typeof AuthedPlansIndexRoute
   AuthedRecipesIndexRoute: typeof AuthedRecipesIndexRoute
   AuthedPlansPlanIdShoppingRoute: typeof AuthedPlansPlanIdShoppingRoute
+  AuthedPlansPlanIdStorageReviewRoute: typeof AuthedPlansPlanIdStorageReviewRoute
   AuthedRecipesRecipeIdCookRoute: typeof AuthedRecipesRecipeIdCookRoute
   AuthedRecipesRecipeIdEditRoute: typeof AuthedRecipesRecipeIdEditRoute
   AuthedRecipesImportDraftIdRoute: typeof AuthedRecipesImportDraftIdRoute
@@ -431,6 +452,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedPlansIndexRoute: AuthedPlansIndexRoute,
   AuthedRecipesIndexRoute: AuthedRecipesIndexRoute,
   AuthedPlansPlanIdShoppingRoute: AuthedPlansPlanIdShoppingRoute,
+  AuthedPlansPlanIdStorageReviewRoute: AuthedPlansPlanIdStorageReviewRoute,
   AuthedRecipesRecipeIdCookRoute: AuthedRecipesRecipeIdCookRoute,
   AuthedRecipesRecipeIdEditRoute: AuthedRecipesRecipeIdEditRoute,
   AuthedRecipesImportDraftIdRoute: AuthedRecipesImportDraftIdRoute,

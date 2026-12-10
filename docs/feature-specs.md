@@ -3832,6 +3832,7 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 - The aggregation stays a pure sum per ingredient (DEC-18). Holdings and Reservations are a second step after the sum, never folded into it.
 - A Staple's state is household-wide. It's not per plan, so two plans' lists show the same Staple lines.
 - Shelf-life warnings (DEC-37) apply to what's left to buy. A line fully covered from storage shows no shelf-life warning.
+- Amended at inline Staples scoping (2026-12-10): FEAT-83 moves Staple lines into their categories and removes the "Staples to restock" and "Staples you have" groups (DEC-118).
 
 **Readings (agreed at kick-off):**
 1. **"Every current and future plan."** Staple lines appear on any plan whose end date hasn't passed. A past plan's list shows none.
@@ -4001,6 +4002,60 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 - Tests cover: the runner's arguments and its report for both features, on the `fake` adapter.
 - Eval sets: both run on the agreed inputs, with the comparisons recorded in the session notes, and `RECIPE_IMPORT_MODEL` / `RECIPE_IMPORT_EFFORT` and `HEALTH_SCORE_MODEL` / `HEALTH_SCORE_EFFORT` set from them.
 - Commit: `feat(recipes): add the eval runner and the recipe import and health score eval sets`
+- Gate check: manual verification steps 1–3.
+
+---
+
+### FEAT-83 — Staples inline on the shopping list
+
+**Goal:** A cook sees everything a plan's shopping needs in one place. A Staple sits in its category with the other lines, carrying a chip that says where it's kept and its state, and is ticked or left like any line. The two separate Staples groups go. (DEC-118, amended; DEC-31, DEC-36, DEC-55)
+
+**Estimate:** 1 day. **Depends on:** FEAT-80. **Enables:** none specifically.
+
+**Files:**
+- `backend/src/trpc/procedures/shopping.ts` (Staple lines join their categories instead of `groupStaples`'s two groups), `backend/src/lib/staples.ts`
+- `shared/src/schemas/shopping.ts` (a list line can be a Staple line; `staplesToRestock` and `staplesYouHave` go)
+- `frontend/src/components/shopping/` (`list-line.tsx` gains the Staple chip; `staples-groups.tsx` is deleted)
+- `frontend/src/routes/-components/shopping-list-page.tsx` and its test, print CSS
+- `e2e/specs/shopping-against-storage.spec.ts`, `e2e/specs/a11y.spec.ts`
+- No schema change: the check row already stores the Staple state a tick replaced (FEAT-80)
+
+**Acceptance criteria:**
+- [ ] **Inline when the plan needs it:** a Staple the plan needs is a line in its ingredient's category, with the amount needed and a tickbox, in the category's usual order
+- [ ] **Inline when low or out:** a running-low or out Staple the plan doesn't need is a line in its ingredient's category on every current list, with no amount
+- [ ] **The chip:** every Staple line shows its location and state, such as "In pantry: in stock" or "In pantry: running low". The app never compares the amount needed with the state
+- [ ] **Telling states apart:** in stock is muted, running low is amber and out is red. The words always name the state, so colour is never the only signal (DEC-55)
+- [ ] **Ticking:** ticking a running-low or out Staple sets it to in stock, and unticking puts back the state it replaced. Ticking an in-stock Staple changes nothing in storage. Nothing is taken out of storage
+- [ ] **What a tick did:** while a line that restocked its Staple is ticked, the chip stays and shows the change, such as "In pantry: running low → in stock". There's no toast
+- [ ] **DEC-31:** when the plan's amount changes, a ticked Staple line comes unticked like any other line. A Staple the tick restocked stays in stock
+- [ ] **Printing:** each Staple line prints its location and state as plain text
+- [ ] **No groups:** "Staples to restock" and "Staples you have" are gone
+- [ ] **Matching:** a Staple matches a line only by ingredient, never by a similar name. Two ingredients for one food (such as "Eggs" and "Eggs (Large)") show as two lines until they're merged
+- [ ] **Offline:** Staple ticks still queue offline, and the restock happens when the queued tick drains (DEC-36)
+
+**Implementation notes:**
+- FEAT-80's readings still hold except where this changes them. Reading 5 (a ticked Staple stays on its plan) now keeps the line, ticked, in its category. Reading 6 (DEC-31 and Staples) is unchanged. Reading 7 (one line per Staple) now means one line in its category.
+- A Staple is never a Stock item, so a Staple line never has the holdings chip or a Reservation, and never shows "From storage".
+- The theme has no amber token. Pick one at kick-off that passes AA in both themes.
+- An ingredient with no category puts its Staple line where any uncategorised line goes.
+- "(optional)" and the "From N meals" list work as on any line the plan needs.
+
+**Manual verification:**
+1. Mark tinned tomatoes as a Pantry Staple, in stock, and plan a dish needing 400 g. The list shows "Tinned tomatoes · 400 g" in its category with a muted "In pantry: in stock" chip, and no Staples group. Tick it: storage doesn't change.
+2. Set olive oil to running low, with no dish needing it. It shows in its category with no amount and an amber chip. Tick it: the chip reads "In pantry: running low → in stock" and the Pantry tab shows it in stock. Untick it: it's running low again.
+3. Print the list: both Staple lines show their location and state.
+
+**Definition of done:**
+- Tests cover:
+  - a needed Staple in its category with its amount, for each state
+  - an unneeded running-low or out Staple in its category with no amount, and none for an in-stock one
+  - restock on tick, restore on untick, no change when ticking an in-stock Staple
+  - the chip's "from → to" while ticked
+  - a DEC-31 reset on a needed Staple line, leaving the Staple in stock
+  - a ticked unneeded Staple staying on its plan only
+  - the offline drain
+  - axe scans of the list with each chip state, in both themes
+- Commit: `feat(shopping): show staples inline in their categories`
 - Gate check: manual verification steps 1–3.
 
 ---

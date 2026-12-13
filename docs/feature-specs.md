@@ -3897,7 +3897,7 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
   - [ ] The prompt tells the model to use Fridge items in order of soonest Use-by. It gives no age preference for Freezer or Pantry items
   - [ ] The model may propose a Leftovers-from-Storage slot eating a held dish, or a Variation on a held base. The normaliser drops either if what it needs isn't available, counting what earlier slots in the proposal already took
   - [ ] Apply writes these slots and their Reservations in its one `withTransaction`
-  - [ ] Review marks storage slots with the snowflake. Swap, discard and suggest again work as for other slots
+  - [ ] Review marks storage slots with the storage mark. Swap, discard and suggest again work as for other slots
   - [ ] The model never nets ingredients against the shopping list, and never plans food into the freezer ("Freezer surplus" stays excluded)
 - [ ] **Data flow:** the stock list is new data sent to Anthropic, named in DEC-118. Logs gain only the number of Stock items sent (metadata only, cross-cutting #22)
 
@@ -3913,7 +3913,7 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 5. **The picker** lists dish Stock items as the Storage screen groups them (Freezer and Pantry combined per dish, Fridge items one by one). Picking one reserves from those items only, in draw order. Saving again without a new pick draws from any held items of the dish.
 6. **Not enough held:** the slot reserves what's there, and the shortfall shows ("not enough held in storage"). The same rule applies at Apply if stock changed after the proposal.
 7. **"Use frozen base"** draws from the Freezer and Fridge, never the Pantry, and skips past-Use-by Fridge items. It reads "Use base from storage" when some of the held base is in the Fridge.
-8. **The snowflake** marks Freezer and Fridge food, never the Pantry's.
+8. **The storage mark** shows on Freezer and Fridge food, never the Pantry's. On the slot card it's the Storage nav's fridge icon (changed from a snowflake, 2026-12-13, so Fridge food doesn't read as frozen); so is the editor's "Use frozen base" checkbox. The editor's pickers keep a ❄ text character, since a native `<select>` can't show an icon. The "Store…" action on a dish uses a different icon, so the action and the mark don't look alike.
 9. **Stock deleted from the Storage screen** releases the slot's Reservation. The slot stays a storage slot, and the shortfall shows.
 10. **Proposals name recipes, not Stock items:** a `storage` dish kind, and `useHeldBase` on a cooked Variation. The normaliser and Apply draw by rule. A held soft-deleted recipe can be proposed as a storage dish.
 11. **Plan delete wording:** "This releases N reserved Stock items."

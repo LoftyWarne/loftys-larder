@@ -473,7 +473,7 @@ describe('SlotCell — storing', () => {
       ],
     });
 
-    it('labels Leftovers from Storage with a snowflake', () => {
+    it('labels Leftovers from Storage with the storage mark', () => {
       render(<SlotCell slot={storageSlot({})} onClick={() => undefined} />);
       const label = screen.getByTestId('leftovers-label');
       expect(label).toHaveTextContent('Leftovers from storage');
@@ -485,7 +485,7 @@ describe('SlotCell — storing', () => {
       ).toBeInTheDocument();
     });
 
-    it('gives Pantry food no snowflake', () => {
+    it('gives Pantry food no storage mark', () => {
       render(
         <SlotCell
           slot={storageSlot({ storageLocations: ['pantry'] })}
@@ -528,7 +528,7 @@ describe('SlotCell — storing', () => {
           onClick={() => undefined}
         />,
       );
-      expect(screen.getByTestId('slot-item-snowflake')).toBeInTheDocument();
+      expect(screen.getByTestId('slot-item-from-storage')).toBeInTheDocument();
       expect(screen.getByText(/base from storage/)).toBeInTheDocument();
     });
   });

@@ -26,14 +26,14 @@ export function bareLeftoversSource(
   return source === 'takeaway' || source === 'other' ? source : null;
 }
 
-// Food taken from storage (FEAT-81) is marked with a snowflake, except food
-// held only in the Pantry. Once its day has passed the Reservations have
-// settled and the location isn't known, so it keeps the snowflake.
+// Food taken from storage (FEAT-81) is marked with the Storage icon, except
+// food held only in the Pantry. Once its day has passed the Reservations have
+// settled and the location isn't known, so it keeps the mark.
 export function takesFromStorage(item: PlanSlotItem): boolean {
   return item.fromStorage > 0;
 }
 
-export function showsSnowflake(item: PlanSlotItem): boolean {
+export function showsStorageMark(item: PlanSlotItem): boolean {
   return (
     takesFromStorage(item) &&
     !(

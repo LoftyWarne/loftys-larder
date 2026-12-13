@@ -15,7 +15,7 @@ Open items from the 152 entries deleted on 2026-11-22. Git history keeps the ful
 **Waiting on the user**
 - The `meal_plan_slot_diners` user FK cascades on delete (a composite PK can't `set null`), so the link drops while the slot and guest count survive. Not yet confirmed against DEC-29. (2026-06-29)
 - FEAT-74 reading 1: a 14-day Plan Proposal call has been timed only against the 14-recipe dev library, not the household's. If it doesn't fit one request, cross-cutting #22's background-work trigger fires and DEC-117 is amended.
-- FEAT-81: a settled past storage slot always shows the snowflake, even for Pantry food. The picker's snowflake is a text character in a native `<select>`. The editor's live "short by" is an estimate and can differ from what the server reserves when another plan reserves at once.
+- FEAT-81: a settled past storage slot always shows the storage mark, even for Pantry food. The picker's mark is a ❄ text character in a native `<select>`. The editor's live "short by" is an estimate and can differ from what the server reserves when another plan reserves at once.
 - FEAT-83: "Pending sync" never showed on a Staple line ticked offline in the browser, though the tick queued and drained. Probably the same on ordinary lines, which no e2e test runs offline. Not investigated. (2026-12-10)
 - FEAT-83: a list response cached before FEAT-83 shows its ingredient lines but not its Staples, until the next read online. An installed PWA still on the old bundle can't read the new response until it updates. (2026-12-10)
 - `pnpm format:check` fails locally on old Claude worktrees under `.claude/worktrees/`, which `.git/info/exclude` hides from git but `.prettierignore` doesn't list. CI is unaffected. (2026-12-10)

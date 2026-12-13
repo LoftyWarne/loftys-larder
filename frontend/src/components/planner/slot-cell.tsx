@@ -1,6 +1,6 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import type { PlanSlot, PlanSlotItem } from '@loftys-larder/shared';
-import { Plus, Snowflake, Trash2 } from 'lucide-react';
+import { PackagePlus, Plus, Refrigerator, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { CookLink } from '@/components/cook-link.tsx';
@@ -11,7 +11,7 @@ import {
   bareLeftoversSource,
   dishQtyLabel,
   LEFTOVERS_SOURCE_LABEL,
-  showsSnowflake,
+  showsStorageMark,
   takesFromStorage,
 } from '@/lib/slot-display.ts';
 import { cn } from '@/lib/utils.ts';
@@ -159,8 +159,8 @@ function SlotBody({
           className="flex items-center gap-1 text-xs text-muted-foreground"
           data-testid="leftovers-label"
         >
-          {dish && showsSnowflake(dish) && (
-            <Snowflake aria-hidden className="size-3" />
+          {dish && showsStorageMark(dish) && (
+            <Refrigerator aria-hidden className="size-3" />
           )}
           {fromStorage ? 'Leftovers from storage' : 'Leftovers'}
         </span>
@@ -199,11 +199,11 @@ function SlotBody({
                 <span className="min-w-0 self-center break-words">
                   <RecipeNameLink item={item} />
                   <span className="ml-1 text-xs text-muted-foreground">
-                    {showsSnowflake(item) && (
-                      <Snowflake
+                    {showsStorageMark(item) && (
+                      <Refrigerator
                         aria-hidden
                         className="mr-0.5 inline size-3 align-[-2px]"
-                        data-testid="slot-item-snowflake"
+                        data-testid="slot-item-from-storage"
                       />
                     )}
                     {dishQtyLabel(item)}
@@ -289,7 +289,7 @@ function StoreButton({
       title="Store…"
       className="pointer-events-auto inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <Snowflake aria-hidden className="size-4" />
+      <PackagePlus aria-hidden className="size-4" />
     </button>
   );
 }

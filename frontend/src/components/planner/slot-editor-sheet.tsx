@@ -13,6 +13,7 @@ import {
   compareOccasionByName,
   SLOT_COMMENT_MAX_LENGTH,
 } from '@loftys-larder/shared';
+import { Refrigerator } from 'lucide-react';
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { RecipeTypeBadge } from '@/components/planner/recipe-type-badge.tsx';
@@ -1111,7 +1112,11 @@ function UseHeldBaseToggle({
         }}
       />
       <span>
-        ❄ {label}{' '}
+        <Refrigerator
+          aria-hidden
+          className="mr-0.5 inline size-3 align-[-2px]"
+        />
+        {label}{' '}
         <span className="text-muted-foreground">({String(portions)} held)</span>
       </span>
     </label>

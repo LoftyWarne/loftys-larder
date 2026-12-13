@@ -2,7 +2,7 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
   TouchSensor,
   useSensor,
   useSensors,
@@ -13,9 +13,7 @@ import {
 import type { PlanSlot, RecipeListItem } from '@loftys-larder/shared';
 import { type ReactNode, useState } from 'react';
 
-// FEAT-40 — desktop / large-tablet drag-and-drop. Mounted only on the
-// 'desktop' viewport tier; click-to-assign keeps working in parallel. The
-// pointer sensor's 5 px activation constraint and the touch sensor's 200 ms
+// The mouse sensor's 5 px activation constraint and the touch sensor's 200 ms
 // hold mean a tap is still a click — see DEC-84.
 
 export type DragKind =
@@ -85,7 +83,10 @@ export function DndProvider({
   onRelocateSlot,
 }: DndProviderProps): React.ReactElement {
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    // MouseSensor, not PointerSensor: a finger fires pointerdown before
+    // touchstart, so a PointerSensor claims every touch, the 200 ms hold below
+    // never runs, and the browser's scroll cancels the drag.
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor),
     useSensor(TouchSensor, {
       activationConstraint: { delay: 200, tolerance: 5 },

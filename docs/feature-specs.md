@@ -3598,7 +3598,7 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
   - [ ] Its recipe must be prepared at an earlier slot in the plan, or by a batch Fixed meal. The normaliser drops one that isn't
 - [ ] **Serving variations:** the model may propose a serving variation whose base is cooked earlier in the plan
 - [ ] **A fixed serving variation:** the request marks its base, and the prompt asks the model to cook a Batch of that base earlier in the plan where it can. If it doesn't, review shows the shortfall, and Apply isn't blocked
-- [ ] **Headcount-0 slots:** a slot where nobody eats stays empty. The model never proposes a Batch there (amended 2026-11-30, DEC-117)
+- [ ] **Headcount-0 slots:** a slot where nobody eats defaults to the Fixed meal eat out, and "Plan it for me" isn't offered there; takeaway can still be chosen. The model never proposes a Batch there (amended 2026-11-30 and 2026-12-13, DEC-117)
 - [ ] **Item rules:** every proposed item follows DEC-91's rules. Eat out, takeaway and `takeaway` / `other` leftovers are never proposed
 - [ ] **Warnings in review:** shortfalls and "left in plan" amounts are worked out by `deriveBaseBalances` over the proposal as it stands, show as on the planner, and update after every swap, discard, restore or suggest again. A shortfall never blocks Apply
 - [ ] **Applying:** Batch Fixed meals, proposed Batches and leftovers slots are written as the planner writes them. The shopping list for the applied plan provisions every `prepared` portion

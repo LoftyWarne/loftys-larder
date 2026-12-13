@@ -418,7 +418,7 @@ describe('who’s eating and Fixed meals', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
-  it('fixes neither a recipe nor a Batch where nobody eats', async () => {
+  it('eats out where nobody eats, and offers neither planning nor cooking there', async () => {
     const user = userEvent.setup();
     render(<PlanWizardPage />);
     await finishDates(user);
@@ -428,15 +428,30 @@ describe('who’s eating and Fixed meals', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
 
     const lunch = screen.getByLabelText(/^Fixed meal, Lunch, Mon/);
+    expect(lunch).toHaveValue('eat_out');
+    for (const name of ['Plan it for me', 'A recipe', 'A batch to cook']) {
+      expect(within(lunch).getByRole('option', { name })).toBeDisabled();
+    }
     expect(
-      within(lunch).getByRole('option', { name: 'A recipe' }),
-    ).toBeDisabled();
+      within(lunch).getByRole('option', { name: 'Takeaway' }),
+    ).toBeEnabled();
     expect(
-      within(lunch).getByRole('option', { name: 'A batch to cook' }),
-    ).toBeDisabled();
-    expect(
-      screen.getByText('Nobody’s eating here, so there’s nothing to cook.'),
+      screen.getByText('Nobody’s eating here, so there’s nothing to plan.'),
     ).toBeInTheDocument();
+    await user.selectOptions(lunch, 'takeaway');
+    expect(lunch).toHaveValue('takeaway');
+    await user.selectOptions(lunch, 'eat_out');
+    expect(lunch).toHaveValue('eat_out');
+
+    // Someone eats there again: it's planned.
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(
+      await screen.findByRole('button', { name: /^Reset, Lunch, Mon/ }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByLabelText(/^Fixed meal, Lunch, Mon/)).toHaveValue(
+      'none',
+    );
   });
 
   it('drops a Fixed meal whose date left the range, so it can’t return where nobody eats', async () => {
@@ -465,7 +480,7 @@ describe('who’s eating and Fixed meals', () => {
     await user.click(within(everyMeal).getByText('Ann'));
     await user.click(within(everyMeal).getByText('Bo'));
 
-    // Widen it again: Tuesday dinner is no longer fixed.
+    // Widen it again: Tuesday dinner's recipe is gone, so nobody eats out.
     await user.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.change(screen.getByLabelText('End date'), {
       target: { value: TUE },
@@ -474,7 +489,7 @@ describe('who’s eating and Fixed meals', () => {
     await screen.findByRole('heading', { name: 'Who’s eating?' });
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByLabelText(/^Fixed meal, Dinner, Tue/)).toHaveValue(
-      'none',
+      'eat_out',
     );
   });
 });

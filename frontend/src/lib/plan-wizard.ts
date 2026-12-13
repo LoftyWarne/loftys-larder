@@ -173,6 +173,19 @@ export function canFixDish(attendance: Attendance): boolean {
   return headcount(attendance) > 0;
 }
 
+const EAT_OUT: FixedChoice = { kind: 'eat_out' };
+
+// A slot's Fixed meal, if any. Where nobody eats there's nothing to plan, so a
+// slot the cook left unfixed is eaten out. It isn't stored, so a slot that
+// gains diners goes back to being planned.
+export function fixedChoiceAt(
+  fixed: ReadonlyMap<string, FixedChoice>,
+  key: string,
+  attendance: Attendance,
+): FixedChoice | undefined {
+  return fixed.get(key) ?? (canFixDish(attendance) ? undefined : EAT_OUT);
+}
+
 // Why a Batch's portions can't be used, or null. People eating at its slot
 // eat it there, so it cooks at least the headcount.
 export function batchPortionsError(
@@ -255,7 +268,7 @@ export function inputsSignature(inputs: WizardInputs): string {
         slot.key,
         [...attendance.dinerUserIds].sort(),
         attendance.guestCount,
-        fixedMeal(inputs.fixed.get(slot.key)),
+        fixedMeal(fixedChoiceAt(inputs.fixed, slot.key, attendance)),
       ];
     }),
     brief: inputs.brief.trim(),
@@ -307,7 +320,7 @@ export function buildProposeInput(
             ? { kind: 'recipe', recipeId: status.recipe.id }
             : status?.kind === 'discarded'
               ? { kind: 'empty' }
-              : fixedMeal(inputs.fixed.get(slot.key)),
+              : fixedMeal(fixedChoiceAt(inputs.fixed, slot.key, attendance)),
       };
     }),
     brief: brief === '' ? null : brief,
@@ -555,7 +568,7 @@ export function reviewPlanSlots(
         ref.occasionId,
       );
       const eaten = headcount(attendance);
-      const fixed = inputs.fixed.get(ref.key);
+      const fixed = fixedChoiceAt(inputs.fixed, ref.key, attendance);
       const reviewed = review.slots.get(ref.key);
       let kind: ReviewSlotKind;
       let content: SlotContent;

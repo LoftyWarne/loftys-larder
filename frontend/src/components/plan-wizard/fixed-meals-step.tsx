@@ -8,6 +8,7 @@ import { formatLongDayLabel } from '@/lib/date-utils.ts';
 import {
   batchPortionsError,
   canFixDish,
+  fixedChoiceAt,
   groupByDate,
   headcount,
   invalidBatches,
@@ -102,14 +103,14 @@ export function FixedMealsStep({
             </h3>
             <ul className="divide-y">
               {daySlots.map((slot) => {
-                const choice = value.get(slot.key);
-                const pickingKind = picking.get(slot.key);
-                const kind: FixedKind = pickingKind ?? choice?.kind ?? 'none';
                 const slotAttendance = resolveAttendance(
                   attendance,
                   slot.date,
                   slot.occasionId,
                 );
+                const choice = fixedChoiceAt(value, slot.key, slotAttendance);
+                const pickingKind = picking.get(slot.key);
+                const kind: FixedKind = pickingKind ?? choice?.kind ?? 'none';
                 const eating = headcount(slotAttendance);
                 const dishAllowed = canFixDish(slotAttendance);
                 const label = `${slot.occasionName}, ${formatLongDayLabel(slot.date)}`;
@@ -133,14 +134,22 @@ export function FixedMealsStep({
                             return;
                           }
                           setPickingFor(slot.key, null);
-                          setFixed(
-                            slot.key,
-                            next === 'none' ? null : { kind: next },
-                          );
+                          // Eat out is already the default where nobody
+                          // eats, so it isn't stored there.
+                          if (
+                            next === 'none' ||
+                            (next === 'eat_out' && !dishAllowed)
+                          ) {
+                            setFixed(slot.key, null);
+                            return;
+                          }
+                          setFixed(slot.key, { kind: next });
                         }}
                         className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                       >
-                        <option value="none">Plan it for me</option>
+                        <option value="none" disabled={!dishAllowed}>
+                          Plan it for me
+                        </option>
                         <option value="recipe" disabled={!dishAllowed}>
                           A recipe
                         </option>
@@ -153,7 +162,7 @@ export function FixedMealsStep({
                     </div>
                     {!dishAllowed && (
                       <p className="text-xs text-muted-foreground">
-                        Nobody’s eating here, so there’s nothing to cook.
+                        Nobody’s eating here, so there’s nothing to plan.
                       </p>
                     )}
                     {(choice?.kind === 'recipe' || choice?.kind === 'batch') &&

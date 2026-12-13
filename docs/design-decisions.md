@@ -1517,7 +1517,7 @@ Decisions are numbered sequentially (`DEC-01` …) and grouped by category. A su
   - **What the model may propose,** for each slot that isn't fixed:
     - A recipe slot with **one main dish** from the household's pickable recipes (cross-cutting #5), eaten by the slot's headcount. Sides and desserts stay manual.
     - Extra portions of a dish to eat later (`prepared > eaten`, DEC-91), and `plan_meal` leftovers slots that eat them (DEC-90).
-    - Nothing at a slot where nobody eats (headcount 0): it stays empty. (Amended 2026-11-30.)
+    - Nothing at a slot where nobody eats (headcount 0): the wizard fixes it to eat out. (Amended 2026-11-30, 2026-12-13.)
     - **Never** eat out, takeaway, or `takeaway` / `other` leftovers. **Never** a recipe outside the library: it never invents one, because Recipe Generation stays deferred.
     - A batch, fixed or proposed, is planned to be used up within the plan. Portions left over for the freezer wait for the storage feature, which will record which recipes freeze well. The model doesn't guess.
   - **What the model is told:**
@@ -1651,6 +1651,7 @@ Decisions are numbered sequentially (`DEC-01` …) and grouped by category. A su
 - **Cross-refs:** CONTEXT.md (Plan Proposal, Plan Review, Brief, Fixed meal, Batch), DEC-09, DEC-17, DEC-21, DEC-32, DEC-33, DEC-38, DEC-49, DEC-64, DEC-72, DEC-88, DEC-89, DEC-90, DEC-91, DEC-97, DEC-104, DEC-109, DEC-110 (amended), DEC-112, DEC-113; FEAT-19, FEAT-21, FEAT-27, FEAT-31, FEAT-41, FEAT-71, FEAT-82 (amended), FEAT-74 to FEAT-77; cross-cutting #5, #6, #16, #22; non-goals: "AI / LLM features" (adjacency note amended), "AI meal planning follow-ons" (new).
 - **Amended (2026-11-15) by DEC-118.** Plan Proposals receive the household's available Stock items and may propose Leftovers from Storage and Variations on a held base (FEAT-81). Freezer surplus, planning food into the freezer, stays deferred: nothing yet records which recipes freeze well.
 - **Amended (2026-11-30).** The wizard never cooks at a slot where nobody eats (headcount 0). A recipe or Batch can't be fixed there, the model may not propose a prepared-only Batch there, and Suggest again isn't offered there: such a slot stays empty. The household never batch-cooks at a meal nobody eats. The planner's own prepared-only items (DEC-91) are unchanged.
+- **Amended (2026-12-13).** A slot where nobody eats defaults to the Fixed meal eat out, and "Plan it for me" isn't offered there. The cook may change it to takeaway. The default is worked out from attendance rather than stored, so a slot that gains diners goes back to being planned. Applying the plan records the slot as eat out, not empty.
 
 ### DEC-118 — Storage: Stock items in three locations, Reservations that settle on read, and Staples tracked by state
 

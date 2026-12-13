@@ -200,6 +200,34 @@ describe('asking for a proposal', () => {
     expect(input).toMatchObject({ brief: 'light', note: null, previous: null });
   });
 
+  it('sends a slot where nobody eats as eaten out, unless the cook fixed takeaway', () => {
+    const nobody = { dinerUserIds: [], guestCount: 0 };
+    const withNobody = inputs({
+      attendance: {
+        ...defaultAttendance(['ann', 'bo']),
+        bySlot: new Map([
+          [slotKey(MON, LUNCH.id), nobody],
+          [slotKey(MON, DINNER.id), nobody],
+        ]),
+      },
+      fixed: new Map([[slotKey(MON, DINNER.id), { kind: 'takeaway' }]]),
+    });
+    expect(
+      buildProposeInput(withNobody, null).slots.map((slot) => slot.fixed),
+    ).toEqual([{ kind: 'eat_out' }, { kind: 'takeaway' }, null, null]);
+
+    const review = reviewPlanSlots(withNobody, startReview(proposal([])));
+    expect(review[0]).toMatchObject({
+      kind: 'fixed',
+      slot: { slotType: 'eat_out' },
+    });
+
+    // Someone eats there again: the slot is planned.
+    const withDiners = inputs({ fixed: withNobody.fixed });
+    expect(buildProposeInput(withDiners, null).slots[0]?.fixed).toBeNull();
+    expect(inputsSignature(withDiners)).not.toBe(inputsSignature(withNobody));
+  });
+
   it('on another go, sends swapped slots as Fixed recipes and discarded ones as fixed empty', () => {
     const first = proposal([
       suggestion(MON, LUNCH.id, 1),

@@ -11,6 +11,7 @@ import { keepPreviousData } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { RecipePreviewDialog } from '@/components/recipe-preview-dialog.tsx';
 import { ReviewSlotDialog } from '@/components/plan-wizard/review-slot-dialog.tsx';
 import { ReviewSlotNote } from '@/components/plan-wizard/review-slot-note.tsx';
 import { HealthScoreAverageBadge } from '@/components/planner/health-score-average-badge.tsx';
@@ -18,6 +19,10 @@ import { PlannerGrid } from '@/components/planner/planner-grid.tsx';
 import { PlantPointsBadge } from '@/components/planner/plant-points-badge.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { eachDateInRange, formatDayRangeLabel } from '@/lib/date-utils.ts';
+import {
+  RecipePreviewContext,
+  type RecipePreviewTarget,
+} from '@/lib/recipe-preview.ts';
 import { slotSuggestionErrorMessage } from '@/lib/plan-proposal-errors.ts';
 import {
   applySlotSuggestion,
@@ -70,6 +75,8 @@ export function PlanReview({
   onBack,
 }: PlanReviewProps): React.ReactElement {
   const [openKey, setOpenKey] = useState<string | null>(null);
+  // Leaving the page loses the proposal, so dish names open a preview here.
+  const [preview, setPreview] = useState<RecipePreviewTarget | null>(null);
   const reviewSlots = useMemo(
     () => reviewPlanSlots(inputs, review),
     [inputs, review],
@@ -203,28 +210,30 @@ export function PlanReview({
         )}
       </header>
 
-      <PlannerGrid
-        slots={reviewSlots.map((entry) => entry.slot)}
-        members={members}
-        rangeStart={inputs.startDate}
-        rangeEnd={inputs.endDate}
-        shortfallBySlot={balances.shortfallBySlot}
-        shortfallByItem={balances.shortfallByItem}
-        dayPlantCounts={dayPlantCounts}
-        dayHealthScores={dayHealthScores}
-        slotCommentLine={(slot: PlanSlot) => {
-          const entry = byId.get(slot.id);
-          return entry ? (
-            <ReviewSlotNote kind={entry.kind} reason={entry.reason} />
-          ) : null;
-        }}
-        onSlotClick={(slot) => {
-          const entry = byId.get(slot.id);
-          // A fixed slot, or one nobody eats at, has nothing to change.
-          if (busy || !entry?.canSuggestAgain) return;
-          openSlotAt(slotKey(slot.date, slot.occasionId));
-        }}
-      />
+      <RecipePreviewContext.Provider value={setPreview}>
+        <PlannerGrid
+          slots={reviewSlots.map((entry) => entry.slot)}
+          members={members}
+          rangeStart={inputs.startDate}
+          rangeEnd={inputs.endDate}
+          shortfallBySlot={balances.shortfallBySlot}
+          shortfallByItem={balances.shortfallByItem}
+          dayPlantCounts={dayPlantCounts}
+          dayHealthScores={dayHealthScores}
+          slotCommentLine={(slot: PlanSlot) => {
+            const entry = byId.get(slot.id);
+            return entry ? (
+              <ReviewSlotNote kind={entry.kind} reason={entry.reason} />
+            ) : null;
+          }}
+          onSlotClick={(slot) => {
+            const entry = byId.get(slot.id);
+            // A fixed slot, or one nobody eats at, has nothing to change.
+            if (busy || !entry?.canSuggestAgain) return;
+            openSlotAt(slotKey(slot.date, slot.occasionId));
+          }}
+        />
+      </RecipePreviewContext.Provider>
 
       <form
         noValidate
@@ -311,6 +320,13 @@ export function PlanReview({
         }}
         onRestore={() => {
           if (openKey) update(openKey, { kind: 'suggested' });
+        }}
+        onViewRecipe={setPreview}
+      />
+      <RecipePreviewDialog
+        target={preview}
+        onClose={() => {
+          setPreview(null);
         }}
       />
     </section>

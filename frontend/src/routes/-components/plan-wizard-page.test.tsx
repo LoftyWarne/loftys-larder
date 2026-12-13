@@ -4,6 +4,7 @@ import type {
   ProposePlanResult,
   ProposedSlot,
   ProposeSlotInput,
+  Recipe,
 } from '@loftys-larder/shared';
 import {
   fireEvent,
@@ -28,6 +29,7 @@ const {
   proposeSlotMock,
   applyMock,
   figuresQueryMock,
+  recipeGetQueryMock,
 } = vi.hoisted(() => ({
   navigateMock: vi.fn().mockResolvedValue(undefined),
   blockerMock: vi.fn(),
@@ -39,6 +41,7 @@ const {
   proposeSlotMock: vi.fn(),
   applyMock: vi.fn(),
   figuresQueryMock: vi.fn(),
+  recipeGetQueryMock: vi.fn(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -91,6 +94,7 @@ vi.mock('@/lib/trpc.ts', async () => {
           useQuery: () => ({ data: { members: MEMBERS } }),
         },
       },
+      recipes: { get: { useQuery: recipeGetQueryMock } },
       planProposals: {
         propose: {
           useMutation: () => ({ mutateAsync: proposeMock, isPending: false }),
@@ -156,6 +160,51 @@ const PROPOSAL: ProposePlanResult = {
   dropped: 1,
 };
 
+// Serves 4 and needs 400 g of lentils, so 2 portions show 200 g.
+function recipeDetail(id: number, name: string): Recipe {
+  return {
+    id,
+    name,
+    description: null,
+    baseServings: 4,
+    totalTimeMins: 30,
+    activeTimeMins: null,
+    plantPointsCount: 1,
+    imageUrl: null,
+    ingredients: [
+      {
+        id: 1,
+        ingredientId: 5,
+        ingredientName: 'lentils',
+        quantity: '400',
+        unitId: 1,
+        unitName: 'g',
+        prepTypeId: null,
+        prepTypeName: null,
+        isPlant: true,
+        isOptional: false,
+      },
+    ],
+    method: [
+      {
+        id: 1,
+        stepNumber: 1,
+        instruction: 'Simmer until soft.',
+        safetyNote: null,
+        tip: null,
+        prepAhead: null,
+        ingredients: [],
+      },
+    ],
+  } as unknown as Recipe;
+}
+
+const RECIPE_NAMES = new Map([
+  [21, 'Lentil Soup'],
+  [22, 'Bean Chilli'],
+  [31, 'Sunday Roast'],
+]);
+
 function domainError(code: string, extra: Record<string, unknown> = {}) {
   return new TRPCClientError(code, {
     result: {
@@ -188,6 +237,11 @@ beforeEach(() => {
   });
   proposeMock.mockResolvedValue(PROPOSAL);
   applyMock.mockResolvedValue({ plan: { id: 77 } });
+  recipeGetQueryMock.mockImplementation(({ id }: { id: number }) => ({
+    data: recipeDetail(id, RECIPE_NAMES.get(id) ?? 'Unknown'),
+    isLoading: false,
+    error: null,
+  }));
   figuresQueryMock.mockReturnValue({
     data: {
       days: [
@@ -345,6 +399,34 @@ describe('who’s eating and Fixed meals', () => {
       { kind: 'eat_out' },
       null,
     ]);
+  });
+
+  it('shows a fixed recipe without leaving the wizard, at the portions eaten', async () => {
+    const user = userEvent.setup();
+    render(<PlanWizardPage />);
+    await finishDates(user);
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+
+    await user.selectOptions(
+      screen.getByLabelText(/^Fixed meal, Lunch, Mon/),
+      'recipe',
+    );
+    await user.type(screen.getByLabelText(/^Recipe, Lunch, Mon/), 'Roast');
+    await user.click(
+      await screen.findByRole('option', { name: /Sunday Roast/ }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: /^View recipe, Lunch, Mon/ }),
+    );
+
+    const preview = await screen.findByRole('dialog', { name: 'Sunday Roast' });
+    expect(within(preview).getByText('200 g')).toBeVisible();
+    expect(within(preview).getByText('Simmer until soft.')).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'Any meals already decided?' }),
+    ).toBeVisible();
   });
 
   it('fixes a Batch, refusing fewer portions than the slot’s headcount', async () => {
@@ -812,6 +894,48 @@ describe('Plan Review', () => {
       expect(navigateMock).not.toHaveBeenCalled();
     },
   );
+
+  it('opens a dish’s recipe over the review at the portions cooked, keeping the proposal', async () => {
+    const user = userEvent.setup();
+    render(<PlanWizardPage />);
+    await toReview(user);
+
+    await user.click(screen.getByText('Lentil Soup', { selector: 'a' }));
+
+    const preview = await screen.findByRole('dialog', { name: 'Lentil Soup' });
+    expect(recipeGetQueryMock).toHaveBeenLastCalledWith(
+      { id: 21 },
+      expect.anything(),
+    );
+    expect(within(preview).getByText('200 g')).toBeVisible();
+    // Tapping the name doesn't open the slot's own dialog underneath.
+    expect(screen.queryByRole('button', { name: 'Swap' })).toBeNull();
+    await user.click(
+      within(preview).getByRole('button', { name: 'More servings' }),
+    );
+    expect(within(preview).getByText('300 g')).toBeVisible();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('heading', { name: /^Review/ })).toBeVisible();
+    expect(screen.getByText('Why Lentil Soup')).toBeVisible();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it('views a slot’s recipe from its dialog, and goes back to the slot', async () => {
+    const user = userEvent.setup();
+    render(<PlanWizardPage />);
+    await toReview(user);
+
+    await user.click(screen.getByRole('button', { name: /Bean Chilli/ }));
+    await user.click(screen.getByRole('button', { name: 'View recipe' }));
+
+    const preview = await screen.findByRole('dialog', { name: 'Bean Chilli' });
+    expect(within(preview).getByText('200 g')).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Bean Chilli' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Swap' })).toBeVisible();
+  });
 
   it('asks before leaving only while a proposal is on screen', async () => {
     const user = userEvent.setup();

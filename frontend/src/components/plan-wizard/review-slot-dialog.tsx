@@ -13,9 +13,11 @@ import {
 } from '@/components/ui/dialog.tsx';
 import { formatLongDayLabel } from '@/lib/date-utils.ts';
 import type { RecipeChoice, ReviewPlanSlot } from '@/lib/plan-wizard.ts';
+import type { RecipePreviewTarget } from '@/lib/recipe-preview.ts';
+import { dishServingsSearch } from '@/lib/slot-display.ts';
 
-// What Plan Review offers for one slot: swap, suggest again, discard or
-// restore. Anything else is done in the planner after Apply.
+// What Plan Review offers for one slot: view its recipes, swap, suggest
+// again, discard or restore. Anything else is done in the planner after Apply.
 export interface ReviewSlotDialogProps {
   reviewSlot: ReviewPlanSlot | null;
   onClose: () => void;
@@ -23,6 +25,7 @@ export interface ReviewSlotDialogProps {
   onSuggestAgain: () => void;
   onDiscard: () => void;
   onRestore: () => void;
+  onViewRecipe: (target: RecipePreviewTarget) => void;
   suggestPending: boolean;
   suggestError: string | null;
   // Suggest again needs a connection (DEC-117).
@@ -60,6 +63,7 @@ function ReviewSlotActions({
   onSuggestAgain,
   onDiscard,
   onRestore,
+  onViewRecipe,
   suggestPending,
   suggestError,
   offline,
@@ -70,6 +74,7 @@ function ReviewSlotActions({
   const { slot, kind } = reviewSlot;
   const dish = slot.items[0]?.recipeName;
   const canRestore = kind === 'swapped' || kind === 'discarded';
+  const viewable = slot.items.filter((item) => !item.isDeleted);
 
   return (
     <>
@@ -80,6 +85,29 @@ function ReviewSlotActions({
         <DialogDescription>{dish ?? 'Nothing planned here.'}</DialogDescription>
       </DialogHeader>
       <ReviewSlotNote kind={kind} reason={reviewSlot.reason} />
+      {viewable.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {viewable.map((item) => (
+            <Button
+              key={item.id}
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                onViewRecipe({
+                  recipeId: item.recipeId,
+                  recipeName: item.recipeName,
+                  servings: dishServingsSearch(item).servings ?? null,
+                });
+              }}
+            >
+              {viewable.length === 1
+                ? 'View recipe'
+                : `View ${item.recipeName}`}
+            </Button>
+          ))}
+        </div>
+      )}
       {swapping && !suggestPending && (
         <RecipePicker ariaLabel="Swap for a recipe" onPick={onSwap} />
       )}

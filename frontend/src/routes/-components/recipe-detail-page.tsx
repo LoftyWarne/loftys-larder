@@ -9,10 +9,11 @@ import {
 } from '@tanstack/react-router';
 
 import { ViewOriginalButton } from '@/components/original-images.tsx';
-import { MethodStepBody } from '@/components/method-step-body.tsx';
 import { PlanAheadSummary } from '@/components/plan-ahead-summary.tsx';
 import { PortionsStepper } from '@/components/portions-stepper.tsx';
 import { RecipeComments } from '@/components/recipe-comments.tsx';
+import { RecipeIngredientList } from '@/components/recipe-ingredient-list.tsx';
+import { RecipeMethodList } from '@/components/recipe-method-list.tsx';
 import { RecipeHealthScore } from '@/components/recipe-health-score.tsx';
 import { RecipeNutrition } from '@/components/recipe-nutrition.tsx';
 import { RecipeRating } from '@/components/recipe-rating.tsx';
@@ -21,9 +22,6 @@ import { RelatedRecipes } from '@/components/related-recipes.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { useIsLargeViewport } from '@/hooks/use-is-large-viewport.ts';
 import { formatAverageRating } from '@/lib/format-rating.ts';
-import { formatScaledQuantity } from '@/lib/scale-quantity.ts';
-import { stepIngredientChips } from '@/lib/step-ingredient-amounts.ts';
-import { mentionsQuantity } from '@/lib/step-highlights.ts';
 import { trpc } from '@/lib/trpc.ts';
 import { cn } from '@/lib/utils.ts';
 
@@ -66,10 +64,6 @@ export function RecipeDetailPage(): React.ReactElement {
   const servings = search.servings ?? recipe.baseServings;
   const factor = servings / recipe.baseServings;
   const isScaled = servings !== recipe.baseServings;
-  const chipsByStep = stepIngredientChips(recipe.ingredients, recipe.method);
-  const stepsStateAmounts =
-    isScaled &&
-    recipe.method.some((step) => mentionsQuantity(step.instruction, unitNames));
 
   // Applied to the URL as it is at navigation time, not as last rendered, so
   // two quick taps on + add two servings.
@@ -223,33 +217,10 @@ export function RecipeDetailPage(): React.ReactElement {
             }}
           />
         </div>
-        {recipe.ingredients.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No ingredients yet.</p>
-        ) : (
-          <ul className="space-y-1">
-            {recipe.ingredients.map((line) => (
-              <li key={line.id} className="text-sm">
-                <span className="font-medium">
-                  {formatScaledQuantity(
-                    Number(line.quantity),
-                    line.unitName,
-                    factor,
-                  )}{' '}
-                  {line.unitName}
-                </span>{' '}
-                {line.ingredientName}
-                {line.prepTypeName && (
-                  <span className="text-muted-foreground">
-                    , {line.prepTypeName}
-                  </span>
-                )}
-                {line.isOptional && (
-                  <span className="text-muted-foreground"> (optional)</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+        <RecipeIngredientList
+          ingredients={recipe.ingredients}
+          factor={factor}
+        />
       </section>
 
       <RecipeNutrition
@@ -277,30 +248,12 @@ export function RecipeDetailPage(): React.ReactElement {
         <h2 id="method-heading" className="text-xl font-semibold">
           Method
         </h2>
-        {stepsStateAmounts && (
-          <p className="text-sm text-muted-foreground">
-            Amounts written in the steps are for the original{' '}
-            {recipe.baseServings} servings.
-          </p>
-        )}
-        {recipe.method.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No method yet.</p>
-        ) : (
-          <ol className="space-y-2 list-decimal pl-5">
-            {recipe.method.map((step) => (
-              <li key={step.id} className="text-sm">
-                <MethodStepBody
-                  step={step}
-                  chips={chipsByStep.get(step.id) ?? []}
-                  factor={factor}
-                  ingredientNames={ingredientNames}
-                  unitNames={unitNames}
-                  boldQuantities={!isScaled}
-                />
-              </li>
-            ))}
-          </ol>
-        )}
+        <RecipeMethodList
+          ingredients={recipe.ingredients}
+          method={recipe.method}
+          servings={servings}
+          baseServings={recipe.baseServings}
+        />
       </section>
 
       <RelatedRecipes recipeId={recipe.id} isDisabled={recipe.isDeleted} />

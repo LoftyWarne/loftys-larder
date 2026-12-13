@@ -1,8 +1,12 @@
-import { MEAL_PLAN_BATCH_MAX_PORTIONS } from '@loftys-larder/shared';
+import {
+  MEAL_PLAN_BATCH_MAX_PORTIONS,
+  RECIPE_VIEW_SERVINGS_MAX,
+} from '@loftys-larder/shared';
 import { useState } from 'react';
 
 import { RecipePicker } from '@/components/plan-wizard/recipe-picker.tsx';
 import { WizardStep } from '@/components/plan-wizard/wizard-step.tsx';
+import { RecipePreviewDialog } from '@/components/recipe-preview-dialog.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { formatLongDayLabel } from '@/lib/date-utils.ts';
 import {
@@ -18,6 +22,7 @@ import {
   type RecipeChoice,
   type WizardSlotRef,
 } from '@/lib/plan-wizard.ts';
+import type { RecipePreviewTarget } from '@/lib/recipe-preview.ts';
 
 export interface FixedMealsStepProps {
   slots: readonly WizardSlotRef[];
@@ -36,6 +41,20 @@ function defaultBatchPortions(eating: number): number {
   return eating * 2;
 }
 
+// A fixed recipe previews at the portions it would cook: a Batch's portions,
+// or one each for the people eating.
+function previewServings(
+  choice: Extract<FixedChoice, { kind: 'recipe' | 'batch' }>,
+  eating: number,
+): number | null {
+  const portions = choice.kind === 'batch' ? choice.portions : eating;
+  return Number.isInteger(portions) &&
+    portions > 0 &&
+    portions <= RECIPE_VIEW_SERVINGS_MAX
+    ? portions
+    : null;
+}
+
 export function FixedMealsStep({
   slots,
   attendance,
@@ -48,6 +67,7 @@ export function FixedMealsStep({
   const [picking, setPicking] = useState<ReadonlyMap<string, PickingKind>>(
     new Map(),
   );
+  const [preview, setPreview] = useState<RecipePreviewTarget | null>(null);
   const invalid = invalidBatches({ attendance, fixed: value }, slots);
 
   function setFixed(key: string, choice: FixedChoice | null) {
@@ -171,17 +191,34 @@ export function FixedMealsStep({
                           <span className="min-w-0 font-medium break-words">
                             {choice.recipe.name}
                           </span>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            aria-label={`Change recipe, ${label}`}
-                            onClick={() => {
-                              setPickingFor(slot.key, choice.kind);
-                            }}
-                          >
-                            Change
-                          </Button>
+                          <div className="flex shrink-0 gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              aria-label={`View recipe, ${label}`}
+                              onClick={() => {
+                                setPreview({
+                                  recipeId: choice.recipe.id,
+                                  recipeName: choice.recipe.name,
+                                  servings: previewServings(choice, eating),
+                                });
+                              }}
+                            >
+                              View
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              aria-label={`Change recipe, ${label}`}
+                              onClick={() => {
+                                setPickingFor(slot.key, choice.kind);
+                              }}
+                            >
+                              Change
+                            </Button>
+                          </div>
                         </div>
                       )}
                     {choice?.kind === 'batch' && !pickingKind && (
@@ -243,6 +280,12 @@ export function FixedMealsStep({
           </li>
         ))}
       </ol>
+      <RecipePreviewDialog
+        target={preview}
+        onClose={() => {
+          setPreview(null);
+        }}
+      />
     </WizardStep>
   );
 }

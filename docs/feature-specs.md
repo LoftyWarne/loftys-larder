@@ -9,6 +9,21 @@ Conventions:
 
 ---
 
+## Model tiers
+
+A FEAT's tier says how much model it needs and how heavy its review is. Kick-off proposes one, because the FEATs here name none. Models last reviewed 2026-11-23.
+
+| Tier | Model | Effort | Review path | For |
+|---|---|---|---|---|
+| Deep | Opus 5.5 | `xhigh` | Full | New domain logic whose correctness rests on a lock, or on several tables agreeing: reservations, settling stock |
+| Careful | Opus 5.5 | `high` | Full | New domain logic, a shared piece other features call, a model feature, or sign-in |
+| Standard | Sonnet 5.5 | `high` | Combined | A screen or an integration with behaviour of its own, on contracts that exist |
+| Light | Sonnet 5.5 | `medium` | Combined | A view or wiring over pieces that exist, or a small fix to one |
+
+Fable isn't used: it costs more than it gains over Opus at `xhigh`.
+
+---
+
 ## Phase 1 — Infrastructure & CI
 
 ### FEAT-01 — Monorepo scaffolding

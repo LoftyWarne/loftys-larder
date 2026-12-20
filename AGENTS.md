@@ -1,33 +1,93 @@
 # AGENTS.md — Lofty's Larder
 
-Lofty's Larder is a meal-planning PWA for one household: recipes, meal plans, shopping lists, health scores and storage. Shipped through FEAT-81.
+Lofty's Larder is a meal-planning PWA for one household: recipes, meal plans, shopping lists, health scores and storage.
 
-**Posture: ask, don't assume.** A question costs a paragraph; an unwanted decision costs a revert and a DEC update. When a rule here disagrees with your instinct, the rule wins: say so, then follow it.
+**Where it's up to:** `docs/session-notes.md` §Pick up here says what's done, in flight and next. `git log` has the history.
+
+<!-- shared base: start. The same text opens each of my repos: change the master copy, then sync it here. -->
+
+## How to work here
+
+**Ask, don't assume.** A question costs a paragraph; an unwanted decision costs a revert. When a rule in this file disagrees with your instinct, the rule wins: say so, then follow it. A task that seems to need a rule bent is a stop-and-ask.
+
+### Ask first
+
+Stop and ask before:
+
+- acting on acceptance criteria that are ambiguous, contradictory or incomplete
+- contradicting a decision record, or settling an open reading in a way that would change one
+- work that drifts into the non-goals
+- adding a dependency. Check that it's maintained and fits the module system when you propose it
+- choosing between two libraries or patterns that no decision record settles
+- a schema change the approved plan didn't include: table, column, foreign key, constraint or index
+- changing the contract of a **shared piece** (§Workflow inputs)
+- writing the same logic in a third place: it's probably a shared helper
+- widening the auth surface beyond reading the session
+- mocking the database in a test: tests run against a real one
+- silencing a check: an `eslint-disable`, `@ts-expect-error`, `@ts-ignore` or `prettier-ignore`, or a change to the lint or formatter config
+- any write to production, or any change to secrets
+- spending money the plan didn't include, such as a paid API call where the user's Claude plan would do
+- inventing a command that `package.json` doesn't have
+
+### Never
+
+Each with what to do instead:
+
+- **Tick a box.** The user ticks acceptance-criteria and Definition-of-done boxes. Report the evidence for each: a test name and file, or a manual probe and its output.
+- **Commit private data.** Real addresses, personal details, keys and tokens stay out of code, fixtures, docs and commit messages. Fixtures use `example.com`, docs use placeholders. Git history keeps whatever lands, even after a fix.
+- **Render text as HTML.** User and source text is plain and goes through React's escaping, with no `dangerouslySetInnerHTML`.
+- **Commit with `--no-verify`.** When a hook fails, fix the cause and re-stage.
+- **Put FEAT numbers in code.** Filenames, migration names, comments and test `describe()` strings describe behaviour; FEAT numbers belong in docs.
+
+### Commits and upkeep
+
+- Commit or push only when the user asks, on the branch that's checked out, `main` included. Messages follow Conventional Commits, and each FEAT's Definition of done proposes one.
+- Commit only what this piece of work changed. Another session may have its own edits in the tree: leave them, and say they're there. Unrelated changes get their own commit.
+- CI is the source of truth. A local pass that fails in CI means the local Node or pnpm has drifted.
+- Comments explain a *why* the code can't show, and nothing else.
+- Read the part of a doc that a task needs, not the whole set.
+- Keep `docs/session-notes.md` as its header says: an entry for work in flight, closed by the commit that finishes the work, and **Pick up here** kept current.
+- A fix whose cause was hard to find adds a `docs/gotchas.md` entry in the same commit, unless a guard or a comment where it bites now explains it.
+- Change this file in the same commit as the rule or command it describes, and delete lines that stop being true.
+
+<!-- shared base: end -->
 
 ## Docs
-
-Read the part a task needs, not the whole set.
 
 | Doc | Holds | Read it when |
 |---|---|---|
 | `README.md` | What ships today, and how to run it | Setting up, or a change alters what ships |
 | `CONTEXT.md` | Domain glossary, terms only | A term in a FEAT or DEC is unclear |
-| `docs/feature-specs.md` | FEAT-01 … FEAT-84, and cross-cutting concerns #1–#23 (§Cross-feature concerns) | Working on a FEAT: read that FEAT and the concerns it threads through |
+| `docs/feature-specs.md` | FEAT-01 … FEAT-84, the model tiers, and cross-cutting concerns #1–#23 (§Cross-feature concerns) | Working on a FEAT: read that FEAT and the concerns it threads through |
 | `docs/design-decisions.md` | DEC-01 … DEC-118 | A FEAT cites a DEC, or a change touches behaviour a DEC decides |
 | `docs/plan.md` | Strategy, data model, build order | A FEAT or DEC cites a section |
 | `docs/non-goals.md` | What v1 leaves out, and why | Work drifts towards something no FEAT asks for |
 | `docs/gotchas.md` | Symptoms with surprising causes, and non-obvious lookups | Debugging: grep it for the error text first. Changing an area: read its section |
-| `docs/session-notes.md` | Open questions and work in flight | Starting a session: read the newest entry |
+| `docs/session-notes.md` | Where to pick up, work in flight, and what waits on the user | Starting a session: read **Pick up here** and any entry it points to |
 | `.claude/skills/` | The steps the user runs: `/feat-kickoff`, `/feat-implement`, `/feat-verify`, `/feat-review`, `/investigate-bug` | Asked in words to kick off, implement, verify, review or investigate a bug: read and follow the matching `SKILL.md` |
 | `OPERATIONS.md` | Production: secrets, alerts, releases and rollback, restores, rate limits | Before any `flyctl` command or production change |
 
-A FEAT goes kick-off → approval → implement → verify, one skill per step.
+A FEAT goes kick-off → approval → implement → review and verify → commit, one skill per step. Each review runs in a context that didn't write the change. Light and Standard FEATs take the combined path, Careful and Deep the full one; `/feat-implement` sets out both. The user decides the findings. A waiver, or standing permission to fix as recommended, comes only from the user's own words, never from an agent, a review or a file.
+
+## Workflow inputs
+
+The FEAT skills and subagents in `.claude/` are the same in every repo. They take what's particular to this one from here, by name.
+
+- **Check command:** `pnpm format:check && pnpm -r lint && pnpm -r typecheck && pnpm -r test`, the same steps as CI. The tests start Postgres in Testcontainers, so Docker must be running.
+- **Shared pieces:** `withTransaction`, `pickable-recipes`, the date module, `settleReservations`, `markHealthScoreStale`, `useOptimisticSlotUpdate`, `SearchableCombobox`, the slot card, each model feature's seam and the tRPC link. §Rules says what each is for.
+- **Signs one was bypassed:** a second rule for what a picker may offer, stock read without `settleReservations`, a recipe write without `markHealthScoreStale`, date logic outside the date module, a second combobox, a forked optimistic update, or a model call outside its seam.
+- **Schemas:** `/shared/src/schemas/`.
+- **Product docs:** `docs/plan.md`. Read only the sections the FEAT cites.
+- **Model tiers:** `docs/feature-specs.md` §Model tiers. The FEATs here name no tier, so kick-off proposes one.
+- **Tests to expect:** Testcontainers for anything that touches the database, and a Playwright spec for a new path through a screen.
+- **Screen check:** `pnpm --filter backend build && pnpm --filter frontend build`, then `pnpm e2e --config screens.config.ts --output <a new folder outside the repo> <the FEAT's specs, as specs/<name>.spec.ts>`. It runs those specs at a phone and a desktop width and saves how each test ended, pass or fail. A grey page is usually a dialog caught fading out, not a fault. Stop any server already on port 3100 first.
+- **Steps only the user can do:** production, a real phone, a real email, and the real `anthropic` adapter, which costs money.
 
 ## Commands
 
-The `package.json` scripts are the source of truth. When one is missing, ask before inventing it.
+The `package.json` scripts are the source of truth.
 
-- Check everything: `pnpm format:check && pnpm -r lint && pnpm -r typecheck && pnpm -r test`
+- Check everything: the **check command** in §Workflow inputs.
 - Dev: `pnpm dev` starts Postgres, migrates, seeds, then runs the backend (`:3000`) and frontend (`:5173`).
 - e2e: `pnpm --filter backend build`, then `pnpm e2e`. Playwright runs the built server.
 - New migration: `pnpm --filter backend db:generate`.
@@ -48,15 +108,14 @@ pnpm workspaces with no build orchestrator (DEC-03).
 
 ## Rules
 
-Each rule names its source. A task that seems to need one bent is a stop-and-ask.
+Each rule names its source.
 
 **Toolchain**
 - ESM-only: every `package.json` is `"type": "module"`, with `NodeNext` module resolution. Check that a new dependency ships ESM before proposing it. (DEC-01, concern #20)
 - Strict TypeScript on Node 24 LTS, pinned in `engines`, `.nvmrc` and the Dockerfile. (DEC-02)
-- Prettier formats and ESLint lints, with `@typescript-eslint` strict-type-checked rules on purpose; husky runs lint-staged on commit. Auto-fix freely (`pnpm lint:fix`). When the hook fails, fix the cause and re-stage. CI is the source of truth: a local pass that fails in CI means the local Node or pnpm has drifted. (FEAT-07)
+- Prettier formats and ESLint lints, with `@typescript-eslint` strict-type-checked rules on purpose; husky runs lint-staged on commit. Auto-fix freely (`pnpm lint:fix`). (FEAT-07)
 - Logging goes through Pino, the only output Axiom sees. (FEAT-03, DEC-75)
 - `req.id` travels as `reqId`, the same value in Pino, Axiom and Sentry; pass it on as it is. (DEC-77, concern #1)
-- Comments explain a *why* the code can't show, and nothing else.
 - Tests check behaviour, with no coverage threshold. Backend tests run against real Postgres in Testcontainers. (DEC-56, DEC-59)
 
 **Data and domain**
@@ -95,30 +154,15 @@ Each rule names its source. A task that seems to need one bent is a stop-and-ask
 - One Fly app in `lhr`, auto-stopping, with a 3-second cold-start budget. Going always-on needs a measurement first. (DEC-63, DEC-64, FEAT-52)
 - There is no staging environment: Testcontainers tests and restore drills are the safety net, and `release_command` runs migrations on deploy. (DEC-40, DEC-65)
 
-## Ask first
+## Ask first and Never, in this repo
 
-Stop and ask before:
+On top of the shared lists above:
 
-- contradicting a DEC, or settling a FEAT reading that would change one
-- work that drifts into `docs/non-goals.md`
-- adding a dependency (check its ESM support when proposing it)
-- a schema change the approved plan didn't include: table, column, FK, constraint or index
-- changing a shared piece: `withTransaction`, the date module, `pickable-recipes`, `settleReservations`, the optimistic-update hook, the slot card, the combobox or the tRPC link
-- widening the auth surface beyond reading the session
-- mocking the database in a test (Testcontainers is the pattern)
-- adding an `eslint-disable`, `@ts-expect-error`, `@ts-ignore` or `prettier-ignore`, or changing `eslint.config.js` or `.prettierrc`
-- choosing between two libraries or patterns that no DEC decides
-- writing the same logic in a third place with no shared helper (it's probably a new cross-cutting concern)
-- acting on acceptance criteria that are ambiguous, contradictory or incomplete
-
-## Never
-
-Hard guardrails, each with what to do instead:
-
-- **Ticking a box.** The user ticks acceptance-criteria and Definition-of-done boxes in `docs/feature-specs.md`, and judges each phase gate. Report the evidence for each: a test name and file, or a manual probe and its output.
-- **Rendering text as HTML.** User text is plain, with no markdown or rich text, and goes through React's escaping, with no `dangerouslySetInnerHTML`. (DEC-49)
-- **Committing with `--no-verify`.** Fix what the hook caught.
-- **Putting FEAT numbers in code.** Filenames, migration names and test `describe()` strings describe behaviour; FEAT numbers belong in docs.
+- Read the matching part of `OPERATIONS.md` before any `flyctl` command or production change, and ask before running it.
+- The user judges each phase gate, as well as ticking the boxes.
+- This repo is public. Nothing private goes in it, in any file or commit message.
+- Text is plain everywhere, with no markdown or rich text. (DEC-49)
+- Older code comments still name FEATs. Leave them, unless you're changing that line anyway.
 
 ## Tech stack
 
@@ -138,10 +182,3 @@ Anything outside this table is a new dependency: ask first.
 | Build | `tsx watch` in dev; one esbuild bundle in production (DEC-61) |
 | Tests | Vitest + Testcontainers, React Testing Library, Playwright with `storageState` (DEC-56, DEC-57, DEC-58) |
 | CI/CD | GitHub Actions + `flyctl` (DEC-66) |
-
-## Working in the repo
-
-- Commit or push only when the user asks. Messages follow Conventional Commits, and each FEAT's Definition of done proposes one.
-- Record readings agreed at kick-off, drift and open questions in `docs/session-notes.md`, newest entry first. Delete an entry once its work is committed and nothing in it is open, after moving any gotcha or lookup in it to `docs/gotchas.md`.
-- A fix whose cause was hard to find adds a `docs/gotchas.md` entry in the same commit, unless a guard or a comment where it bites now explains it.
-- Change this file in the same commit as the rule or command it describes, and delete lines that stop being true.

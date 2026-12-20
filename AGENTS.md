@@ -58,8 +58,8 @@ Each with what to do instead:
 |---|---|---|
 | `README.md` | What ships today, and how to run it | Setting up, or a change alters what ships |
 | `CONTEXT.md` | Domain glossary, terms only | A term in a FEAT or DEC is unclear |
-| `docs/feature-specs.md` | FEAT-01 … FEAT-84, the model tiers, and cross-cutting concerns #1–#23 (§Cross-feature concerns) | Working on a FEAT: read that FEAT and the concerns it threads through |
-| `docs/design-decisions.md` | DEC-01 … DEC-118 | A FEAT cites a DEC, or a change touches behaviour a DEC decides |
+| `docs/feature-specs.md` | FEAT-01 … FEAT-85, the model tiers, and cross-cutting concerns #1–#23 (§Cross-feature concerns) | Working on a FEAT: read that FEAT and the concerns it threads through |
+| `docs/design-decisions.md` | DEC-01 … DEC-119 | A FEAT cites a DEC, or a change touches behaviour a DEC decides |
 | `docs/plan.md` | Strategy, data model, build order | A FEAT or DEC cites a section |
 | `docs/non-goals.md` | What v1 leaves out, and why | Work drifts towards something no FEAT asks for |
 | `docs/gotchas.md` | Symptoms with surprising causes, and non-obvious lookups | Debugging: grep it for the error text first. Changing an area: read its section |

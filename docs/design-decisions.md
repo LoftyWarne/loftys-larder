@@ -1206,6 +1206,7 @@ Decisions are numbered sequentially (`DEC-01` …) and grouped by category. A su
 - **Amended (2026-10-04) after the FEAT-62 deploy.**
   - The `anthropic` adapter no longer uses structured outputs: the prompt describes the reply instead (DEC-109 amended). Every import in production had been refused with a 400.
   - A request the provider refuses for a reason trying again can't fix (a 4xx other than 408, 409 or 429: a bad request, key or model) is `IMPORT_REQUEST_REJECTED`, a server error that reaches Sentry, not "try again". Its log line also carries the provider's error type, its validation message (up to 500 characters) and its request id. The message says what was wrong with the request; prompt content and model output are still never logged.
+- **Amended (2026-12-20) by DEC-119.** Each usage line is also saved as a row in `model_usage`, with an estimated cost. It's still metadata only, and still not a quota.
 
 ### DEC-105 — The model matches ingredient lines to household ingredients and proposes quantities in each ingredient's unit; the cook approves the conversion
 
@@ -1291,6 +1292,7 @@ Decisions are numbered sequentially (`DEC-01` …) and grouped by category. A su
 - **Amended (2026-10-04) at FEAT-60 kick-off.** Create recipe deletes the draft first inside its transaction, so a second "Create recipe" for the same import waits on that row, finds it gone and rolls back. An existing ingredient's row carries the unit the cook saw and gets the same unit-mismatch check as `replaceIngredients`. A source proposed by name that exists by the time of the save is linked rather than refused. The shared write code lives in `backend/src/lib/recipe-writes.ts`.
 - **Amended (2026-10-04) at FEAT-62 kick-off.** Create recipe reads an image import's image ids from `fields.proposal.input` in the draft it deletes, and keeps them as Originals (DEC-107). The proposal is the server's shape, not the editor's, so the rule that the server never reads fields the editor owns still holds.
 - **Amended (2026-10-05) by DEC-111.** The input a draft keeps can differ from the input `start` took, and gets its own schema. An HTML Document keeps its file name, source link and readable text, not its markup, which autosave would send back on every edit. A PDF keeps its public id and page count.
+- **Amended (2026-12-20) by DEC-119.** "Create recipe" also sends each ingredient row's and step's key, so the server can compare the proposal with what the cook saved and count the corrections. It still reads only the proposal from the draft, never the fields the editor owns.
 
 ### DEC-109 — Recipe Import reads through a swappable `RecipeReader` seam, with adapters chosen by config and the rules applied outside the seam
 
@@ -1652,6 +1654,7 @@ Decisions are numbered sequentially (`DEC-01` …) and grouped by category. A su
 - **Amended (2026-11-15) by DEC-118.** Plan Proposals receive the household's available Stock items and may propose Leftovers from Storage and Variations on a held base (FEAT-81). Freezer surplus, planning food into the freezer, stays deferred: nothing yet records which recipes freeze well.
 - **Amended (2026-11-30).** The wizard never cooks at a slot where nobody eats (headcount 0). A recipe or Batch can't be fixed there, the model may not propose a prepared-only Batch there, and Suggest again isn't offered there: such a slot stays empty. The household never batch-cooks at a meal nobody eats. The planner's own prepared-only items (DEC-91) are unchanged.
 - **Amended (2026-12-13).** A slot where nobody eats defaults to the Fixed meal eat out, and "Plan it for me" isn't offered there. The cook may change it to takeaway. The default is worked out from attendance rather than stored, so a slot that gains diners goes back to being planned. Applying the plan records the slot as eat out, not empty.
+- **Amended (2026-12-20) by DEC-119.** Apply's review counts are now stored, as a row in `model_usage`. Reasons, summaries and the proposal itself are still never stored.
 
 ### DEC-118 — Storage: Stock items in three locations, Reservations that settle on read, and Staples tracked by state
 
@@ -1721,6 +1724,33 @@ Decisions are numbered sequentially (`DEC-01` …) and grouped by category. A su
   - The household wants freezer turnover after all (oldest-first).
   - Fridge food is often eaten past its Use-by (per-recipe shelf life for cooked food).
 - **Cross-refs:** CONTEXT.md (Storage location, Stock item, Use-by, Reservation, Staple, Leftovers, Variation), DEC-16, DEC-17, DEC-18, DEC-21, DEC-25, DEC-31, DEC-33, DEC-36, DEC-37, DEC-49, DEC-64, DEC-88, DEC-90, DEC-91, DEC-110, DEC-117 (its "storage feature" trigger met for the data only; freezer surplus stays deferred); FEAT-68, FEAT-76, FEAT-78 to FEAT-81, FEAT-82 (amended), FEAT-83, FEAT-84; cross-cutting #4, #5, #6, #8, #22, #23 (new); non-goals: "Pantry / inventory tracking" (reversed), "Cooked-base shelf-life tracking" (narrowed), "AI meal planning follow-ons" (freezer surplus still excluded).
+
+### DEC-119 — Model usage is kept in a `model_usage` table: a row for each model call, and for each import saved, import discarded and Plan Proposal applied
+
+- **Chosen:**
+  - **One table** in the app's own database. Each row is a model call or something a cook did with its result. Common facts are columns (feature, outcome, model, tokens, estimated cost, time taken), and what differs by feature is `jsonb`.
+  - **Written by the helper that writes the log line,** so the two can't drift. The logs stay as they are, for incidents (DEC-75).
+  - **Best effort.** A row that can't be saved never fails the cook's action. The failure goes to Sentry.
+  - **Cost is an estimate in US dollars,** worked out when the row is saved, from a price table kept by hand in the code. Anthropic bills in dollars, so the figure can be checked against its console with no exchange rate.
+  - **Corrections in Import Review are worked out by the server** when the recipe is created, by comparing the proposal with what the cook saved. "Create recipe" sends each row's key so they can be matched.
+  - **Metadata only, as for the logs:** names of fields, counts and ids. Never a value, recipe text or who the cook was.
+  - **Kept for good.** A household makes a few dozen rows a month, so nothing needs clearing out.
+  - **Read with SQL** kept in `OPERATIONS.md`. There's no screen.
+- **Alternatives:**
+  - (a) Pay Axiom for longer retention. It keeps the logs, but at a monthly price for a few dozen rows, and it doesn't record anything new.
+  - (b) A product analytics service such as PostHog. It brings charts, but also a new vendor, a new dependency and household data leaving the app, for two cooks.
+  - (c) The browser counts the corrections, as Plan Review does (DEC-117). It needs no keys, but the counts couldn't be tested against the recipe that was saved.
+  - (d) Two tables, one for calls and one for events. Each would have fewer empty columns, but every question about an import needs both.
+  - (e) Work the cost out when reading. An old month's cost would change with the price table, and SQL can't see prices that live in the code.
+- **Why it won:** The data is small and belongs with the recipes and plans it describes. The database is already backed up, and it needs no new vendor.
+- **Consequences (+):** Months can be compared. A change of model, effort or prompt can be judged by what cooks correct, as well as by FEAT-82's evals. DEC-117's first revisit trigger ("cooks discard most of a proposal") can be checked over more than 30 days.
+- **Consequences (−):**
+  - Every model feature now writes one more row per call.
+  - The price table is updated by hand. A model missing from it has no cost until someone adds it.
+  - The estimate reads low when a call is cut off, or when one model declines and another answers.
+  - The site a linked import came from was kept for 30 days in the logs, and is now kept for good, even when the import is discarded.
+- **Revisit when:** Someone other than the developer wants the numbers (build a screen). A feature turns on prompt caching. A second household arrives (DEC-17).
+- **Cross-refs:** DEC-17, DEC-29, DEC-75, DEC-77, DEC-104 (amended), DEC-106, DEC-108 (amended), DEC-110, DEC-117 (amended); FEAT-82, FEAT-85; cross-cutting #3, #15, #22.
 
 ---
 

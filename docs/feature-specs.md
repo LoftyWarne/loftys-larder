@@ -4162,6 +4162,128 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 
 ---
 
+### FEAT-85 — Usage data for the model features, kept in one table
+
+**Goal:** Answer, for any month, four questions about the model features: what they cost, how many imports were saved or discarded, what cooks had to correct in Import Review, and how much of a Plan Proposal was kept. Today the answers are only in logs that Axiom deletes after 30 days, and some are never recorded. (DEC-119; DEC-75, DEC-104, DEC-108, DEC-117, cross-cutting #22)
+
+**Estimate:** about half of FEAT-84, which was scoped and built in one day (2026-12-10). **Depends on:** nothing unbuilt. **Enables:** FEAT-82, whose import inputs can be chosen from what cooks really correct.
+
+**Files:**
+- `backend/src/db/schema/model-usage.ts` (new), `backend/src/db/schema/index.ts` and a migration: the `model_usage` table. Kick-off confirms the columns
+- `backend/src/lib/model-features/usage-log.ts`: the one helper that logs a line also saves its row
+- `backend/src/lib/model-features/prices.ts` (new): the price table and the cost estimate
+- `backend/src/lib/recipe-import/review-changes.ts` (new): compares a proposal with what the cook saved
+- `backend/src/trpc/procedures/recipe-imports.ts`, `health-scores.ts`, `plan-proposals.ts` and `plans.ts`: wait for the helper, and record imports saved and discarded
+- `shared/src/schemas/recipe-imports.ts`, `frontend/src/lib/recipe-import-create-input.ts`: "Create recipe" also sends each ingredient row's and step's key
+- `OPERATIONS.md` (the queries), `docs/plan.md` §Data Model, and cross-cutting #22's logging rule
+
+**The table, `model_usage`:**
+
+| Column | Holds |
+|---|---|
+| `id` | Identity primary key |
+| `household_id` | FK to `households`, `ON DELETE RESTRICT` (DEC-17) |
+| `kind` | Enum: `call` (a model was asked, or an import stopped before it could be) or `event` (something a cook did) |
+| `feature` | `recipe-import`, `health-score` or `meal-plan`, as logged today. Text, so a new feature needs no migration |
+| `outcome` | What it came to. For a call, the outcome logged today (`draft`, `scored`, `IMPORT_TRY_AGAIN`). For an event: `created`, `discarded` or `applied` |
+| `adapter`, `model` | For a call, as logged today. For an import event, the reader that wrote the proposal. Empty for `applied` |
+| `input_tokens`, `output_tokens` | Empty when no reply came back |
+| `estimated_usd` | `numeric(10,6)`. Empty without tokens, or for a model with no listed price |
+| `latency_ms` | Calls only |
+| `request_id` | The log line's `reqId` (DEC-77). Not unique, because one request can make several calls |
+| `details` | `jsonb`: what else the log line carries today, less `providerMessage` |
+| `created_at` | `timestamptz`, default now |
+
+CHECKs: the two token counts come together and are never negative; a cost needs tokens; a call has an adapter, a model and a latency; an event has no tokens, cost or latency.
+
+**Acceptance criteria:**
+
+*Every model call:*
+- [ ] Each line `logModelUsage` writes today also saves one row, failures included. The line keeps every field it has today
+- [ ] The row has an estimated cost in US dollars, worked out from its tokens when it's saved. A later price change never alters an old row
+- [ ] A model missing from the price table saves its row with no cost, and logs a warning that names the model
+- [ ] When the model that answered isn't the one asked for, `details` names the one asked for
+
+*Imports:*
+- [ ] A call that makes a draft records the draft's id, so a saved or discarded import can be matched to the call that read it
+- [ ] "Create recipe" saves one `created` row, with the recipe's id, the draft's id, the input kind and the corrections below
+- [ ] Discarding an import saves one `discarded` row, with the draft's id and the input kind
+- [ ] Both are logged too, as applying a plan is today
+- [ ] Each import gets one such row at most: a second "Create recipe" or discard for the same import saves nothing
+
+*What the cook corrected, on the `created` row:*
+- [ ] **Recipe fields,** as two lists of names: `fieldsChanged` (the reader gave a value and the cook changed or cleared it) and `fieldsFilled` (the reader left it empty). The source counts as a field. Cost and image are left out, because a reader never fills them (DEC-106)
+- [ ] **Ingredient rows,** as counts: proposed, added, removed, and changed, with changed split into ingredient, quantity, prep and optional. A row changed in two ways counts once in the total and once in each split
+- [ ] **New ingredients,** as a count of those saved with a different name, category, unit, plant mark or shelf life from the one proposed
+- [ ] **Steps,** as counts: proposed, added, removed, and changed (text, safety note, tip or prep-ahead)
+- [ ] **Tags,** as counts: added and removed
+- [ ] An import saved without touching anything records no corrections at all
+- [ ] Names and counts only. No value, recipe text or ingredient name is saved
+
+*Plan Proposals:*
+- [ ] Applying a Plan Proposal saves one `applied` row with the slot count and the review counts it logs today
+
+*Never in the way:*
+- [ ] If a row can't be saved, the import, score or plan carries on exactly as it would have. The failure is logged and reaches Sentry, so a gap doesn't go unnoticed for months
+- [ ] No row names or links to a user, so account deletion doesn't change (cross-cutting #15)
+
+*Reading it:*
+- [ ] `OPERATIONS.md` has a read-only query for each question:
+  - [ ] calls and cost per month and feature, with how many calls have no cost
+  - [ ] imports per month: read, saved, discarded, still open (the draft still exists) and not known (read before this FEAT, so with no draft id)
+  - [ ] the fields corrected most often, and the share of ingredient rows changed, added and removed
+  - [ ] the share of suggested meals kept, swapped and discarded in Plan Review
+
+*Older records:*
+- [ ] The records exported from Axiom on 2026-12-20, and a second export covering that day up to the table's first row, are loaded once, with their original times and an estimated cost. Their count and token totals match the exports
+
+**Implementation notes:**
+- **Deadline:** records from 2026-12-20 onwards start to leave Axiom around 2027-01-19. Deploy and take the second export before then. If this slips, export again first.
+- **Rows match by key, not by order or name.** The proposal's ingredient rows and steps carry keys, and the editor keeps them, but `buildCreateRecipeFromImportInput` drops them today. A row with a key the proposal doesn't have was added by the cook.
+- **The keys are optional in the schema.** An installed PWA on an old bundle won't send them. Its `created` row leaves the ingredient-row and step counts out rather than guessing.
+- **Comparing without false corrections:**
+  - Compare quantities and nutrition as numbers, because the editor trims trailing zeros.
+  - Compare text trimmed, and treat empty text as missing.
+  - Leave out `nutritionIsEstimated`, which the app works out, and step ingredient links, which follow the ingredient rows.
+  - Reordering isn't a correction.
+- **The proposal comes from the draft row that "Create recipe" deletes,** which it already reads for Originals. The server still reads nothing the editor owns (DEC-108). If the proposal can't be read, the row is saved without corrections.
+- **Save events after the transaction commits,** as Apply logs its counts today. Inside it, a failed row would undo the cook's recipe.
+- **Save calls before the procedure returns or throws,** and outside any transaction. `logUsage` in each procedure becomes async, so every call to it needs an `await`, the ones just before a `throw` included.
+- **Prices** are Anthropic's dollar prices per million tokens, with the date they were read. List the configured models and the ones its refusal fallback could answer with: Opus 5.5, Opus 5, Opus 4.8, Sonnet 5.5 and Sonnet 5. Nothing uses prompt caching today, so there are no cache prices. A feature that turns caching on adds them, and the token columns to match.
+- **Where the cost reads low:**
+  - A call cut off by the time limit or a closed connection reports no tokens, so it has no cost, though it may still be charged for.
+  - When a model declines and another answers, the tokens reported are the second model's only. The first attempt is sometimes charged for too.
+  - The Anthropic console has the real bill.
+- **Loading the older records** is a one-off SQL file made from the exports, kept outside this repo because it's household data. The user runs it, as with any production write. It runs in one transaction and takes only records older than the table's first live row, so nothing is counted twice.
+- The `fake` adapter saves rows in dev and e2e too, with no cost. Config refuses it in production.
+
+**Out of scope:** a usage screen in the app, spending limits or alerts (the console's monthly cap stays, DEC-104), prompt caching, model calls made by FEAT-82's eval runner, which doesn't touch the database, and tying a Plan Proposal to the plan it became.
+
+**Manual verification:**
+1. Import a pasted recipe. In Import Review, change its name, change one quantity and remove one ingredient row, then create it. The table has a `draft` call and a `created` event with the same draft id. The event lists `name` in `fieldsChanged`, one quantity changed and one row removed.
+2. Import the same text and create it without touching anything. Its `created` event shows no corrections.
+3. Import it once more and discard it. There's one `discarded` event.
+4. After the deploy, import one real recipe. Its call has a cost, and the amount is close to what the Anthropic console shows for it.
+5. After the older records are loaded, run the four queries. November and December both appear, and the counts match the exports.
+
+**Definition of done:**
+- Tests cover:
+  - a row for a successful call, a refused one, a timed-out one and one stopped before the model was asked
+  - the cost of a listed model, no cost for an unlisted one, and no cost without tokens
+  - an untouched import recording no corrections, for pasted text and for a link
+  - each kind of correction, and a row changed in two ways
+  - a proposed ingredient swapped for an existing one
+  - a "Create recipe" without keys
+  - two "Create recipe" calls at once saving one row, and a discard of an import already gone saving none
+  - an applied plan's row
+  - an import, a score and a plan each succeeding when the row can't be saved
+  - no recipe text, link path or file name in any saved row
+- The tests that check today's log lines pass unchanged.
+- Commit: `feat(observability): keep model usage and import corrections in a table`
+- Gate check: manual verification steps 1–5.
+
+---
+
 ## Cross-feature concerns and reuse-from-day-one
 
 The 53 features above are sequenced for incremental delivery, but several concerns thread through many of them. Each item below is something where a *decision or pattern made in an early feature locks in costs or affordances for later ones*. Surfacing them now prevents the small inconsistencies that compound over a project of this size.

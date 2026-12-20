@@ -19,10 +19,9 @@ Where the next session picks up, and the notes that work in flight needs across 
 
 - **Last done:** recipe previews in the plan wizard (2026-12-13). The last FEAT shipped was FEAT-84, the Storage Review.
 - **In flight:** nothing.
-- **Next:** usage data for the model features. It has no spec yet, so write one first.
-  - **Missing today:** the fields the cook changes in Import Review, imports discarded, and what each model call costs. Model calls already log their model and tokens, and Apply already logs its review counts.
-  - **Decide in the spec:** where the numbers are kept. Logs last 30 days in Axiom (DEC-75), too short to compare months, and DEC-117 says Apply's counts are never stored.
-  - **After that:** FEAT-82, the model evals, the only FEAT not built.
+- **Next:** FEAT-85, usage data for the model features. Start with `/feat-kickoff 85`.
+  - **Deadline:** deploy before 2027-01-19, when Axiom starts to delete the records made since the 2026-12-20 export. If it slips, export them again first.
+  - **After that:** FEAT-82, the model evals, the only other FEAT not built.
 - **Waiting on you.** Most of these come from the 152 entries cleared on 2026-11-22, so "since 2026-11-22 or earlier" means git history has the older entry.
   - **Decide:**
     - Is it right that deleting a user drops their `meal_plan_slot_diners` links, while the slot and its guest count stay? The FK cascades because a composite primary key can't `set null`. Not yet confirmed against DEC-29. Since 2026-06-29, blocks nothing.

@@ -33,7 +33,7 @@ Stop and ask before:
 
 Each with what to do instead:
 
-- **Tick a box.** The user ticks acceptance-criteria and Definition-of-done boxes. Report the evidence for each: a test name and file, or a manual probe and its output.
+- **Mark a FEAT done early.** A FEAT's **Status** line in `docs/feature-specs.md` reads `Not built` until the commit that closes it sets `Shipped <date>`, as `docs/session-notes.md`'s header says. `Shipped` dates that commit. It doesn't mean deployed, or checked by the user: a check only the user can do goes on **Waiting on you**. Report the evidence for each acceptance criterion: a test name and file, or a manual probe and its output.
 - **Commit private data.** Real addresses, personal details, keys and tokens stay out of code, fixtures, docs and commit messages. Fixtures use `example.com`, docs use placeholders. Git history keeps whatever lands, even after a fix.
 - **Render text as HTML.** User and source text is plain and goes through React's escaping, with no `dangerouslySetInnerHTML`.
 - **Commit with `--no-verify`.** When a hook fails, fix the cause and re-stage.
@@ -159,7 +159,7 @@ Each rule names its source.
 On top of the shared lists above:
 
 - Read the matching part of `OPERATIONS.md` before any `flyctl` command or production change, and ask before running it.
-- The user judges each phase gate, as well as ticking the boxes.
+- The user judges each phase gate.
 - This repo is public. Nothing private goes in it, in any file or commit message.
 - Text is plain everywhere, with no markdown or rich text. (DEC-49)
 - Older code comments still name FEATs. Leave them, unless you're changing that line anyway.

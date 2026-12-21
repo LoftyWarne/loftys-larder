@@ -15,7 +15,7 @@ Implement the plan, following every DEC the FEAT cites.
 
 - Stop and ask before anything on `AGENTS.md`'s Ask first lists that the plan didn't include.
 - Create this FEAT's `docs/session-notes.md` entry when you start, and point **Pick up here**'s **In flight** at it. Copy in the approved kick-off checklist with the user's amendments, the tier and review path, and the user's answer on standing permission in their words, because later review and verify sessions can't see this conversation. Record the agreed readings and any drift there as you go.
-- Leave every checkbox unticked.
+- Leave the FEAT's **Status** line alone: the commit that closes the FEAT changes it.
 
 When the plan is implemented, run the **check command** and fix what it finds until it passes. Then run the review path the plan names.
 

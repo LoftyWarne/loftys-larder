@@ -28,14 +28,14 @@ Load `AGENTS.md`, `docs/feature-specs.md §FEAT-$ARGUMENTS`, and the FEAT's `doc
 6. Record this pass in the entry: the tree it verified (`.claude/scripts/tree-hash.sh`), that tree's code hash (`.claude/scripts/tree-hash.sh --code`), which criteria pass, which fail, which wait on the user, what the screen check showed, and each user-run step's result and commit.
 7. If every criterion passes or waits only on a user step, propose one commit message, starting from the one in the Definition of done. Its body summarises the entry's agreed readings and drift, because the commit closes the entry. If any criterion fails, propose no commit, and say that the next round is a fix, the check command, a fresh `/feat-review $ARGUMENTS`, then `/feat-verify $ARGUMENTS` again.
 
-Don't tick any box or mark the FEAT done. The user verifies and ticks.
+Don't change the FEAT's **Status** line: only the commit that closes it does.
 
 ## Closing the FEAT
 
 Only when the user says to commit:
 
 1. Run `.claude/scripts/tree-hash.sh --code`. If its output differs from the pass's code hash, code changed after the pass: verify again first, unless the user waives that in words; record the waiver in the entry and name it in the commit body.
-2. Close the entry as `docs/session-notes.md`'s header says. That includes checking **Waiting on you**: add this FEAT's user steps, and ask about any item this FEAT's work shows is done.
+2. Close the entry as `docs/session-notes.md`'s header says. That includes setting the FEAT's **Status** line, and checking **Waiting on you**: add this FEAT's user steps, and ask about any item this FEAT's work shows is done. Status says `Shipped` even while user steps wait: those live on **Waiting on you**.
 3. Commit, and push only if the user asked for that too.
 4. Log the run. If `~/Projects/brain/scripts/feat-run.py` exists, run it from this repo, with the values from the entry:
 

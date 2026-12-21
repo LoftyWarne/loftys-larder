@@ -6,6 +6,7 @@ Conventions:
 - **Reuse note** appears only where designing for reuse from day one materially affects the implementation.
 - Commit messages follow Conventional Commits.
 - The **gate check** in each Definition of Done is the simplest end-to-end action that proves the feature works in the running system — not just that it compiles or passes a unit test.
+- Each FEAT has a **Status** line under its Estimate: `Not built`, `Shipped YYYY-MM-DD` (the date of the commit that closes it, not of its deploy), or `Removed by DEC-nn`. A new FEAT starts at `Not built`. Checks only the user can do are listed under **Waiting on you** in `docs/session-notes.md`, not here.
 
 ---
 
@@ -32,6 +33,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 1–2 hr. **Depends on:** none. **Enables:** FEAT-02, 03, 04.
 
+**Status:** Shipped 2026-05-16.
+
 **Reuse note:** The `/shared` workspace contract — what gets exported, how Zod schemas are organised, where the tRPC router type lives — is set here and touched by every subsequent feature. Get this shape right before recipes/plans start producing schemas.
 
 **Files:**
@@ -42,12 +45,12 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `shared/src/index.ts` (placeholder barrel)
 
 **Acceptance criteria:**
-- [ ] `pnpm install` succeeds with no peer-dep warnings from a fresh clone
-- [ ] Node LTS pinned in all three workspaces' `engines` field and in `.nvmrc`
-- [ ] All workspaces use `"type": "module"` and ESM import syntax
-- [ ] `tsconfig.base.json` sets `strict: true`, `module: "NodeNext"`, `moduleResolution: "NodeNext"`
-- [ ] `pnpm -r typecheck` exits 0 on placeholder content
-- [ ] `/shared` exports a type-only barrel ready to hold the tRPC router type
+- `pnpm install` succeeds with no peer-dep warnings from a fresh clone
+- Node LTS pinned in all three workspaces' `engines` field and in `.nvmrc`
+- All workspaces use `"type": "module"` and ESM import syntax
+- `tsconfig.base.json` sets `strict: true`, `module: "NodeNext"`, `moduleResolution: "NodeNext"`
+- `pnpm -r typecheck` exits 0 on placeholder content
+- `/shared` exports a type-only barrel ready to hold the tRPC router type
 
 **Implementation notes:**
 - Top-level `package.json` is `"private": true` and carries shared dev tooling (TypeScript, ESLint, Prettier) at root with `*` versions resolved by pnpm.
@@ -75,17 +78,19 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 1–2 hr. **Depends on:** FEAT-01. **Enables:** FEAT-03, FEAT-09, all backend integration tests.
 
+**Status:** Shipped 2026-05-16.
+
 **Files:**
 - `docker-compose.yml`
 - `.env.example` (DB URL, port)
 - `README.md` (dev-start section)
 
 **Acceptance criteria:**
-- [ ] `docker compose up -d postgres` starts Postgres with `pg_trgm` extension creatable
-- [ ] Persistent named volume so data survives container restarts
-- [ ] Distinct dev DB and test DB available (or scripted setup for the test DB)
-- [ ] `.env.example` documents `DATABASE_URL` shape; real `.env` is gitignored
-- [ ] Exposed port doesn't collide with a system Postgres if one is running (use a non-5432 host port)
+- `docker compose up -d postgres` starts Postgres with `pg_trgm` extension creatable
+- Persistent named volume so data survives container restarts
+- Distinct dev DB and test DB available (or scripted setup for the test DB)
+- `.env.example` documents `DATABASE_URL` shape; real `.env` is gitignored
+- Exposed port doesn't collide with a system Postgres if one is running (use a non-5432 host port)
 
 **Implementation notes:**
 - Compose file should declare Postgres only at this stage. Fastify and Vite stay on the host during local dev (faster reload, simpler debugging) — Compose is for the database and any future stateful service.
@@ -113,6 +118,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-01. **Enables:** every backend procedure thereafter.
 
+**Status:** Shipped 2026-05-17.
+
 **Reuse note:** The plugin-registration order and the tRPC context shape (`req`, `reply`, `session`) are decided here. Every later procedure inherits them. The pre-handler auth hook (added in FEAT-14) will plug into this same pipeline — leave a comment marking the insertion point.
 
 **Files:**
@@ -124,14 +131,14 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `backend/package.json` (deps: `fastify`, `@fastify/helmet`, `@fastify/static`, `@fastify/cors`, `pino`, `@trpc/server`, `zod`, `tsx`)
 
 **Acceptance criteria:**
-- [ ] Server boots and logs a startup line with the bound port
-- [ ] Pino HTTP plugin generates a `req.id` on every request and includes it in access logs
-- [ ] `@fastify/helmet` registered with default options (CSP customised in FEAT-48)
-- [ ] tRPC mounted at `/api/trpc/*` with one placeholder `health.ping` procedure returning `{ ok: true, reqId: string }`
-- [ ] Calling `health.ping` from a script using `@trpc/client` returns the expected shape
-- [ ] CORS enabled in dev with origin restricted to the Vite dev server URL; disabled in prod build
-- [ ] Env loader validates required vars on boot and exits with a clear error on missing values
-- [ ] `AppRouter` type exported from `/shared` (not the router runtime)
+- Server boots and logs a startup line with the bound port
+- Pino HTTP plugin generates a `req.id` on every request and includes it in access logs
+- `@fastify/helmet` registered with default options (CSP customised in FEAT-48)
+- tRPC mounted at `/api/trpc/*` with one placeholder `health.ping` procedure returning `{ ok: true, reqId: string }`
+- Calling `health.ping` from a script using `@trpc/client` returns the expected shape
+- CORS enabled in dev with origin restricted to the Vite dev server URL; disabled in prod build
+- Env loader validates required vars on boot and exits with a clear error on missing values
+- `AppRouter` type exported from `/shared` (not the router runtime)
 
 **Implementation notes:**
 - The tRPC context factory pulls `req.id` and passes it through so downstream procedures can log with correlation.
@@ -161,6 +168,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3–4 hr. **Depends on:** FEAT-01, 03. **Enables:** every frontend view thereafter.
 
+**Status:** Shipped 2026-05-17.
+
 **Reuse note:** The tRPC client config, the TanStack Query default options, the router root layout, and the Tailwind/shadcn theme tokens all get set here and reused everywhere. Decide the QueryClient defaults (stale time, retry policy) deliberately — changing them later is invasive.
 
 **Files:**
@@ -175,12 +184,12 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `frontend/package.json` (deps: `react`, `react-dom`, `@tanstack/react-router`, `@tanstack/react-query`, `@trpc/client`, `@trpc/react-query`, `react-hook-form`, `@hookform/resolvers`, `zod`, `tailwindcss`, `clsx`, `tailwind-merge`, `lucide-react`, shadcn primitives as needed)
 
 **Acceptance criteria:**
-- [ ] `pnpm --filter frontend dev` serves on Vite's port; `/api/*` proxied to Fastify
-- [ ] `AppRouter` type imported from `/shared`; tRPC client fully typed (autocomplete works on procedures)
-- [ ] TanStack Router root layout + index route render
-- [ ] Tailwind base styles applied; shadcn `Button` primitive renders without runtime errors
-- [ ] Index page calls `trpc.health.ping.useQuery()` and displays `reqId`
-- [ ] Vite production build (`pnpm --filter frontend build`) succeeds and emits to `frontend/dist/`
+- `pnpm --filter frontend dev` serves on Vite's port; `/api/*` proxied to Fastify
+- `AppRouter` type imported from `/shared`; tRPC client fully typed (autocomplete works on procedures)
+- TanStack Router root layout + index route render
+- Tailwind base styles applied; shadcn `Button` primitive renders without runtime errors
+- Index page calls `trpc.health.ping.useQuery()` and displays `reqId`
+- Vite production build (`pnpm --filter frontend build`) succeeds and emits to `frontend/dist/`
 
 **Implementation notes:**
 - Configure `vite.config.ts` `server.proxy` for `/api` → Fastify host. Same-origin in dev mirrors prod.
@@ -210,6 +219,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-03, 04. **Enables:** FEAT-06.
 
+**Status:** Shipped 2026-05-17.
+
 **Files:**
 - `Dockerfile` (multi-stage)
 - `fly.toml`
@@ -217,13 +228,13 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `.dockerignore`
 
 **Acceptance criteria:**
-- [ ] Stage 1 builds the frontend with `pnpm --filter frontend build`
-- [ ] Stage 2 bundles the backend with esbuild into a single file
-- [ ] Final stage: minimal Node base image, copied bundle, copied `frontend/dist/`, runs the bundle directly with `node`
-- [ ] `@fastify/static` serves `frontend/dist/` at `/` in production
-- [ ] `docker build .` produces an image; `docker run -p 3000:3000 -e DATABASE_URL=... <image>` boots and serves the frontend at `/` and the API at `/api/*`
-- [ ] `fly.toml` declares region `lhr`, the listening port, `auto_stop_machines = "stop"`, `min_machines_running = 0`, and the health-check path (`/api/health` — endpoint built in FEAT-47)
-- [ ] Image size is reasonable (< ~300 MB; smaller is better with `node:lts-slim` or `node:lts-alpine` + esbuild bundling)
+- Stage 1 builds the frontend with `pnpm --filter frontend build`
+- Stage 2 bundles the backend with esbuild into a single file
+- Final stage: minimal Node base image, copied bundle, copied `frontend/dist/`, runs the bundle directly with `node`
+- `@fastify/static` serves `frontend/dist/` at `/` in production
+- `docker build .` produces an image; `docker run -p 3000:3000 -e DATABASE_URL=... <image>` boots and serves the frontend at `/` and the API at `/api/*`
+- `fly.toml` declares region `lhr`, the listening port, `auto_stop_machines = "stop"`, `min_machines_running = 0`, and the health-check path (`/api/health` — endpoint built in FEAT-47)
+- Image size is reasonable (< ~300 MB; smaller is better with `node:lts-slim` or `node:lts-alpine` + esbuild bundling)
 
 **Implementation notes:**
 - esbuild config: `platform: 'node'`, `format: 'esm'`, `bundle: true`, `target: 'node20'` (or current LTS), `external: []` (bundle everything except optional native modules — verify which deps must remain external; native bindings for `pg` typically need to be installed, not bundled).
@@ -252,19 +263,21 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3–4 hr (ops-heavy, includes domain purchase, DNS propagation waits). **Depends on:** FEAT-05. **Enables:** FEAT-13, FEAT-49.
 
+**Status:** Shipped 2026-05-20.
+
 **Files:**
 - `fly.toml` (updated with app name)
 - `README.md` deploy section
 - Notes captured to feed `OPERATIONS.md` later (FEAT-51)
 
 **Acceptance criteria:**
-- [ ] Domain registered via Cloudflare Registrar
-- [ ] `flyctl launch` (or `flyctl apps create` + `flyctl deploy`) deploys the image to `lhr`
-- [ ] Custom domain attached to the Fly app; Fly certificate issued and validated
-- [ ] Cloudflare DNS proxied (orange cloud) pointing to the Fly app
-- [ ] Cloudflare cache rule: bypass cache for `/api/*`
-- [ ] HTTPS works from a browser on both the apex and a `www` subdomain (decide and document which is canonical)
-- [ ] Frontend loads; `health.ping` succeeds against the production URL
+- Domain registered via Cloudflare Registrar
+- `flyctl launch` (or `flyctl apps create` + `flyctl deploy`) deploys the image to `lhr`
+- Custom domain attached to the Fly app; Fly certificate issued and validated
+- Cloudflare DNS proxied (orange cloud) pointing to the Fly app
+- Cloudflare cache rule: bypass cache for `/api/*`
+- HTTPS works from a browser on both the apex and a `www` subdomain (decide and document which is canonical)
+- Frontend loads; `health.ping` succeeds against the production URL
 
 **Implementation notes:**
 - Park the domain at this stage; email setup (SPF/DKIM/DMARC for Resend) lands in FEAT-13.
@@ -294,6 +307,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 1–2 hr. **Depends on:** FEAT-01. **Enables:** FEAT-49 (deploy workflow extends this).
 
+**Status:** Shipped 2026-05-20.
+
 **Files:**
 - `.github/workflows/ci.yml`
 - Root `package.json` scripts: `lint`, `typecheck`, `test`
@@ -301,12 +316,12 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `eslint.config.js`, `.prettierrc`
 
 **Acceptance criteria:**
-- [ ] Workflow triggers on `push` to all branches and `pull_request` to `main`
-- [ ] Uses `pnpm/action-setup` with the lockfile-matching version
-- [ ] Caches the pnpm store keyed on `pnpm-lock.yaml`
-- [ ] Runs `pnpm -r lint`, `pnpm -r typecheck`, `pnpm -r test`
-- [ ] At least one passing Vitest test exists (placeholder) so the test step is meaningful
-- [ ] Workflow runs in under ~3 minutes for a no-op change
+- Workflow triggers on `push` to all branches and `pull_request` to `main`
+- Uses `pnpm/action-setup` with the lockfile-matching version
+- Caches the pnpm store keyed on `pnpm-lock.yaml`
+- Runs `pnpm -r lint`, `pnpm -r typecheck`, `pnpm -r test`
+- At least one passing Vitest test exists (placeholder) so the test step is meaningful
+- Workflow runs in under ~3 minutes for a no-op change
 
 **Implementation notes:**
 - A single job is fine at this stage; split into matrix/parallel jobs only if wall time becomes annoying.
@@ -333,20 +348,21 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 30 min (docs only). **Depends on:** FEAT-06 (for the runtime image footprint reference in the FEAT-05 session note). **Enables:** FEAT-09.
 
+**Status:** Shipped 2026-05-20.
+
 **Files:**
 - `docs/measurements.md` — chosen pool size, machine class, reasoning, revisit triggers.
 - `fly.toml` — confirmed unchanged at `shared-cpu-1x@512mb` (no edit; the FEAT verifies the decision rather than touching the file).
 
 **Acceptance criteria:**
-- [ ] A pool size in the 5–10 range is committed in `docs/measurements.md` with the reasoning written down.
-- [ ] The Fly machine class is confirmed in `docs/measurements.md` (and matches the live `fly.toml`).
-- [ ] The file explicitly flags itself as an *estimate*, not a measurement, so future archaeology isn't misled.
-- [ ] DEC-71's revisit triggers are listed, plus the FEAT-specific addendum (FEAT-09 traffic with peak RSS > 70% of the machine ceiling, or sustained `pg-pool` queue depth > 0).
-- [ ] DEC-71 and `docs/plan.md`'s three "measure" references are updated to match the estimate framing.
+- A pool size in the 5–10 range is committed in `docs/measurements.md` with the reasoning written down.
+- The Fly machine class is confirmed in `docs/measurements.md` (and matches the live `fly.toml`).
+- The file explicitly flags itself as an *estimate*, not a measurement, so future archaeology isn't misled.
+- DEC-71's revisit triggers are listed, plus the FEAT-specific addendum (FEAT-09 traffic with peak RSS > 70% of the machine ceiling, or sustained `pg-pool` queue depth > 0).
+- DEC-71 and `docs/plan.md`'s three "measure" references are updated to match the estimate framing.
 
 **Implementation notes:**
 - The synthetic-load procedure (autocannon against the deployed `health.ping`, `flyctl machine status --json` snapshots, dashboard memory chart) is captured *in `docs/measurements.md`* as the procedure to run if a revisit trigger fires. Don't lose it — that's the empirical fallback.
-- Don't tick the FEAT-08 boxes; that's a human action.
 
 **Manual verification:** The decision is reviewable in `docs/measurements.md`; the pool size value gets used in FEAT-09.
 
@@ -369,6 +385,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-02, 08. **Enables:** FEAT-10, 11, 12, every backend procedure.
 
+**Status:** Shipped 2026-05-20.
+
 **Reuse note:** The `householdId` constant (`CURRENT_HOUSEHOLD_ID` from a config module) is introduced here and every domain query for the rest of the project consumes it. Co-locate it with the Drizzle DB instance so it's hard to forget. `[DEC-TBD: CURRENT_HOUSEHOLD_ID as config constant, no scope threading]`
 
 **Files:**
@@ -379,12 +397,12 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `backend/package.json` (deps: `drizzle-orm`, `drizzle-kit`, `pg`, `@types/pg`)
 
 **Acceptance criteria:**
-- [ ] `pg-pool` configured with size from FEAT-08
-- [ ] Drizzle instance exported with type-safe schema map (empty schema OK at this stage)
-- [ ] `drizzle-kit generate` and `drizzle-kit migrate` run from a workspace script
-- [ ] Migrations directory committed (`backend/drizzle/`)
-- [ ] `CURRENT_HOUSEHOLD_ID` constant exposed from config; documented as the read site every domain query must use
-- [ ] A `withTransaction(fn)` helper exported for multi-statement writes
+- `pg-pool` configured with size from FEAT-08
+- Drizzle instance exported with type-safe schema map (empty schema OK at this stage)
+- `drizzle-kit generate` and `drizzle-kit migrate` run from a workspace script
+- Migrations directory committed (`backend/drizzle/`)
+- `CURRENT_HOUSEHOLD_ID` constant exposed from config; documented as the read site every domain query must use
+- A `withTransaction(fn)` helper exported for multi-statement writes
 
 **Implementation notes:**
 - Use Drizzle's column name mapping (`name: varchar('name')` declared on a camelCase property, mapping to snake_case at the column level).
@@ -413,6 +431,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-09. **Enables:** FEAT-11, 12, 14.
 
+**Status:** Shipped 2026-05-21.
+
 **Files:**
 - `backend/src/db/schema/auth.ts` (per Better Auth's required shape)
 - `backend/src/db/schema/household.ts`
@@ -423,13 +443,13 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - A seed runner script (`backend/scripts/seed.ts`)
 
 **Acceptance criteria:**
-- [ ] Better Auth tables match the library's expected shape (verify against Better Auth's Drizzle adapter docs)
-- [ ] `users.themePreference` enum (`system | light | dark`, default `system`)
-- [ ] `households` has a `name` column and one seeded row; `id uuid PK` matching `CURRENT_HOUSEHOLD_ID` from `backend/src/config.ts` (chosen over the spec's original `smallint` to align with DEC-17's multi-tenancy-ready clause; rationale in `docs/session-notes.md` FEAT-10 entry)
-- [ ] All reference tables have `UNIQUE` on the user-visible name field
-- [ ] `meal_occasions` seeded with Lunch and Dinner
-- [ ] Seeds are idempotent (re-run safely)
-- [ ] Migration applied to local DB; `\d users` and `\d ingredient_categories` show expected shape
+- Better Auth tables match the library's expected shape (verify against Better Auth's Drizzle adapter docs)
+- `users.themePreference` enum (`system | light | dark`, default `system`)
+- `households` has a `name` column and one seeded row; `id uuid PK` matching `CURRENT_HOUSEHOLD_ID` from `backend/src/config.ts` (chosen over the spec's original `smallint` to align with DEC-17's multi-tenancy-ready clause; rationale in `docs/session-notes.md` FEAT-10 entry)
+- All reference tables have `UNIQUE` on the user-visible name field
+- `meal_occasions` seeded with Lunch and Dinner
+- Seeds are idempotent (re-run safely)
+- Migration applied to local DB; `\d users` and `\d ingredient_categories` show expected shape
 
 **Implementation notes:**
 - Seed runner: read seed modules and `INSERT … ON CONFLICT DO NOTHING` for idempotence; all inserts wrapped in a single `withTransaction` (cross-cutting #4) so a mid-sequence failure rolls everything back.
@@ -461,6 +481,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3–4 hr. **Depends on:** FEAT-10. **Enables:** FEAT-17, 19, 20, 22, 24, 25, 26.
 
+**Status:** Shipped 2026-05-21.
+
 **Files:**
 - `backend/src/db/schema/ingredients.ts`
 - `backend/src/db/schema/recipes.ts` (recipes + recipe_ingredients + recipe_method + recipe_sources)
@@ -469,14 +491,14 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - New migration files
 
 **Acceptance criteria:**
-- [ ] All listed tables created with columns, FKs, CHECKs, UNIQUEs, and `ON DELETE` actions matching `plan.md`'s data model
-- [ ] `pg_trgm` extension enabled in a migration before the GIN indexes
-- [ ] GIN indexes on `lower(name)` for `ingredients` and `recipes`
-- [ ] CHECK on `recipes`: `base_recipe_id != recipe_id`, `NOT (is_base AND base_recipe_id IS NOT NULL)` (the `recipes_base_xor_variation` constraint)
-- [ ] CHECK on `related_recipes`: `recipe_one_id < recipe_two_id`
-- [ ] `recipe_ingredients` has surrogate `recipe_ingredient_id`, no `(recipe_id, ingredient_id)` unique constraint
-- [ ] `recipe_drafts`: `UNIQUE (user_id, recipe_id)` (relying on Postgres NULL semantics for multiple new-recipe drafts); `user_id` FK `ON DELETE RESTRICT`
-- [ ] All tombstone-able FK columns set to `ON DELETE SET NULL` (per plan), the rest `ON DELETE RESTRICT`
+- All listed tables created with columns, FKs, CHECKs, UNIQUEs, and `ON DELETE` actions matching `plan.md`'s data model
+- `pg_trgm` extension enabled in a migration before the GIN indexes
+- GIN indexes on `lower(name)` for `ingredients` and `recipes`
+- CHECK on `recipes`: `base_recipe_id != recipe_id`, `NOT (is_base AND base_recipe_id IS NOT NULL)` (the `recipes_base_xor_variation` constraint)
+- CHECK on `related_recipes`: `recipe_one_id < recipe_two_id`
+- `recipe_ingredients` has surrogate `recipe_ingredient_id`, no `(recipe_id, ingredient_id)` unique constraint
+- `recipe_drafts`: `UNIQUE (user_id, recipe_id)` (relying on Postgres NULL semantics for multiple new-recipe drafts); `user_id` FK `ON DELETE RESTRICT`
+- All tombstone-able FK columns set to `ON DELETE SET NULL` (per plan), the rest `ON DELETE RESTRICT`
 
 **Implementation notes:**
 - The `is_base`/`base_recipe_id` CHECK enforces the "base XOR serving-variation" rule at the DB layer.
@@ -504,18 +526,20 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-11. **Enables:** FEAT-27, 30, 35, 36.
 
+**Status:** Shipped 2026-05-21.
+
 **Files:**
 - `backend/src/db/schema/meal-plans.ts`
 - `backend/src/db/schema/shopping-list.ts`
 - New migration
 
 **Acceptance criteria:**
-- [ ] `meal_plans` columns and `CHECK (start_date <= end_date)` per plan
-- [ ] `meal_plan_slots`: `UNIQUE (plan_id, date, occasion_id)`; slot-type enum; `CHECK ((slot_type = 'recipe') = (recipe_id IS NOT NULL))`; joint-set CHECK on `cooks_base_recipe_id`/`cooks_base_servings` with `> 0` guard
-- [ ] `cooks_base_recipe_id` FK to `recipes(recipe_id)` `ON DELETE RESTRICT`
-- [ ] `shopping_list_items`: composite PK `(plan_id, ingredient_id)`, `is_checked boolean DEFAULT false`
-- [ ] `meal_plans.created_by_user_id` and `meal_plan_slots.chef_user_id` both `ON DELETE SET NULL`
-- [ ] CHECK that `number_of_servings IS NOT NULL` when `slot_type = 'recipe'`
+- `meal_plans` columns and `CHECK (start_date <= end_date)` per plan
+- `meal_plan_slots`: `UNIQUE (plan_id, date, occasion_id)`; slot-type enum; `CHECK ((slot_type = 'recipe') = (recipe_id IS NOT NULL))`; joint-set CHECK on `cooks_base_recipe_id`/`cooks_base_servings` with `> 0` guard
+- `cooks_base_recipe_id` FK to `recipes(recipe_id)` `ON DELETE RESTRICT`
+- `shopping_list_items`: composite PK `(plan_id, ingredient_id)`, `is_checked boolean DEFAULT false`
+- `meal_plans.created_by_user_id` and `meal_plan_slots.chef_user_id` both `ON DELETE SET NULL`
+- CHECK that `number_of_servings IS NOT NULL` when `slot_type = 'recipe'`
 
 **Implementation notes:**
 - The `slot_type` enum is a Postgres `enum` type; declare it once and reuse via Drizzle's `pgEnum`.
@@ -542,13 +566,15 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 1–2 hr (mostly DNS waiting). **Depends on:** FEAT-06. **Enables:** FEAT-14.
 
+**Status:** Shipped 2026-05-23.
+
 **Files:** notes captured for `OPERATIONS.md` (FEAT-51).
 
 **Acceptance criteria:**
-- [ ] Resend account created; domain added
-- [ ] SPF, DKIM, and DMARC records set in Cloudflare DNS per Resend's instructions
-- [ ] Resend dashboard reports domain as verified
-- [ ] A test send from the Resend console to a personal inbox arrives, passes SPF/DKIM/DMARC checks (verify via Gmail's "show original")
+- Resend account created; domain added
+- SPF, DKIM, and DMARC records set in Cloudflare DNS per Resend's instructions
+- Resend dashboard reports domain as verified
+- A test send from the Resend console to a personal inbox arrives, passes SPF/DKIM/DMARC checks (verify via Gmail's "show original")
 
 **Implementation notes:**
 - DMARC: start with `p=none` so failures are visible without blocking; tighten later once real send volumes confirm alignment.
@@ -577,6 +603,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3–4 hr. **Depends on:** FEAT-10, 13. **Enables:** FEAT-15, every subsequent procedure (which assumes a session in context).
 
+**Status:** Shipped 2026-05-26.
+
 **Files:**
 - `backend/src/auth/index.ts` (Better Auth config + Resend send fn)
 - `backend/src/server.ts` (mount Better Auth handler at `/api/auth/*`, register pre-handler)
@@ -584,14 +612,14 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `backend/src/trpc/init.ts` (`protectedProcedure` helper)
 
 **Acceptance criteria:**
-- [ ] Better Auth's handler mounted at `/api/auth/*` correctly (routes for sign-in, magic-link verify, session, sign-out)
-- [ ] Drizzle adapter wired to the schema from FEAT-10
-- [ ] Magic-link send goes through Resend with the verified `from` address
-- [ ] Magic-link expiry set to 10 minutes
-- [ ] Session cookie: `HttpOnly`, `Secure` in prod, `SameSite=lax`, signed
-- [ ] CSRF protection per Better Auth defaults
-- [ ] Fastify pre-handler rejects unauthenticated requests outside `/api/auth/*`, `/api/health` (when added), and (in dev) `/api/trpc/health.ping`
-- [ ] tRPC context exposes `session` and `user`; `protectedProcedure` throws `TRPCError({ code: 'UNAUTHORIZED' })` if absent
+- Better Auth's handler mounted at `/api/auth/*` correctly (routes for sign-in, magic-link verify, session, sign-out)
+- Drizzle adapter wired to the schema from FEAT-10
+- Magic-link send goes through Resend with the verified `from` address
+- Magic-link expiry set to 10 minutes
+- Session cookie: `HttpOnly`, `Secure` in prod, `SameSite=lax`, signed
+- CSRF protection per Better Auth defaults
+- Fastify pre-handler rejects unauthenticated requests outside `/api/auth/*`, `/api/health` (when added), and (in dev) `/api/trpc/health.ping`
+- tRPC context exposes `session` and `user`; `protectedProcedure` throws `TRPCError({ code: 'UNAUTHORIZED' })` if absent
 
 **Implementation notes:**
 - The Resend send function is a small adapter Better Auth calls with the link URL and recipient; keep the template plain text + a single link.
@@ -623,6 +651,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-04, 14. **Enables:** all authenticated frontend views.
 
+**Status:** Shipped 2026-06-03.
+
 **Files:**
 - `frontend/src/routes/sign-in.tsx`
 - `frontend/src/routes/auth/verify.tsx` (or the path Better Auth's client expects)
@@ -631,12 +661,12 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `frontend/src/lib/trpc.ts` (extended: send CSRF, handle 401)
 
 **Acceptance criteria:**
-- [ ] Sign-in page: email input with React Hook Form + Zod; submit calls Better Auth's `signIn.magicLink({ email })`
-- [ ] After submit, page shows a "Check your email" confirmation
-- [ ] Verification route consumes the token from the URL, completes sign-in, redirects to `/`
-- [ ] `_authed` layout calls `useSession()`; redirects to `/sign-in` when unauthenticated
-- [ ] tRPC client treats `UNAUTHORIZED` responses by redirecting to `/sign-in`
-- [ ] Existing logged-in user visiting `/sign-in` is redirected to `/`
+- Sign-in page: email input with React Hook Form + Zod; submit calls Better Auth's `signIn.magicLink({ email })`
+- After submit, page shows a "Check your email" confirmation
+- Verification route consumes the token from the URL, completes sign-in, redirects to `/`
+- `_authed` layout calls `useSession()`; redirects to `/sign-in` when unauthenticated
+- tRPC client treats `UNAUTHORIZED` responses by redirecting to `/sign-in`
+- Existing logged-in user visiting `/sign-in` is redirected to `/`
 
 **Implementation notes:**
 - Show the email input in a disabled state during the network call; expose any send error inline.
@@ -665,6 +695,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-10, 15. **Enables:** FEAT-35 (account deletion adds to this page).
 
+**Status:** Shipped 2026-06-08.
+
 **Files:**
 - `backend/src/trpc/routers/user.ts` (procedures: `getMe`, `updateProfile`)
 - `frontend/src/routes/_authed/settings.tsx`
@@ -673,12 +705,12 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `shared/src/schemas/user.ts` (Zod for profile update)
 
 **Acceptance criteria:**
-- [ ] `user.updateProfile` takes `{ name?: string, themePreference?: 'system' | 'light' | 'dark' }`, validates, updates the row
-- [ ] Settings page shows current name (editable) and a theme radio/select with three options
-- [ ] `ThemeProvider` applies/removes `dark` on `<html>` based on the resolved theme
-- [ ] When `themePreference = 'system'`, the provider subscribes to `matchMedia('(prefers-color-scheme: dark)')` and updates live
-- [ ] Theme persists across sessions and devices (read from the user row, not localStorage)
-- [ ] Unauthenticated/initial-render falls back to `system`
+- `user.updateProfile` takes `{ name?: string, themePreference?: 'system' | 'light' | 'dark' }`, validates, updates the row
+- Settings page shows current name (editable) and a theme radio/select with three options
+- `ThemeProvider` applies/removes `dark` on `<html>` based on the resolved theme
+- When `themePreference = 'system'`, the provider subscribes to `matchMedia('(prefers-color-scheme: dark)')` and updates live
+- Theme persists across sessions and devices (read from the user row, not localStorage)
+- Unauthenticated/initial-render falls back to `system`
 
 **Implementation notes:**
 - The `matchMedia` listener must be cleaned up on unmount.
@@ -708,6 +740,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3–4 hr. **Depends on:** FEAT-11, 14, 16. **Enables:** FEAT-19, 21.
 
+**Status:** Shipped 2026-06-08.
+
 **Reuse note:** This is the first procedure file. It sets the patterns later procedures inherit: how Zod input schemas are organised in `/shared`, the shape of list responses, how `CURRENT_HOUSEHOLD_ID` scoping is applied, how domain errors attach to `TRPCError.cause`, and how the frontend's tRPC error link maps codes to UI. Spend the time to get these conventions right.
 
 **Files:**
@@ -718,12 +752,12 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `frontend/src/lib/trpc.ts` (extend the error link to surface domain codes)
 
 **Acceptance criteria:**
-- [ ] `list` returns all ingredients for the household, joined to category and default unit (denormalised for the dictionary view), ordered by name
-- [ ] `create` validates: name non-empty, category exists, default unit exists, `is_plant` boolean, shelf life optional positive int
-- [ ] `update` allows changing any field (subject to validation); old recipes pick up the change via FK reference
-- [ ] `delete` returns `CONFLICT` with `INGREDIENT_IN_USE` cause if any row in `recipe_ingredients` references it (including soft-deleted recipes); otherwise hard-deletes
-- [ ] Search by substring uses the `pg_trgm` GIN index on `lower(name)` (`ILIKE`)
-- [ ] Dictionary view: list with search box, add-new dialog, edit dialog, delete with confirm; confirmation surfaces the `INGREDIENT_IN_USE` error gracefully
+- `list` returns all ingredients for the household, joined to category and default unit (denormalised for the dictionary view), ordered by name
+- `create` validates: name non-empty, category exists, default unit exists, `is_plant` boolean, shelf life optional positive int
+- `update` allows changing any field (subject to validation); old recipes pick up the change via FK reference
+- `delete` returns `CONFLICT` with `INGREDIENT_IN_USE` cause if any row in `recipe_ingredients` references it (including soft-deleted recipes); otherwise hard-deletes
+- Search by substring uses the `pg_trgm` GIN index on `lower(name)` (`ILIKE`)
+- Dictionary view: list with search box, add-new dialog, edit dialog, delete with confirm; confirmation surfaces the `INGREDIENT_IN_USE` error gracefully
 
 **Implementation notes:**
 - Every query scopes by `CURRENT_HOUSEHOLD_ID` — set this pattern explicitly in the file's first procedure and reuse.
@@ -752,6 +786,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2 hr. **Depends on:** FEAT-14. **Enables:** FEAT-21.
 
+**Status:** Shipped 2026-06-08.
+
 **Files:**
 - `backend/src/trpc/routers/uploads.ts`
 - `backend/src/lib/cloudinary.ts` (signing helper)
@@ -759,11 +795,11 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - Secrets: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_UPLOAD_PRESET` (or signed params)
 
 **Acceptance criteria:**
-- [ ] `uploads.getRecipeImageCredentials` returns `{ cloudName, apiKey, timestamp, signature, folder, allowedFormats, maxFileSize, transformation }` ready to be POSTed to Cloudinary's REST endpoint
-- [ ] Signature is computed server-side with the API secret
-- [ ] Signing parameters constrain: `allowed_formats: ['jpg','jpeg','png','webp']`, `max_file_size: 5_242_880` (5 MB), a fixed `eager` transformation
-- [ ] Only authenticated users get credentials
-- [ ] Credentials expire within a small window (e.g. 10 min via the `timestamp` parameter)
+- `uploads.getRecipeImageCredentials` returns `{ cloudName, apiKey, timestamp, signature, folder, allowedFormats, maxFileSize, transformation }` ready to be POSTed to Cloudinary's REST endpoint
+- Signature is computed server-side with the API secret
+- Signing parameters constrain: `allowed_formats: ['jpg','jpeg','png','webp']`, `max_file_size: 5_242_880` (5 MB), a fixed `eager` transformation
+- Only authenticated users get credentials
+- Credentials expire within a small window (e.g. 10 min via the `timestamp` parameter)
 
 **Implementation notes:**
 - The Cloudinary signature is `SHA1` over the alphabetised query string + API secret. Use Cloudinary's official SDK helper if available rather than rolling SHA1 by hand.
@@ -791,6 +827,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3–4 hr. **Depends on:** FEAT-11, 14. **Enables:** FEAT-21, 26, 31.
 
+**Status:** Shipped 2026-06-13.
+
 **Reuse note:** The recipe DTO shape defined here is consumed by the editor, the planner sidebar, the related-recipes UI, and the shopping list. Designing the shape once — including which fields are eager, which are lazy, what the plant-points field looks like — pays off for every downstream feature. Also define a `listForPicker` query option (or a flag) that filters soft-deleted recipes and (later) soft-deleted bases; this is the single sanctioned source of "what's pickable right now."
 
 **Files:**
@@ -801,12 +839,12 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `frontend/src/components/recipe-card.tsx`
 
 **Acceptance criteria:**
-- [ ] `list` accepts `{ search?, includeDeleted?, includePickerHidden? }`; default returns non-deleted recipes the picker can use
-- [ ] `get` returns the full recipe including ingredients (with prep type joined), method (ordered by step number), plant points (computed), source, image URL, macros, base/pair fields, and aggregates (avg rating, your rating)
-- [ ] Trigram search is fast and case-insensitive
-- [ ] Browse view: grid of cards, search box, no separate filters yet (delete/restore wired in FEAT-20)
-- [ ] Plant-points calculation: `COUNT(DISTINCT ingredient_id) WHERE is_plant = true` at recipe level
-- [ ] The `plant-points` helper is exported and importable by other routers (FEAT-41 will use it)
+- `list` accepts `{ search?, includeDeleted?, includePickerHidden? }`; default returns non-deleted recipes the picker can use
+- `get` returns the full recipe including ingredients (with prep type joined), method (ordered by step number), plant points (computed), source, image URL, macros, base/pair fields, and aggregates (avg rating, your rating)
+- Trigram search is fast and case-insensitive
+- Browse view: grid of cards, search box, no separate filters yet (delete/restore wired in FEAT-20)
+- Plant-points calculation: `COUNT(DISTINCT ingredient_id) WHERE is_plant = true` at recipe level
+- The `plant-points` helper is exported and importable by other routers (FEAT-41 will use it)
 
 **Implementation notes:**
 - Avoid N+1: `get` should fetch the recipe, its ingredients (with joined ingredient + prep type), its method, and aggregates in as few queries as the relational shape allows (typically 3–4).
@@ -834,18 +872,20 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3–4 hr. **Depends on:** FEAT-11, 14, 19. **Enables:** FEAT-21, 22, 23.
 
+**Status:** Shipped 2026-06-13.
+
 **Files:**
 - `backend/src/trpc/routers/recipes.ts` (extends FEAT-19 file)
 - `shared/src/schemas/recipes.ts` (extends)
 
 **Acceptance criteria:**
-- [ ] `create` validates inputs (name, baseServings ≥ 1, optional fields), inserts the row, returns the new id
-- [ ] `updateHeader` accepts a partial subset of header fields; `name`, `description`, `image_url`, `base_servings`, macros, time fields, `source_id`, `source_url`
-- [ ] `replaceIngredients` deletes the recipe's `recipe_ingredients` and inserts the new set inside a transaction; validates each row's unit against the ingredient's enforced unit
-- [ ] `replaceMethod` deletes and re-inserts `recipe_method` rows in order inside a transaction
-- [ ] `softDelete` sets `is_deleted = true`; `restore` clears it
-- [ ] All writes scope by `CURRENT_HOUSEHOLD_ID`
-- [ ] When `replaceIngredients` runs, the per-line `unit_id` must equal the ingredient's `default_unit_id` — otherwise `BAD_REQUEST`
+- `create` validates inputs (name, baseServings ≥ 1, optional fields), inserts the row, returns the new id
+- `updateHeader` accepts a partial subset of header fields; `name`, `description`, `image_url`, `base_servings`, macros, time fields, `source_id`, `source_url`
+- `replaceIngredients` deletes the recipe's `recipe_ingredients` and inserts the new set inside a transaction; validates each row's unit against the ingredient's enforced unit
+- `replaceMethod` deletes and re-inserts `recipe_method` rows in order inside a transaction
+- `softDelete` sets `is_deleted = true`; `restore` clears it
+- All writes scope by `CURRENT_HOUSEHOLD_ID`
+- When `replaceIngredients` runs, the per-line `unit_id` must equal the ingredient's `default_unit_id` — otherwise `BAD_REQUEST`
 
 **Implementation notes:**
 - Bulk-replace is preferable to per-row diff at this scale and matches the editor's behaviour (every save sends the full list).
@@ -875,6 +915,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 4 hr. **Depends on:** FEAT-18, 19, 20. **Enables:** FEAT-22, 23.
 
+**Status:** Shipped 2026-06-13.
+
 **Reuse note:** The ingredient picker primitive built here is the same component (or a sibling) used by the slot editor's recipe picker (FEAT-31) and the base picker (FEAT-32). Build it as a generic combobox over a typeahead-search query, parameterised by the data source, not hardcoded to ingredients.
 
 **Files:**
@@ -888,13 +930,13 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `shared/src/schemas/recipes.ts` (reused)
 
 **Acceptance criteria:**
-- [ ] Editor loads existing recipe data (when editing) or starts blank (when creating)
-- [ ] Header save submits `updateHeader` with only changed fields
-- [ ] Ingredient list save submits `replaceIngredients`; each line has ingredient combobox, quantity input, optional prep-type select
-- [ ] Method save submits `replaceMethod`; steps reorderable and addable/removable
-- [ ] Image uploader: pick a file → request Cloudinary credentials → POST to Cloudinary → on success, save `image_url` via `updateHeader`
-- [ ] Validation errors render inline (RHF + Zod)
-- [ ] Successful section saves show a non-blocking toast and clear the section's dirty state
+- Editor loads existing recipe data (when editing) or starts blank (when creating)
+- Header save submits `updateHeader` with only changed fields
+- Ingredient list save submits `replaceIngredients`; each line has ingredient combobox, quantity input, optional prep-type select
+- Method save submits `replaceMethod`; steps reorderable and addable/removable
+- Image uploader: pick a file → request Cloudinary credentials → POST to Cloudinary → on success, save `image_url` via `updateHeader`
+- Validation errors render inline (RHF + Zod)
+- Successful section saves show a non-blocking toast and clear the section's dirty state
 
 **Implementation notes:**
 - Sections are independent forms. A user can save the header without touching ingredients.
@@ -924,6 +966,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-11, 21. **Enables:** account-deletion cleanup (FEAT-35).
 
+**Status:** Shipped 2026-06-13.
+
 **Files:**
 - `backend/src/trpc/routers/recipe-drafts.ts` (procedures: `upsert`, `getForRecipe`, `getNewDrafts`, `delete`)
 - `shared/src/schemas/recipe-drafts.ts`
@@ -931,13 +975,13 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - Editor components from FEAT-21 (extend to use the hook)
 
 **Acceptance criteria:**
-- [ ] `upsert` takes `{ recipeId: number | null, draftData: <jsonb shape> }`; inserts or updates the row keyed by `(user_id, recipe_id)`
-- [ ] `getForRecipe` returns the draft if it exists; `null` otherwise
-- [ ] Editor calls `upsert` debounced (~1 s) on any change
-- [ ] On open, the editor loads draft data and merges it over server state, with a small notice that an unsaved draft exists (and a "discard draft" button)
-- [ ] On successful save (`recipes.create` or `recipes.update*`), the draft is deleted in the same client flow
-- [ ] A user can have multiple new-recipe drafts (Postgres NULL semantics on UNIQUE)
-- [ ] Cross-device: a draft saved on phone is loaded on laptop for the same user
+- `upsert` takes `{ recipeId: number | null, draftData: <jsonb shape> }`; inserts or updates the row keyed by `(user_id, recipe_id)`
+- `getForRecipe` returns the draft if it exists; `null` otherwise
+- Editor calls `upsert` debounced (~1 s) on any change
+- On open, the editor loads draft data and merges it over server state, with a small notice that an unsaved draft exists (and a "discard draft" button)
+- On successful save (`recipes.create` or `recipes.update*`), the draft is deleted in the same client flow
+- A user can have multiple new-recipe drafts (Postgres NULL semantics on UNIQUE)
+- Cross-device: a draft saved on phone is loaded on laptop for the same user
 
 **Implementation notes:**
 - The draft schema (`draftData` jsonb) is the union of editor fields; version it (`{ version: 1, fields: ... }`) so future shape changes are detectable.
@@ -973,6 +1017,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3–4 hr. **Depends on:** FEAT-19, 20, 21. **Enables:** FEAT-30, 31, 33, 36 (aggregation traversal), 41 (plant-points traversal).
 
+**Status:** Shipped 2026-06-14.
+
 **Reuse note:** The "pickable recipes" filter helper from FEAT-19 gains an `isBase` parameter here. Keep one place that knows the rules of what's pickable; future picker contexts (recipe-bank, base picker, related picker) just pass different params.
 
 **Files:**
@@ -981,9 +1027,9 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `frontend/src/components/recipe-editor/header-fields.tsx` (integrate `is_base` toggle)
 
 **Acceptance criteria:**
-- [ ] Editor exposes: `is_base` checkbox; `base_recipe_id` picker (visible only when this recipe is a serving-variation candidate — i.e. `is_base = false`; picker filtered to `is_base = true`)
-- [ ] CHECK constraint from FEAT-11 enforces the XOR (`recipes_base_xor_variation`) and the self-reference ban
-- [ ] Base picker hides soft-deleted bases; existing serving variations pointing to a now-deleted base are not surfaced in the recipe picker for new slot assignment (verified in FEAT-31)
+- Editor exposes: `is_base` checkbox; `base_recipe_id` picker (visible only when this recipe is a serving-variation candidate — i.e. `is_base = false`; picker filtered to `is_base = true`)
+- CHECK constraint from FEAT-11 enforces the XOR (`recipes_base_xor_variation`) and the self-reference ban
+- Base picker hides soft-deleted bases; existing serving variations pointing to a now-deleted base are not surfaced in the recipe picker for new slot assignment (verified in FEAT-31)
 
 **Implementation notes:**
 - The picker filter helper takes `{ includeDeleted?, includePickerHidden?, isBase? }`.
@@ -1009,17 +1055,19 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2 hr. **Depends on:** FEAT-11, 19. **Enables:** none specifically; quality-of-life.
 
+**Status:** Shipped 2026-06-14.
+
 **Files:**
 - `backend/src/trpc/routers/recipes.ts` (extend with `rate`, `unrate`)
 - `frontend/src/components/recipe-rating.tsx`
 - Update `recipes.get` and `recipes.list` to return average and own rating
 
 **Acceptance criteria:**
-- [ ] `rate({ recipeId, rating })` upserts the row keyed on `(recipe_id, user_id)`
-- [ ] `unrate({ recipeId })` deletes the row
-- [ ] `recipes.get` returns `{ averageRating: number | null, ownRating: number | null, ratingCount: number }`
-- [ ] `recipes.list` returns at least `averageRating` and `ratingCount` per card
-- [ ] UI: star widget on recipe detail; clicking a star sets the rating; clicking the current value clears it
+- `rate({ recipeId, rating })` upserts the row keyed on `(recipe_id, user_id)`
+- `unrate({ recipeId })` deletes the row
+- `recipes.get` returns `{ averageRating: number | null, ownRating: number | null, ratingCount: number }`
+- `recipes.list` returns at least `averageRating` and `ratingCount` per card
+- UI: star widget on recipe detail; clicking a star sets the rating; clicking the current value clears it
 
 **Implementation notes:**
 - Average is recomputed at read time; no denormalisation.
@@ -1043,17 +1091,19 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-11, 19. **Enables:** none specifically.
 
+**Status:** Shipped 2026-06-14.
+
 **Files:**
 - `backend/src/trpc/routers/recipes.ts` (extend with `addComment`, `editComment`, `deleteComment`, `listComments`)
 - `frontend/src/components/recipe-comments.tsx`
 
 **Acceptance criteria:**
-- [ ] `addComment` validates non-empty text, max length (e.g. 2000 chars), inserts a row
-- [ ] `editComment` allowed only when `user_id` matches; updates `comment` and sets `last_updated_at`
-- [ ] `deleteComment` allowed only when `user_id` matches; hard-deletes
-- [ ] `listComments(recipeId)` returns newest-first, joined to the user's display name; null author renders as `[deleted user]`
-- [ ] Comments rendered as plain text (no markdown parsing, no `dangerouslySetInnerHTML`)
-- [ ] Edit and delete affordances hidden when the viewer is not the author
+- `addComment` validates non-empty text, max length (e.g. 2000 chars), inserts a row
+- `editComment` allowed only when `user_id` matches; updates `comment` and sets `last_updated_at`
+- `deleteComment` allowed only when `user_id` matches; hard-deletes
+- `listComments(recipeId)` returns newest-first, joined to the user's display name; null author renders as `[deleted user]`
+- Comments rendered as plain text (no markdown parsing, no `dangerouslySetInnerHTML`)
+- Edit and delete affordances hidden when the viewer is not the author
 
 **Implementation notes:**
 - React's text-content escaping is the XSS defence; do not add markdown or any HTML interpretation.
@@ -1081,17 +1131,19 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-11, 19. **Enables:** none specifically.
 
+**Status:** Shipped 2026-06-15.
+
 **Files:**
 - `backend/src/trpc/routers/recipes.ts` (extend with `addRelated`, `removeRelated`, `listRelated`)
 - `frontend/src/components/related-recipes.tsx`
 
 **Acceptance criteria:**
-- [ ] `addRelated({ recipeId, otherRecipeId })` inserts `(min, max)` ordering to satisfy the `recipe_one_id < recipe_two_id` CHECK
-- [ ] `removeRelated` deletes the row regardless of which side was passed
-- [ ] `listRelated(recipeId)` returns the other side of each pair; filters out soft-deleted recipes
-- [ ] Self-link attempted → `BAD_REQUEST`
-- [ ] Duplicate attempted → `CONFLICT` (PK violation translated to a clean error)
-- [ ] UI: combobox to add a related recipe (reuses the searchable combobox); list of chips with remove; chips link to detail
+- `addRelated({ recipeId, otherRecipeId })` inserts `(min, max)` ordering to satisfy the `recipe_one_id < recipe_two_id` CHECK
+- `removeRelated` deletes the row regardless of which side was passed
+- `listRelated(recipeId)` returns the other side of each pair; filters out soft-deleted recipes
+- Self-link attempted → `BAD_REQUEST`
+- Duplicate attempted → `CONFLICT` (PK violation translated to a clean error)
+- UI: combobox to add a related recipe (reuses the searchable combobox); list of chips with remove; chips link to detail
 
 **Implementation notes:**
 - DB enforces symmetry. The procedure just normalises ordering.
@@ -1120,6 +1172,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3 hr. **Depends on:** FEAT-12, 14. **Enables:** FEAT-28, 29, 30, 31.
 
+**Status:** Shipped 2026-06-15.
+
 **Reuse note:** A `dateUtils` module centralises "today in Europe/London" semantics — first appears here, reused by shelf-life (FEAT-37). The overlap rule and timezone choice are now codified in DEC-38 and DEC-33.
 
 **Files:**
@@ -1130,12 +1184,12 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `backend/src/db/schema/meal-plans.ts` (no `name` column; see DEC-83 — date range is the identifier)
 
 **Acceptance criteria:**
-- [ ] `create({ startDate, endDate })` validates start ≤ end; rejects with `CONFLICT` (`cause.code = 'PLAN_DATE_OVERLAP'`) if any plan with `endDate >= today` overlaps the range; rejects with `BAD_REQUEST` (`cause.code = 'PLAN_RANGE_TOO_LONG'`) if the range exceeds `PLAN_MAX_RANGE_DAYS` (14)
-- [ ] On accept, inserts the plan and generates empty slots for every (date × meal occasion) inside a `withTransaction`
-- [ ] `list({ status: 'active' | 'past' | 'future' | 'all' })` filters per `todayInLondon()`: active = `today BETWEEN startDate AND endDate` (inclusive), past = `endDate < today`, future = `startDate > today`
-- [ ] `get(planId)` returns the plan + all slots, including the joined recipe sub-shape on assigned slots (rendering soft-deleted recipes — DEC-21)
-- [ ] `delete(planId)` hard-deletes the plan; FK cascade removes slots and shopping-list items
-- [ ] Overlap is checked against past-plan-exempt rows only (`endDate >= today`); cross-household plans are excluded
+- `create({ startDate, endDate })` validates start ≤ end; rejects with `CONFLICT` (`cause.code = 'PLAN_DATE_OVERLAP'`) if any plan with `endDate >= today` overlaps the range; rejects with `BAD_REQUEST` (`cause.code = 'PLAN_RANGE_TOO_LONG'`) if the range exceeds `PLAN_MAX_RANGE_DAYS` (14)
+- On accept, inserts the plan and generates empty slots for every (date × meal occasion) inside a `withTransaction`
+- `list({ status: 'active' | 'past' | 'future' | 'all' })` filters per `todayInLondon()`: active = `today BETWEEN startDate AND endDate` (inclusive), past = `endDate < today`, future = `startDate > today`
+- `get(planId)` returns the plan + all slots, including the joined recipe sub-shape on assigned slots (rendering soft-deleted recipes — DEC-21)
+- `delete(planId)` hard-deletes the plan; FK cascade removes slots and shopping-list items
+- Overlap is checked against past-plan-exempt rows only (`endDate >= today`); cross-household plans are excluded
 
 **Implementation notes:**
 - The overlap query: `WHERE household_id = CURRENT_HOUSEHOLD_ID AND end_date >= :today AND NOT (end_date < :new_start OR start_date > :new_end)`. Inclusive-boundary semantics: a plan ending on D blocks a new plan starting on D.
@@ -1165,17 +1219,19 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-27. **Enables:** FEAT-31 (UI), FEAT-34.
 
+**Status:** Shipped 2026-06-15.
+
 **Files:**
 - `backend/src/trpc/routers/plans.ts` (extend)
 - `shared/src/schemas/plans.ts` (extend)
 
 **Acceptance criteria:**
-- [ ] `updateRange` re-runs overlap validation (excluding this plan)
-- [ ] If new range is a strict superset, generate empty slots for the added dates
-- [ ] If new range shrinks on either side, delete slots whose date falls outside the new range (in the same transaction)
-- [ ] Mixed (shrink one side, extend the other) handled in a single transaction
-- [ ] Returns the updated plan with its now-current slots
-- [ ] Reject if any not-yet-confirmed loss of assigned slots — i.e. the procedure requires `{ confirmDestructive: true }` if the shrink would delete a non-empty slot; without confirmation, returns `BAD_REQUEST` with the list of slots that would be lost in `cause`
+- `updateRange` re-runs overlap validation (excluding this plan)
+- If new range is a strict superset, generate empty slots for the added dates
+- If new range shrinks on either side, delete slots whose date falls outside the new range (in the same transaction)
+- Mixed (shrink one side, extend the other) handled in a single transaction
+- Returns the updated plan with its now-current slots
+- Reject if any not-yet-confirmed loss of assigned slots — i.e. the procedure requires `{ confirmDestructive: true }` if the shrink would delete a non-empty slot; without confirmation, returns `BAD_REQUEST` with the list of slots that would be lost in `cause`
 
 **Implementation notes:**
 - Querying "slots that would be lost" before the transaction starts means a separate read; for household scale this is fine.
@@ -1203,18 +1259,20 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2 hr. **Depends on:** FEAT-27. **Enables:** none specifically.
 
+**Status:** Shipped 2026-06-15.
+
 **Files:**
 - `backend/src/trpc/routers/plans.ts` (extend)
 - `shared/src/schemas/plans.ts` (extend)
 
 **Acceptance criteria:**
-- [ ] Duration = source `endDate - startDate` (inclusive)
-- [ ] New plan's `endDate = newStartDate + duration`
-- [ ] Overlap rule applies (CONFLICT if it would overlap an active plan)
-- [ ] All slot assignments copied: `slot_type`, `recipe_id`, `number_of_servings`, `chef_user_id`, `comment`, `cooks_base_recipe_id`, `cooks_base_servings`
-- [ ] Wrapped in a transaction
-- [ ] Slots' dates remapped by offset (`new_date = source_date + (newStartDate - sourceStartDate)`)
-- [ ] Returns the new plan id
+- Duration = source `endDate - startDate` (inclusive)
+- New plan's `endDate = newStartDate + duration`
+- Overlap rule applies (CONFLICT if it would overlap an active plan)
+- All slot assignments copied: `slot_type`, `recipe_id`, `number_of_servings`, `chef_user_id`, `comment`, `cooks_base_recipe_id`, `cooks_base_servings`
+- Wrapped in a transaction
+- Slots' dates remapped by offset (`new_date = source_date + (newStartDate - sourceStartDate)`)
+- Returns the new plan id
 
 **Implementation notes:**
 - This is the cleanest way to test the transaction helper, since failure mid-copy must leave no orphan plan.
@@ -1245,16 +1303,18 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2 hr. **Depends on:** FEAT-12, 19, 27. **Enables:** FEAT-31, 32.
 
+**Status:** Shipped 2026-06-15.
+
 **Files:**
 - `backend/src/trpc/routers/slots.ts`
 - `shared/src/schemas/slots.ts`
 
 **Acceptance criteria:**
-- [ ] `update` validates the slot-type ↔ recipe pairing
-- [ ] Switching from `recipe` to non-recipe nulls `recipe_id` and `number_of_servings`
-- [ ] `recipe_id` must reference a non-deleted recipe at assignment time (deleted recipes can remain on existing slots — historical render)
-- [ ] `chef_user_id` must be a valid user
-- [ ] Validation that `recipe.householdId === CURRENT_HOUSEHOLD_ID`
+- `update` validates the slot-type ↔ recipe pairing
+- Switching from `recipe` to non-recipe nulls `recipe_id` and `number_of_servings`
+- `recipe_id` must reference a non-deleted recipe at assignment time (deleted recipes can remain on existing slots — historical render)
+- `chef_user_id` must be a valid user
+- Validation that `recipe.householdId === CURRENT_HOUSEHOLD_ID`
 
 **Implementation notes:**
 - The procedure is one endpoint covering all slot state transitions; UI calls it with whichever fields apply.
@@ -1286,6 +1346,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 4 hr. **Depends on:** FEAT-19, 27, 28, 30. **Enables:** FEAT-32, 33, 34.
 
+**Status:** Shipped 2026-06-15.
+
 **Reuse note:** The optimistic-update pattern lands first here. Establish a small `useOptimisticSlotUpdate` hook that other slot-related mutations can compose. The recipe-bank's filter (use the picker helper from FEAT-19) is the same machinery the slot editor's recipe picker reuses.
 
 **Files:**
@@ -1297,14 +1359,14 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `frontend/src/hooks/use-optimistic-slot-update.ts`
 
 **Acceptance criteria:**
-- [ ] Plan URL is `/plans/$planId?start=YYYY-MM-DD&end=YYYY-MM-DD` (start/end optional, default to plan range)
-- [ ] Recipe Bank: scrollable column of compact cards; clicking a card selects it (visual selection state)
-- [ ] Selected recipe + click on empty slot → assignment (slot updates immediately; mutation rolls back on error)
-- [ ] Click on an assigned slot → editor sheet opens (mobile-friendly bottom sheet)
-- [ ] Editor exposes: change recipe (combobox), number of servings (with default = recipe.baseServings), slot type (radio: recipe / eat_out / takeaway / leftovers / empty), chef (select from household users), comment (textarea)
-- [ ] Clear button on the editor returns the slot to empty
-- [ ] Recipe Bank filters out soft-deleted recipes and serving variations whose base is soft-deleted (the pickable helper)
-- [ ] Touch-first: the slot editor works one-handed on a phone; the recipe bank is scrollable above the grid on small screens
+- Plan URL is `/plans/$planId?start=YYYY-MM-DD&end=YYYY-MM-DD` (start/end optional, default to plan range)
+- Recipe Bank: scrollable column of compact cards; clicking a card selects it (visual selection state)
+- Selected recipe + click on empty slot → assignment (slot updates immediately; mutation rolls back on error)
+- Click on an assigned slot → editor sheet opens (mobile-friendly bottom sheet)
+- Editor exposes: change recipe (combobox), number of servings (with default = recipe.baseServings), slot type (radio: recipe / eat_out / takeaway / leftovers / empty), chef (select from household users), comment (textarea)
+- Clear button on the editor returns the slot to empty
+- Recipe Bank filters out soft-deleted recipes and serving variations whose base is soft-deleted (the pickable helper)
+- Touch-first: the slot editor works one-handed on a phone; the recipe bank is scrollable above the grid on small screens
 
 **Implementation notes:**
 - Optimistic updates use TanStack Query's `onMutate`/`onError`/`onSettled` pattern; the hook centralises rollback logic.
@@ -1348,6 +1410,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3–4 hr. **Depends on:** FEAT-23, 30, 31. **Enables:** FEAT-36 (aggregation), FEAT-41 (plant-points).
 
+**Status:** Shipped 2026-06-17.
+
 **Reuse note:** The base-supply check logic ("does this serving-variation meal have a base cooked earlier or here?") will be reused by aggregation (FEAT-36) and plant-points (FEAT-41) — though for different purposes. Factor it as a query over the plan's slots, then consume it in the planner UI here.
 
 **Files:**
@@ -1358,13 +1422,13 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `frontend/src/components/planner/serving-variation-warning.tsx`
 
 **Acceptance criteria:**
-- [ ] Slot editor: "What are you eating?" combobox (any pickable recipe); "Cooking a base for batch use?" combobox (optional; filtered to `is_base = true`); servings input for the base cook (required when base cook set). The base-cook section is shown on **every slot type** — recipe, eat-out, takeaway, leftovers, empty — because cooking a base is decoupled from what the slot eats (DEC-24); only the pre-suggestion below is variation-specific.
-- [ ] If the eating recipe is a serving-variation (has `base_recipe_id`), the base picker pre-suggests that base (user can override or clear)
-- [ ] DB joint-set CHECK already enforces both fields set or both null; UI mirrors the constraint
-- [ ] Server-side procedure rejects `cooks_base_recipe_id` referring to a non-`is_base` recipe
-- [ ] Soft warning shown on the slot card and in the editor when a serving-variation meal lacks base supply (no earlier slot or same slot cooking the meal's base)
-- [ ] Soft warning is non-blocking — save proceeds
-- [ ] Slot card renders two lines: "Meal: X (×N)" and "Cook base: Y (×M)" when base-cook is set
+- Slot editor: "What are you eating?" combobox (any pickable recipe); "Cooking a base for batch use?" combobox (optional; filtered to `is_base = true`); servings input for the base cook (required when base cook set). The base-cook section is shown on **every slot type** — recipe, eat-out, takeaway, leftovers, empty — because cooking a base is decoupled from what the slot eats (DEC-24); only the pre-suggestion below is variation-specific.
+- If the eating recipe is a serving-variation (has `base_recipe_id`), the base picker pre-suggests that base (user can override or clear)
+- DB joint-set CHECK already enforces both fields set or both null; UI mirrors the constraint
+- Server-side procedure rejects `cooks_base_recipe_id` referring to a non-`is_base` recipe
+- Soft warning shown on the slot card and in the editor when a serving-variation meal lacks base supply (no earlier slot or same slot cooking the meal's base)
+- Soft warning is non-blocking — save proceeds
+- Slot card renders two lines: "Meal: X (×N)" and "Cook base: Y (×M)" when base-cook is set
 
 **Implementation notes:**
 - `hasBaseSupply`: SQL that asks "is there any slot in this plan with `cooks_base_recipe_id = ?` whose date ≤ current slot's date and (date < current OR same slot.id)?"
@@ -1389,6 +1453,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 ### FEAT-33 — Pair switch UI (full ↔ batch toggle on slot) — **REMOVED (DEC-87)**
 
+**Status:** Removed by DEC-87.
+
 > **Removed by DEC-87.** This feature depended on `paired_recipe_id`, which has
 > been dropped. There is no full↔batch slot toggle; to change a slot's recipe the
 > user re-picks it in the slot editor. `pair-switch-button.tsx` is deleted.
@@ -1402,17 +1468,19 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2 hr. **Depends on:** FEAT-27, 28, 29. **Enables:** none specifically.
 
+**Status:** Shipped 2026-06-18.
+
 **Files:**
 - `frontend/src/routes/_authed/plans/index.tsx`
 - `frontend/src/components/planner/plan-list-card.tsx`
 - `frontend/src/components/planner/new-plan-dialog.tsx`
 
 **Acceptance criteria:**
-- [ ] Status filter (radio or tabs): active / past / future / all (default: active)
-- [ ] New-plan dialog: start date, end date; calls `plans.create`; on success, navigates to the new plan
-- [ ] Plan card: date range, slot-fill summary (e.g. "12/14 slots assigned"); actions: open, duplicate, delete
-- [ ] Duplicate action opens a small dialog asking for the new start date and name
-- [ ] Soft-delete prompts a confirm
+- Status filter (radio or tabs): active / past / future / all (default: active)
+- New-plan dialog: start date, end date; calls `plans.create`; on success, navigates to the new plan
+- Plan card: date range, slot-fill summary (e.g. "12/14 slots assigned"); actions: open, duplicate, delete
+- Duplicate action opens a small dialog asking for the new start date and name
+- Soft-delete prompts a confirm
 
 **Implementation notes:**
 - The slot-fill summary requires a small read (count of non-empty slots per plan); add it to `plans.list` to avoid N+1.
@@ -1439,17 +1507,19 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-16, 11, 12, 22. **Enables:** none specifically; closes the account-management loop.
 
+**Status:** Shipped 2026-06-18.
+
 **Files:**
 - `backend/src/trpc/routers/user.ts` (extend with `deleteAccount`)
 - `frontend/src/routes/_authed/settings.tsx` (extend with delete section)
 - `frontend/src/components/danger-confirm-dialog.tsx`
 
 **Acceptance criteria:**
-- [ ] `deleteAccount` runs all seven steps inside one `withTransaction`
-- [ ] After commit, the procedure signs out the session
-- [ ] Settings page has a "Danger zone" section with a confirm dialog requiring the user to type their email to enable the button
-- [ ] Pre-deletion summary: shows count of comments, recipes, plans that will be tombstoned (informational)
-- [ ] After deletion, the user is redirected to `/sign-in` with a "Your account has been deleted" message
+- `deleteAccount` runs all seven steps inside one `withTransaction`
+- After commit, the procedure signs out the session
+- Settings page has a "Danger zone" section with a confirm dialog requiring the user to type their email to enable the button
+- Pre-deletion summary: shows count of comments, recipes, plans that will be tombstoned (informational)
+- After deletion, the user is redirected to `/sign-in` with a "Your account has been deleted" message
 
 **Implementation notes:**
 - Order matters: drafts and ratings are hard-deleted first to clear FKs that point to the user with `ON DELETE RESTRICT`; the rest set NULL; finally the user row is deleted.
@@ -1480,6 +1550,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 4 hr. **Depends on:** FEAT-19, 27, 30, 32. **Enables:** FEAT-37, 38, 39.
 
+**Status:** Shipped 2026-06-18.
+
 **Reuse note:** The procedure's output DTO (lines with `ingredient`, `category`, `totalQuantity`, `contributingSlots[]`) is consumed by the UI (FEAT-38) and the shelf-life logic (FEAT-37). Design the DTO once, including the `contributingSlots` shape (slot id, recipe name, date, scaled quantity) — both consumers need it.
 
 **Files:**
@@ -1488,14 +1560,14 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `shared/src/schemas/shopping.ts`
 
 **Acceptance criteria:**
-- [ ] Joins: `meal_plan_slots` → `recipes` (the eating recipe) → `recipe_ingredients` → `ingredients` → `ingredient_categories`
-- [ ] Scaling: each ingredient line contributes `recipe_ingredient.quantity × (slot.number_of_servings / recipe.base_servings)`
-- [ ] Non-recipe slot types contribute nothing from the meal recipe
-- [ ] Base-cook contribution: for each slot with `cooks_base_recipe_id` set, add the base recipe's ingredients scaled by `slot.cooks_base_servings / base_recipe.base_servings`
-- [ ] Serving-variation meals (meal recipe's `base_recipe_id` is set): include only the meal recipe's own ingredients; the base is supplied via a `cooks_base_*` slot somewhere
-- [ ] Same ingredient appearing on multiple lines of the same recipe (e.g. "onion sliced" + "onion diced") aggregates as a single total
-- [ ] Output grouped by `ingredient_categories.name`, ordered by category then ingredient name
-- [ ] Output includes per-line `contributingSlots: [{ slotId, recipeName, date, scaledQuantity }]`
+- Joins: `meal_plan_slots` → `recipes` (the eating recipe) → `recipe_ingredients` → `ingredients` → `ingredient_categories`
+- Scaling: each ingredient line contributes `recipe_ingredient.quantity × (slot.number_of_servings / recipe.base_servings)`
+- Non-recipe slot types contribute nothing from the meal recipe
+- Base-cook contribution: for each slot with `cooks_base_recipe_id` set, add the base recipe's ingredients scaled by `slot.cooks_base_servings / base_recipe.base_servings`
+- Serving-variation meals (meal recipe's `base_recipe_id` is set): include only the meal recipe's own ingredients; the base is supplied via a `cooks_base_*` slot somewhere
+- Same ingredient appearing on multiple lines of the same recipe (e.g. "onion sliced" + "onion diced") aggregates as a single total
+- Output grouped by `ingredient_categories.name`, ordered by category then ingredient name
+- Output includes per-line `contributingSlots: [{ slotId, recipeName, date, scaledQuantity }]`
 
 **Implementation notes:**
 - Do the aggregation in one round-trip if possible: a CTE union of (meal-recipe contributions) and (base-cook contributions), then sum by ingredient.
@@ -1525,15 +1597,17 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 1–2 hr. **Depends on:** FEAT-36. **Enables:** FEAT-38.
 
+**Status:** Shipped 2026-06-18.
+
 **Files:**
 - `backend/src/lib/shopping-aggregation.ts` (extend)
 - `shared/src/schemas/shopping.ts` (extend)
 
 **Acceptance criteria:**
-- [ ] Each shopping-list line carries `shelfLifeWarning?: { latestNeededDate: string, daysOverflow: number }`
-- [ ] Warning fires only if the ingredient's `average_shelf_life_days` is set AND any contributing slot date > `planStart + shelfLifeDays`
-- [ ] `latestNeededDate` is the maximum contributing-slot date
-- [ ] If no slot exceeds shelf life, the field is absent
+- Each shopping-list line carries `shelfLifeWarning?: { latestNeededDate: string, daysOverflow: number }`
+- Warning fires only if the ingredient's `average_shelf_life_days` is set AND any contributing slot date > `planStart + shelfLifeDays`
+- `latestNeededDate` is the maximum contributing-slot date
+- If no slot exceeds shelf life, the field is absent
 
 **Implementation notes:**
 - Compute alongside the aggregation; one extra pass over the aggregated lines.
@@ -1559,17 +1633,19 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3 hr. **Depends on:** FEAT-36. **Enables:** FEAT-39, FEAT-43.
 
+**Status:** Shipped 2026-06-18.
+
 **Files:**
 - `backend/src/trpc/routers/shopping.ts` (extend)
 - `backend/src/lib/shopping-aggregation.ts` (extend with quantity tracking)
 - `shopping_list_items` table needs an extra column for "last-checked quantity" — adjust schema (FEAT-12 left it minimal). Note: this is a small additive migration here, not a re-do.
 
 **Acceptance criteria:**
-- [ ] First `getForPlan(planId)` reads existing `shopping_list_items` rows; for any aggregated ingredient missing a row, inserts one (`is_checked = false`, `lastCheckedQuantity = NULL`)
-- [ ] Aggregated lines whose `current total != lastCheckedQuantity` (when `is_checked = true`) reset to `is_checked = false`
-- [ ] `toggleChecked` updates `is_checked` and, when set to true, stores `lastCheckedQuantity = currentTotal`
-- [ ] The output of `getForPlan` returns the post-reset state
-- [ ] Schema migration adds `last_checked_quantity numeric(10,3) NULL` to `shopping_list_items`
+- First `getForPlan(planId)` reads existing `shopping_list_items` rows; for any aggregated ingredient missing a row, inserts one (`is_checked = false`, `lastCheckedQuantity = NULL`)
+- Aggregated lines whose `current total != lastCheckedQuantity` (when `is_checked = true`) reset to `is_checked = false`
+- `toggleChecked` updates `is_checked` and, when set to true, stores `lastCheckedQuantity = currentTotal`
+- The output of `getForPlan` returns the post-reset state
+- Schema migration adds `last_checked_quantity numeric(10,3) NULL` to `shopping_list_items`
 
 **Implementation notes:**
 - The reset runs *inside* `getForPlan` as part of the aggregation flow — the read also writes if there's a change. Use a transaction.
@@ -1597,6 +1673,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3 hr. **Depends on:** FEAT-36, 37, 38. **Enables:** FEAT-42.
 
+**Status:** Shipped 2026-06-19.
+
 **Files:**
 - `frontend/src/routes/_authed/plans/$planId.shopping.tsx`
 - `frontend/src/components/shopping/category-section.tsx`
@@ -1605,12 +1683,12 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `frontend/src/print.css` (print stylesheet)
 
 **Acceptance criteria:**
-- [ ] List grouped by category in display order
-- [ ] Each line: checkbox, ingredient name, total quantity + unit, contributing recipes (collapsible)
-- [ ] Shelf-life warning rendered as a non-blocking badge with the `latestNeededDate`
-- [ ] Check toggle calls `toggleChecked`; optimistic update
-- [ ] Print stylesheet: hide nav, render in single column, keep category groupings, hide contributing-recipes section
-- [ ] Works one-handed on a phone (large tap targets, no horizontal scroll)
+- List grouped by category in display order
+- Each line: checkbox, ingredient name, total quantity + unit, contributing recipes (collapsible)
+- Shelf-life warning rendered as a non-blocking badge with the `latestNeededDate`
+- Check toggle calls `toggleChecked`; optimistic update
+- Print stylesheet: hide nav, render in single column, keep category groupings, hide contributing-recipes section
+- Works one-handed on a phone (large tap targets, no horizontal scroll)
 
 **Implementation notes:**
 - Optimistic updates on check toggle use the same hook scaffold as the slot updates (FEAT-31).
@@ -1642,6 +1720,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 4 hr. **Depends on:** FEAT-31. **Enables:** none.
 
+**Status:** Shipped 2026-06-20.
+
 **Reuse note:** Slot mutation goes through the existing `useOptimisticSlotUpdate` for bank → slot drops (same shape as click-to-assign). Slot ↔ slot relocate/swap uses a sibling hook `useOptimisticSlotRelocate` that mirrors the `onMutate` / `onError` / `onSettled` scaffold but patches two slots in cache. Don't fork the existing hook's internals — mirror them. The slot-editor sheet (FEAT-31) is reused unchanged below `lg` — including its recipe combobox path (`SearchableCombobox`). The slot card's named content regions (cross-cutting #14) gain an additive `dragHandle` / `droppable` prop pair; do not rewrite.
 
 **Files:**
@@ -1656,20 +1736,20 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `shared/src/schemas/slots.ts` (add `relocateSlotInputSchema = z.object({ sourceSlotId, destSlotId })`)
 
 **Acceptance criteria:**
-- [ ] `useIsLargeViewport()` returns true when `matchMedia('(min-width: 64rem)')` matches, updates on viewport change without a remount loop, and defaults to false during SSR / initial render
-- [ ] `<DndContext>` mounts at every viewport with pointer, keyboard, and touch sensors; populated slot cells are draggable and every slot cell is droppable on phones, tablets, and desktops
-- [ ] Below `lg`: `<RecipeBank>` is not rendered; `recipes.list` is not called; the assignment-hint banner is not rendered; tapping any slot opens the editor sheet, which assigns via its existing combobox path
-- [ ] At `lg+`: bank renders alongside the grid; click-to-assign continues to work; bank → slot drag is enabled in addition to slot ↔ slot drag
-- [ ] Bank → empty-slot drag fires the same mutation shape as click-to-assign (`slots.update`)
-- [ ] Slot → empty-slot drag fires `slots.relocate({ sourceSlotId, destSlotId })`; source slot becomes empty, dest receives source's full content (`recipe_id`, `number_of_servings`, `chef_user_id`, `comment`, `cooks_base_recipe_id`, `cooks_base_servings`)
-- [ ] Slot → populated-slot drag fires `slots.relocate`; contents swap fully
-- [ ] Drag from bank onto a *populated* slot is rejected client-side (no mutation fires); user must clear first
-- [ ] Cross-plan drops are impossible (single-plan only)
-- [ ] Keyboard a11y: bank rows and populated slots respond to `space` / `enter` to grab; arrow keys navigate slots; `space` drops; `escape` cancels; dnd-kit screen-reader announcements fire on start / over / end / cancel
-- [ ] Touch at `lg+` needs a 200 ms hold to lift a drag; a brief tap remains click-to-assign
-- [ ] Optimistic updates roll back on error (both bank→slot and slot↔slot paths)
-- [ ] Server `slots.relocate` is atomic under `withTransaction`; an error after the first write rolls back the second
-- [ ] Server `slots.relocate` rejects cross-household source / dest with `FORBIDDEN`
+- `useIsLargeViewport()` returns true when `matchMedia('(min-width: 64rem)')` matches, updates on viewport change without a remount loop, and defaults to false during SSR / initial render
+- `<DndContext>` mounts at every viewport with pointer, keyboard, and touch sensors; populated slot cells are draggable and every slot cell is droppable on phones, tablets, and desktops
+- Below `lg`: `<RecipeBank>` is not rendered; `recipes.list` is not called; the assignment-hint banner is not rendered; tapping any slot opens the editor sheet, which assigns via its existing combobox path
+- At `lg+`: bank renders alongside the grid; click-to-assign continues to work; bank → slot drag is enabled in addition to slot ↔ slot drag
+- Bank → empty-slot drag fires the same mutation shape as click-to-assign (`slots.update`)
+- Slot → empty-slot drag fires `slots.relocate({ sourceSlotId, destSlotId })`; source slot becomes empty, dest receives source's full content (`recipe_id`, `number_of_servings`, `chef_user_id`, `comment`, `cooks_base_recipe_id`, `cooks_base_servings`)
+- Slot → populated-slot drag fires `slots.relocate`; contents swap fully
+- Drag from bank onto a *populated* slot is rejected client-side (no mutation fires); user must clear first
+- Cross-plan drops are impossible (single-plan only)
+- Keyboard a11y: bank rows and populated slots respond to `space` / `enter` to grab; arrow keys navigate slots; `space` drops; `escape` cancels; dnd-kit screen-reader announcements fire on start / over / end / cancel
+- Touch at `lg+` needs a 200 ms hold to lift a drag; a brief tap remains click-to-assign
+- Optimistic updates roll back on error (both bank→slot and slot↔slot paths)
+- Server `slots.relocate` is atomic under `withTransaction`; an error after the first write rolls back the second
+- Server `slots.relocate` rejects cross-household source / dest with `FORBIDDEN`
 
 **Implementation notes:**
 - One `DndContext` for the whole planner page; `onDragEnd` discriminates draggable id namespace (`recipe:<id>` vs `slot:<id>`) and dispatches the appropriate mutation.
@@ -1706,6 +1786,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3 hr. **Depends on:** FEAT-19 (recipe-level), 23, 27, 32. **Enables:** none specifically; quality feature.
 
+**Status:** Shipped 2026-06-21.
+
 **Reuse note:** The recipe-level `plant-points.ts` helper from FEAT-19 is the building block. The traversal logic is *new* but composed of the same `is_plant` distinction. Keep the traversal in one place; tests against the day/plan layer exercise the recipe-level helper indirectly.
 
 **Files:**
@@ -1715,11 +1797,11 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `frontend/src/components/planner/planner-grid.tsx` (extend)
 
 **Acceptance criteria:**
-- [ ] `forDay`: collect plant ingredients from each slot's eating recipe (traversing `base_recipe_id` for serving-variation meals), union with the base-cook recipe's plant ingredients if `cooks_base_recipe_id` is set, then `COUNT(DISTINCT)`
-- [ ] `forPlan`: same logic aggregated across all days
-- [ ] Non-recipe slot types contribute zero unless they cook a base (a `cooks_base_recipe_id` set on a takeaway slot still counts)
-- [ ] Dedup: if meal's `base_recipe_id` = `cooks_base_recipe_id` on the same slot, plant ingredients counted once
-- [ ] UI: badge on each day row of the planner showing day total; plan total in the plan header
+- `forDay`: collect plant ingredients from each slot's eating recipe (traversing `base_recipe_id` for serving-variation meals), union with the base-cook recipe's plant ingredients if `cooks_base_recipe_id` is set, then `COUNT(DISTINCT)`
+- `forPlan`: same logic aggregated across all days
+- Non-recipe slot types contribute zero unless they cook a base (a `cooks_base_recipe_id` set on a takeaway slot still counts)
+- Dedup: if meal's `base_recipe_id` = `cooks_base_recipe_id` on the same slot, plant ingredients counted once
+- UI: badge on each day row of the planner showing day total; plan total in the plan header
 
 **Implementation notes:**
 - Best done in one SQL query per granularity using UNION + DISTINCT — let the DB handle dedup.
@@ -1746,6 +1828,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3 hr. **Depends on:** FEAT-04, 39. **Enables:** FEAT-43.
 
+**Status:** Shipped 2026-06-21.
+
 **Files:**
 - `frontend/vite.config.ts` (add `vite-plugin-pwa`)
 - `frontend/public/manifest.webmanifest` (or generate via plugin config)
@@ -1753,12 +1837,12 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `frontend/src/sw-register.ts`
 
 **Acceptance criteria:**
-- [ ] Manifest references the right icons and theme colours; `start_url` correctly set
-- [ ] Service worker registered in production builds (skip in dev to avoid caching surprises)
-- [ ] Network-first runtime caching configured for the shopping-list query URL pattern (tRPC URLs follow a `batch=1&input=...` shape — match by path prefix)
-- [ ] On a clean install, browsing to a shopping list works; killing connectivity and reloading still shows the last-fetched list
-- [ ] "Install app" affordance available in supporting browsers
-- [ ] iOS Safari quirks accepted but documented (no install prompt, but add-to-home-screen still works)
+- Manifest references the right icons and theme colours; `start_url` correctly set
+- Service worker registered in production builds (skip in dev to avoid caching surprises)
+- Network-first runtime caching configured for the shopping-list query URL pattern (tRPC URLs follow a `batch=1&input=...` shape — match by path prefix)
+- On a clean install, browsing to a shopping list works; killing connectivity and reloading still shows the last-fetched list
+- "Install app" affordance available in supporting browsers
+- iOS Safari quirks accepted but documented (no install prompt, but add-to-home-screen still works)
 
 **Implementation notes:**
 - `vite-plugin-pwa` with `registerType: 'autoUpdate'` and Workbox runtime caching.
@@ -1787,18 +1871,20 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3–4 hr. **Depends on:** FEAT-38, 42. **Enables:** none specifically; offline-shopping UX.
 
+**Status:** Shipped 2026-06-21.
+
 **Files:**
 - `frontend/src/lib/offline-queue.ts` (IndexedDB-backed)
 - `frontend/src/components/shopping/list-line.tsx` (extend with queued indicator)
 - `frontend/src/lib/trpc.ts` (extend with a link that catches network errors and queues toggles)
 
 **Acceptance criteria:**
-- [ ] Toggle mutations made while offline are stored in IndexedDB with `{ id, planId, ingredientId, isChecked, queuedAt }`
-- [ ] UI shows queued state immediately (optimistic) with a small "pending sync" indicator
-- [ ] On `online` event (or service-worker `sync` event if used), queue drains in chronological order
-- [ ] Successful drain removes the entry; failure (auth / network) keeps it for retry
-- [ ] If two queued toggles target the same line, only the latest is kept (collapse on enqueue)
-- [ ] Conflict on sync (server's `lastCheckedQuantity` differs) — LWW per current line: the queued action wins, but if a quantity reset happened server-side the line may already be unchecked; surface the reconciliation gracefully
+- Toggle mutations made while offline are stored in IndexedDB with `{ id, planId, ingredientId, isChecked, queuedAt }`
+- UI shows queued state immediately (optimistic) with a small "pending sync" indicator
+- On `online` event (or service-worker `sync` event if used), queue drains in chronological order
+- Successful drain removes the entry; failure (auth / network) keeps it for retry
+- If two queued toggles target the same line, only the latest is kept (collapse on enqueue)
+- Conflict on sync (server's `lastCheckedQuantity` differs) — LWW per current line: the queued action wins, but if a quantity reset happened server-side the line may already be unchecked; surface the reconciliation gracefully
 
 **Implementation notes:**
 - IndexedDB is the right store (cookies/localStorage are too small/unsuitable).
@@ -1829,6 +1915,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 1–2 hr. **Depends on:** FEAT-03, 06. **Enables:** FEAT-45.
 
+**Status:** Shipped 2026-06-21.
+
 **Reuse note:** This is the second consumer of `req.id` after FEAT-03; FEAT-45 is the third. Keep the field name (`reqId` vs `request_id` vs `req.id`) consistent across all three or cross-reference breaks.
 
 **Files:**
@@ -1837,11 +1925,11 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `docs/measurements.md` (note: log volume baseline)
 
 **Acceptance criteria:**
-- [ ] In production, Pino streams JSON entries to Axiom via the official transport (`@axiomhq/pino` or similar)
-- [ ] Local dev keeps pretty-printed stdout (no Axiom send)
-- [ ] Every entry includes `reqId` matching the value the same request shows in response headers (if exposed) and in Sentry tags (FEAT-45)
-- [ ] Startup, shutdown, and error events all reach Axiom
-- [ ] No PII is in log entries that wasn't already in the request line (specifically — request bodies are not logged)
+- In production, Pino streams JSON entries to Axiom via the official transport (`@axiomhq/pino` or similar)
+- Local dev keeps pretty-printed stdout (no Axiom send)
+- Every entry includes `reqId` matching the value the same request shows in response headers (if exposed) and in Sentry tags (FEAT-45)
+- Startup, shutdown, and error events all reach Axiom
+- No PII is in log entries that wasn't already in the request line (specifically — request bodies are not logged)
 
 **Implementation notes:**
 - Pino transports run in a worker thread by default; verify the bundle handles that path (esbuild + `pino`'s transport spawn can be finicky — pre-bundle the transport or use Pino's `customLevels` to log to a custom stream).
@@ -1868,6 +1956,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-44. **Enables:** none specifically.
 
+**Status:** Shipped 2026-06-21.
+
 **Files:**
 - `backend/src/plugins/sentry.ts`
 - `frontend/src/lib/sentry.ts`
@@ -1876,13 +1966,13 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - Sentry dashboard configuration (one-time)
 
 **Acceptance criteria:**
-- [ ] Backend Sentry initialised before Fastify plugins; captures unhandled errors and explicit `Sentry.captureException`
-- [ ] Frontend Sentry initialised before React renders; captures error boundary errors and unhandled rejections
-- [ ] `beforeSend` strips: `Cookie` header, `Authorization` header, any field named `email` (case-insensitive) anywhere in the payload
-- [ ] Session replay disabled in both SDKs
-- [ ] Backend attaches the current request's `reqId` as a Sentry tag on each captured event
-- [ ] Sentry project alert: notify on >5 events / 5 min absolute threshold (configured in the Sentry dashboard, documented in `OPERATIONS.md`)
-- [ ] Synthetic error in dev shows up in Sentry with scrubbed payload
+- Backend Sentry initialised before Fastify plugins; captures unhandled errors and explicit `Sentry.captureException`
+- Frontend Sentry initialised before React renders; captures error boundary errors and unhandled rejections
+- `beforeSend` strips: `Cookie` header, `Authorization` header, any field named `email` (case-insensitive) anywhere in the payload
+- Session replay disabled in both SDKs
+- Backend attaches the current request's `reqId` as a Sentry tag on each captured event
+- Sentry project alert: notify on >5 events / 5 min absolute threshold (configured in the Sentry dashboard, documented in `OPERATIONS.md`)
+- Synthetic error in dev shows up in Sentry with scrubbed payload
 
 **Implementation notes:**
 - `beforeSend` is the right hook; `beforeBreadcrumb` for breadcrumbs that also leak (URL params).
@@ -1910,16 +2000,18 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 1–2 hr. **Depends on:** FEAT-14. **Enables:** none specifically.
 
+**Status:** Shipped 2026-06-22.
+
 **Files:**
 - `backend/src/plugins/rate-limit.ts`
 - `backend/src/server.ts` (register plugin)
 
 **Acceptance criteria:**
-- [ ] Plugin registered before the tRPC adapter
-- [ ] `keyGenerator` returns IP for unauth, session id for auth (where present), and email (from request body) for the magic-link route
-- [ ] Storage: in-memory (single Fly machine — fine for v1; if scaled out later, plug Redis)
-- [ ] 429 responses include a `Retry-After` header
-- [ ] Returned error body uses a stable shape consistent with other tRPC errors (or escapes the tRPC envelope cleanly)
+- Plugin registered before the tRPC adapter
+- `keyGenerator` returns IP for unauth, session id for auth (where present), and email (from request body) for the magic-link route
+- Storage: in-memory (single Fly machine — fine for v1; if scaled out later, plug Redis)
+- 429 responses include a `Retry-After` header
+- Returned error body uses a stable shape consistent with other tRPC errors (or escapes the tRPC envelope cleanly)
 
 **Implementation notes:**
 - The magic-link route lives under `/api/auth/*` which Better Auth owns; you may need to inspect the route handler and apply a per-route limit via Fastify hooks rather than the plugin's automatic key generation.
@@ -1946,17 +2038,19 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 1 hr. **Depends on:** FEAT-09. **Enables:** robust deploys via FEAT-49.
 
+**Status:** Shipped 2026-06-22.
+
 **Files:**
 - `backend/src/routes/health.ts`
 - `backend/src/server.ts` (register; exempt from auth pre-handler)
 
 **Acceptance criteria:**
-- [ ] Endpoint at `GET /api/health`
-- [ ] Performs a cheap DB probe (`select 1`) with a short timeout
-- [ ] Returns 200 on success, 503 on DB failure
-- [ ] Exempt from the auth pre-handler
-- [ ] Exempt from rate limiting (Fly will hit it frequently)
-- [ ] No logging at `info` level for this route (skip access log to keep volume sane) — or sample it
+- Endpoint at `GET /api/health`
+- Performs a cheap DB probe (`select 1`) with a short timeout
+- Returns 200 on success, 503 on DB failure
+- Exempt from the auth pre-handler
+- Exempt from rate limiting (Fly will hit it frequently)
+- No logging at `info` level for this route (skip access log to keep volume sane) — or sample it
 
 **Implementation notes:**
 - A 2-second DB timeout is reasonable. Longer than that and Fly should consider the machine unhealthy.
@@ -1984,16 +2078,18 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 1–2 hr. **Depends on:** FEAT-03, 18, 45. **Enables:** none specifically.
 
+**Status:** Shipped 2026-06-22.
+
 **Files:**
 - `backend/src/plugins/security.ts` (extend helmet config)
 
 **Acceptance criteria:**
-- [ ] `Content-Security-Policy` header set with the explicit policy
-- [ ] `img-src` includes `'self'`, `res.cloudinary.com`, `data:`
-- [ ] `connect-src` includes `'self'` and Sentry's ingest endpoint
-- [ ] `script-src` and `style-src` allow `'self'` plus only what shadcn/Tailwind strictly requires (inline-styles for shadcn's CSS variables need handling — either nonce-based or `'unsafe-inline'` for styles only, documented as a known compromise)
-- [ ] `frame-ancestors 'none'` (with `X-Frame-Options` as a backup)
-- [ ] HSTS enabled
+- `Content-Security-Policy` header set with the explicit policy
+- `img-src` includes `'self'`, `res.cloudinary.com`, `data:`
+- `connect-src` includes `'self'` and Sentry's ingest endpoint
+- `script-src` and `style-src` allow `'self'` plus only what shadcn/Tailwind strictly requires (inline-styles for shadcn's CSS variables need handling — either nonce-based or `'unsafe-inline'` for styles only, documented as a known compromise)
+- `frame-ancestors 'none'` (with `X-Frame-Options` as a backup)
+- HSTS enabled
 
 **Implementation notes:**
 - Test the policy in a browser; the DevTools console will list violations.
@@ -2021,19 +2117,21 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2 hr. **Depends on:** FEAT-07, 06, 09. **Enables:** FEAT-50.
 
+**Status:** Shipped 2026-06-22.
+
 **Files:**
 - `.github/workflows/deploy.yml`
 - GitHub repo secret: `FLY_API_TOKEN`
 - `docs/secrets-checklist.md` (or section in `OPERATIONS.md` later)
 
 **Acceptance criteria:**
-- [ ] Workflow triggers on push to `main` only
-- [ ] Re-runs lint, typecheck, test as a gate (or depends on the CI workflow successful)
-- [ ] `flyctl deploy` runs against the production app, with the `fly.toml` `release_command` (`node /app/migrate.js`) applying migrations before traffic shifts
-- [ ] Migration failure aborts the deploy (no traffic shifts)
-- [ ] Workflow surfaces deploy result (commit SHA, release id)
-- [ ] All required `flyctl secrets` (Cloudinary, Resend, Sentry DSNs, Better Auth secret, Axiom token, R2 credentials, `FLY_API_TOKEN`, `FLY_API_TOKEN_BACKUP`) are checklisted and set ahead of first deploy
-- [ ] Documented rollback: `flyctl releases rollback <release-id>`
+- Workflow triggers on push to `main` only
+- Re-runs lint, typecheck, test as a gate (or depends on the CI workflow successful)
+- `flyctl deploy` runs against the production app, with the `fly.toml` `release_command` (`node /app/migrate.js`) applying migrations before traffic shifts
+- Migration failure aborts the deploy (no traffic shifts)
+- Workflow surfaces deploy result (commit SHA, release id)
+- All required `flyctl secrets` (Cloudinary, Resend, Sentry DSNs, Better Auth secret, Axiom token, R2 credentials, `FLY_API_TOKEN`, `FLY_API_TOKEN_BACKUP`) are checklisted and set ahead of first deploy
+- Documented rollback: `flyctl releases rollback <release-id>`
 
 **Implementation notes:**
 - Build inside the workflow OR let `flyctl` build remotely — pick one (remote build is simpler if image is small).
@@ -2060,18 +2158,20 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2–3 hr. **Depends on:** FEAT-49. **Enables:** FEAT-51.
 
+**Status:** Shipped 2026-06-22.
+
 **Files:**
 - `.github/workflows/backup.yml` (cron)
 - `scripts/backup.sh` (or inline in the workflow)
 - GitHub secrets: `FLY_API_TOKEN_BACKUP` (deploy token scoped to the Postgres app), `BACKUP_DATABASE_URL`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
 
 **Acceptance criteria:**
-- [ ] Workflow runs daily on a cron schedule (off-peak, e.g. 03:00 UTC)
-- [ ] `flyctl proxy` connects to Fly Postgres in the workflow runner
-- [ ] `pg_dump --format=custom` produces a compressed dump
-- [ ] Dump uploaded to R2 with a date-stamped key (e.g. `dumps/YYYY-MM-DD.dump`)
-- [ ] Retention policy in R2: keep last N days (configure via R2 lifecycle rule)
-- [ ] Workflow failure produces a GitHub issue or notification (Slack? GitHub built-in email?)
+- Workflow runs daily on a cron schedule (off-peak, e.g. 03:00 UTC)
+- `flyctl proxy` connects to Fly Postgres in the workflow runner
+- `pg_dump --format=custom` produces a compressed dump
+- Dump uploaded to R2 with a date-stamped key (e.g. `dumps/YYYY-MM-DD.dump`)
+- Retention policy in R2: keep last N days (configure via R2 lifecycle rule)
+- Workflow failure produces a GitHub issue or notification (Slack? GitHub built-in email?)
 
 **Implementation notes:**
 - `flyctl proxy` runs in the background; the workflow needs to wait for the local port to be ready, then run `pg_dump` against `localhost:<port>`.
@@ -2098,16 +2198,18 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 3 hr (writing + actual restore drill). **Depends on:** FEAT-50. **Enables:** confidence to launch.
 
+**Status:** Shipped 2026-06-22.
+
 **Files:**
 - `OPERATIONS.md`
 - Log of the rehearsed restores (date, outcome, time taken) appended
 
 **Acceptance criteria:**
-- [ ] Document covers: every secret and where it's configured; every alert and what to do when it fires; the two restore paths with exact commands; rollback command; how to find a release id; how to view Axiom/Sentry for an incident
-- [ ] Fly snapshot restore rehearsed: list snapshots, create a fork cluster, point a staging app at it (or accept that it just verifies the snapshot is intact), verify a known row is present
-- [ ] R2 dump restore rehearsed: download a recent dump, restore to a fresh local Postgres, verify a known row
-- [ ] Both rehearsals dated and logged in the document
-- [ ] Rollback rehearsed: deploy a noop, then `flyctl releases rollback` to a prior; observe traffic on the prior release
+- Document covers: every secret and where it's configured; every alert and what to do when it fires; the two restore paths with exact commands; rollback command; how to find a release id; how to view Axiom/Sentry for an incident
+- Fly snapshot restore rehearsed: list snapshots, create a fork cluster, point a staging app at it (or accept that it just verifies the snapshot is intact), verify a known row is present
+- R2 dump restore rehearsed: download a recent dump, restore to a fresh local Postgres, verify a known row
+- Both rehearsals dated and logged in the document
+- Rollback rehearsed: deploy a noop, then `flyctl releases rollback` to a prior; observe traffic on the prior release
 
 **Implementation notes:**
 - Restore drills feel low-value until they're not. Run them with a stopwatch; record the time-to-restore.
@@ -2134,15 +2236,17 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 1–2 hr. **Depends on:** FEAT-05, 06, 14. **Enables:** none specifically; informs ops cost decision.
 
+**Status:** Shipped 2026-06-24.
+
 **Files:**
 - `docs/measurements.md` (extend)
 - `fly.toml` (potentially: `min_machines_running` flipped if decision is always-on)
 
 **Acceptance criteria:**
-- [ ] Machine is allowed to auto-stop (verify via Fly dashboard)
-- [ ] First request after sleep is timed, end-to-end from a remote `curl`, repeated several times for a stable measurement
-- [ ] If average cold-start exceeds 3 s, document the decision: switch to always-on or accept the budget breach with justification
-- [ ] Decision recorded in `docs/measurements.md` and (if applicable) `fly.toml` updated
+- Machine is allowed to auto-stop (verify via Fly dashboard)
+- First request after sleep is timed, end-to-end from a remote `curl`, repeated several times for a stable measurement
+- If average cold-start exceeds 3 s, document the decision: switch to always-on or accept the budget breach with justification
+- Decision recorded in `docs/measurements.md` and (if applicable) `fly.toml` updated
 
 **Implementation notes:**
 - The first request after sleep includes machine wake + Node boot + first DB connection. esbuild's single-bundle helps; verify it's not e.g. 1.5 s of TypeScript transpile in dev configs leaking into prod.
@@ -2169,6 +2273,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 4 hr. **Depends on:** all functional features. **Enables:** confidence to deploy.
 
+**Status:** Shipped 2026-06-22.
+
 **Files:**
 - `e2e/playwright.config.ts`
 - `e2e/global-setup.ts` (sign in once, save storageState)
@@ -2176,13 +2282,13 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - CI workflow extension to run e2e against a deployed preview (or a dedicated e2e environment)
 
 **Acceptance criteria:**
-- [ ] `global-setup` performs one magic-link sign-in (with a special test path that returns the token directly when called with a known test header, OR by reading the most recent verification row from a test DB) and saves `storageState`
-- [ ] Test 1: sign-in via the storage state loads the authed home page
-- [ ] Test 2: create a recipe through the editor and see it on the browse page
-- [ ] Test 3: create a plan, assign a serving-variation meal to one slot and the corresponding base cook on an earlier slot
-- [ ] Test 4: generate the shopping list and verify the line totals and the serving-variation-no-double-count rule
-- [ ] Test 5: check off items; reload; check state persists
-- [ ] All five tests pass in CI within ~5 minutes total
+- `global-setup` performs one magic-link sign-in (with a special test path that returns the token directly when called with a known test header, OR by reading the most recent verification row from a test DB) and saves `storageState`
+- Test 1: sign-in via the storage state loads the authed home page
+- Test 2: create a recipe through the editor and see it on the browse page
+- Test 3: create a plan, assign a serving-variation meal to one slot and the corresponding base cook on an earlier slot
+- Test 4: generate the shopping list and verify the line totals and the serving-variation-no-double-count rule
+- Test 5: check off items; reload; check state persists
+- All five tests pass in CI within ~5 minutes total
 
 **Implementation notes:**
 - The magic-link test-helper path: a backend procedure exposed only when `NODE_ENV=test` that returns the latest verification token for an email; or seed the verification row directly. Document the chosen approach.
@@ -2209,16 +2315,18 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 2 hr. **Depends on:** FEAT-53, 16. **Enables:** none specifically.
 
+**Status:** Shipped 2026-06-23.
+
 **Files:**
 - `e2e/specs/a11y.spec.ts`
 - `e2e/playwright.config.ts` (extend)
 
 **Acceptance criteria:**
-- [ ] axe-core integrated via `@axe-core/playwright`
-- [ ] Spec exercises: sign-in page, browse, editor, planner, shopping list
-- [ ] Each view tested in both light and dark themes
-- [ ] Test fails on any WCAG 2.1 AA violation (configurable severity threshold)
-- [ ] Known accepted exceptions documented in `OPERATIONS.md` with reasoning (any colour-contrast tweaks are addressed, not waived, where possible)
+- axe-core integrated via `@axe-core/playwright`
+- Spec exercises: sign-in page, browse, editor, planner, shopping list
+- Each view tested in both light and dark themes
+- Test fails on any WCAG 2.1 AA violation (configurable severity threshold)
+- Known accepted exceptions documented in `OPERATIONS.md` with reasoning (any colour-contrast tweaks are addressed, not waived, where possible)
 
 **Implementation notes:**
 - shadcn/ui defaults are generally AA-compliant; custom colours and tight contrast on hover/focus states are the usual offenders.
@@ -2247,6 +2355,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 1–2 days. **Depends on:** FEAT-21 (recipe editor), FEAT-31 (planner dish links). **Enables:** none specifically.
 
+**Status:** Shipped 2026-10-03.
+
 **Files:**
 - `shared/src/schemas/recipe-search.ts` (new), `shared/src/schemas/recipes.ts`, `shared/src/schemas/errors.ts`
 - `backend/src/db/schema/recipes.ts`, `backend/drizzle/0020_ordinary_liz_osborn.sql` (table + one-off fill)
@@ -2256,17 +2366,17 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `frontend/src/routes/_authed/recipes/$recipeId.index.tsx`, `routes/-components/recipe-detail-page.tsx`, `recipe-edit-page.tsx`
 
 **Acceptance criteria:**
-- [ ] The recipe page has a servings stepper beside the Ingredients heading (1–50, "Reset to N"); the number lives in `?servings=` and a malformed or out-of-range value falls back to the recipe's own servings
-- [ ] Stepper changes replace the history entry and keep the scroll position
-- [ ] At the recipe's own servings, amounts render exactly as before; scaled amounts follow the DEC-98 rounding rules and are never unit-converted
-- [ ] A planner or home-page dish with `prepared > 0` links to its recipe at `?servings=<prepared>`; a leftovers dish links unscaled
-- [ ] While scaled, quantities in step text aren't bolded, and if any step states an amount a note says those amounts are for the original servings
-- [ ] Each method step lists the ingredients it uses as chips below its text, in ingredient-list order, scaled with the stepper
-- [ ] A chip shows a stated amount as entered; a blank amount shows what's left of the total when it's the only blank step for that ingredient, otherwise just the name
-- [ ] The editor suggests a step's ingredients and amounts from its text; an unedited step follows its text, an edited one gets dashed suggestions only
-- [ ] Saving Method is blocked, in the editor and on the server, when an ingredient's stated step amounts exceed its recipe total; saving Ingredients is never blocked by step amounts
-- [ ] Removing an ingredient from the recipe removes its step links; deleting a household ingredient isn't blocked by a leftover step link
-- [ ] Existing recipes get links filled once by the migration (names only, amounts blank)
+- The recipe page has a servings stepper beside the Ingredients heading (1–50, "Reset to N"); the number lives in `?servings=` and a malformed or out-of-range value falls back to the recipe's own servings
+- Stepper changes replace the history entry and keep the scroll position
+- At the recipe's own servings, amounts render exactly as before; scaled amounts follow the DEC-98 rounding rules and are never unit-converted
+- A planner or home-page dish with `prepared > 0` links to its recipe at `?servings=<prepared>`; a leftovers dish links unscaled
+- While scaled, quantities in step text aren't bolded, and if any step states an amount a note says those amounts are for the original servings
+- Each method step lists the ingredients it uses as chips below its text, in ingredient-list order, scaled with the stepper
+- A chip shows a stated amount as entered; a blank amount shows what's left of the total when it's the only blank step for that ingredient, otherwise just the name
+- The editor suggests a step's ingredients and amounts from its text; an unedited step follows its text, an edited one gets dashed suggestions only
+- Saving Method is blocked, in the editor and on the server, when an ingredient's stated step amounts exceed its recipe total; saving Ingredients is never blocked by step amounts
+- Removing an ingredient from the recipe removes its step links; deleting a household ingredient isn't blocked by a leftover step link
+- Existing recipes get links filled once by the migration (names only, amounts blank)
 
 **Implementation notes:**
 - Links are keyed by household ingredient, not `recipe_ingredients` row, because both section saves are full replaces (DEC-99).
@@ -2294,6 +2404,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 1 day. **Depends on:** FEAT-19 (browse view), DEC-97 (tags). **Enables:** none specifically.
 
+**Status:** Shipped 2026-10-03.
+
 **Files:**
 - `shared/src/schemas/recipes.ts`, `shared/src/schemas/recipe-search.ts`
 - `backend/src/trpc/procedures/recipes.ts` (`list`; `listSources` and `listIngredients` are new)
@@ -2302,15 +2414,15 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `e2e/fixtures/db.ts`, `e2e/specs/recipe-filters.spec.ts` (new), `recipe-tags.spec.ts`, `a11y.spec.ts`
 
 **Acceptance criteria:**
-- [ ] The recipes page shows filter buttons for Tags, Source, Total time, Active time and Ingredients; Tags, Source and Ingredients are hidden when there's nothing to pick
-- [ ] Source lists only sources on a listed recipe; picking several shows recipes from any of them
-- [ ] Total time and Active time are separate filters, each offering Any or up to 15, 30, 45, 60, 90 or 120 min (the limit itself included); a recipe with no time recorded is hidden while that filter is set
-- [ ] Ingredients offers only ingredients on a listed recipe and searches them as you type; a recipe must use every picked ingredient (up to 10); optional lines count; a serving variation also matches on its base recipe's ingredients
-- [ ] The tag filter is a checklist in the same popover format, and picking several tags still requires all of them
-- [ ] A set filter's button fills in and names its value; each panel has Clear; "Clear filters" resets every filter but keeps the name search
-- [ ] Filters combine with each other and with the name search, and infinite scroll works under any combination
-- [ ] The search and filters live in the URL; changes replace the history entry; opening a recipe and pressing Back restores them; a malformed value is dropped rather than failing the page
-- [ ] The Recipe Bank and slot-editor picker are unchanged
+- The recipes page shows filter buttons for Tags, Source, Total time, Active time and Ingredients; Tags, Source and Ingredients are hidden when there's nothing to pick
+- Source lists only sources on a listed recipe; picking several shows recipes from any of them
+- Total time and Active time are separate filters, each offering Any or up to 15, 30, 45, 60, 90 or 120 min (the limit itself included); a recipe with no time recorded is hidden while that filter is set
+- Ingredients offers only ingredients on a listed recipe and searches them as you type; a recipe must use every picked ingredient (up to 10); optional lines count; a serving variation also matches on its base recipe's ingredients
+- The tag filter is a checklist in the same popover format, and picking several tags still requires all of them
+- A set filter's button fills in and names its value; each panel has Clear; "Clear filters" resets every filter but keeps the name search
+- Filters combine with each other and with the name search, and infinite scroll works under any combination
+- The search and filters live in the URL; changes replace the history entry; opening a recipe and pressing Back restores them; a malformed value is dropped rather than failing the page
+- The Recipe Bank and slot-editor picker are unchanged
 
 **Implementation notes:**
 - Ingredient matching is one `EXISTS` per ingredient, with `recipe_id IN (recipes.id, recipes.base_recipe_id)`, so a variation matches its base's lines.
@@ -2342,6 +2454,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 0.5 day. **Depends on:** FEAT-11 (recipes schema), FEAT-20 (recipe writes), FEAT-23 (serving variations). **Enables:** FEAT-66 (scoring).
 
+**Status:** Shipped 2026-10-03.
+
 **Files:**
 - `backend/src/db/schema/recipe-health.ts` (new), `backend/src/db/schema/index.ts`, `backend/drizzle/0022_recipe_health_scores.sql` (new)
 - `backend/src/lib/health-score-staleness.ts` (new)
@@ -2350,12 +2464,12 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - Frontend test fixtures only (`healthScore: null`)
 
 **Acceptance criteria:**
-- [ ] `recipe_health_scores` holds at most one score per recipe, from 1 to 10, with a summary, the model, the time scored and a stale flag that defaults to false
-- [ ] `recipes.list` returns `healthScore` as `{ score, isStale }` or `null`; `recipes.get` also returns `summary` and `scoredAt`
-- [ ] A score is marked stale when the ingredient lines change, the step text changes, `baseServings` or a nutrition value changes, or a variation's base changes
-- [ ] Editing a base recipe also marks its serving variations' scores stale
-- [ ] Re-saving unchanged ingredients or method leaves the score as it was, and so does changing only the name, description, image, tags, times, cost, source, tips, safety notes, prep-ahead marks or step amounts
-- [ ] Nothing about the score appears in the UI
+- `recipe_health_scores` holds at most one score per recipe, from 1 to 10, with a summary, the model, the time scored and a stale flag that defaults to false
+- `recipes.list` returns `healthScore` as `{ score, isStale }` or `null`; `recipes.get` also returns `summary` and `scoredAt`
+- A score is marked stale when the ingredient lines change, the step text changes, `baseServings` or a nutrition value changes, or a variation's base changes
+- Editing a base recipe also marks its serving variations' scores stale
+- Re-saving unchanged ingredients or method leaves the score as it was, and so does changing only the name, description, image, tags, times, cost, source, tips, safety notes, prep-ahead marks or step amounts
+- Nothing about the score appears in the UI
 
 **Implementation notes:**
 - The writes compare before they replace, because Save & Finish re-sends every section.
@@ -2383,6 +2497,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 0.5 day. **Depends on:** FEAT-19 (recipe page), FEAT-21 (editor). **Enables:** FEAT-66, whose scorer reads these values (DEC-112).
 
+**Status:** Shipped 2026-10-03.
+
 **Files:**
 - `backend/src/db/schema/recipes.ts`, `backend/drizzle/0021_macro_grams_decimal.sql` (gram columns to `numeric(6,2)`)
 - `shared/src/schemas/recipes.ts` (calories and gram validation)
@@ -2391,11 +2507,11 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `frontend/src/components/recipe-editor/header-fields.tsx`
 
 **Acceptance criteria:**
-- [ ] The recipe page shows "Nutrition per serving" after the ingredients, listing only the recorded values, in the order calories, fat, saturates, carbs, sugars, fibre, protein, salt, each with kcal or g
-- [ ] A zero shows; the section is hidden when nothing is recorded; the portions stepper doesn't change the values
-- [ ] The editor's Details section has eight optional nutrition fields; saving sends only the changed values; a blank field saves as no value
-- [ ] Calories take whole numbers; gram values take up to 2 decimal places, and a third decimal place shows "Use at most 2 decimal places" and blocks the save
-- [ ] Gram values round-trip exactly (0.45 g saves and shows as 0.45 g)
+- The recipe page shows "Nutrition per serving" after the ingredients, listing only the recorded values, in the order calories, fat, saturates, carbs, sugars, fibre, protein, salt, each with kcal or g
+- A zero shows; the section is hidden when nothing is recorded; the portions stepper doesn't change the values
+- The editor's Details section has eight optional nutrition fields; saving sends only the changed values; a blank field saves as no value
+- Calories take whole numbers; gram values take up to 2 decimal places, and a third decimal place shows "Use at most 2 decimal places" and blocks the save
+- Gram values round-trip exactly (0.45 g saves and shows as 0.45 g)
 
 **Manual verification:**
 1. Edit a recipe, enter 410 kcal and 0.45 g salt, save, and open the recipe. Both show under "Nutrition per serving".
@@ -2424,6 +2540,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 0.5 day. **Depends on:** FEAT-21 (drafts), FEAT-58 (nutrition). **Enables:** FEAT-60, FEAT-61.
 
+**Status:** Shipped 2026-10-04.
+
 **Files:**
 - `backend/src/db/schema/recipe-drafts.ts` (`kind`), `backend/src/db/schema/recipes.ts` (`nutritionIsEstimated`), one migration (new)
 - `backend/src/trpc/procedures/recipe-drafts.ts` (manual-only `getNewDrafts` and `delete({ recipeId: null })`), `backend/src/trpc/procedures/recipes.ts` (`nutritionIsEstimated` on `get`, `create` and `updateHeader`)
@@ -2432,13 +2550,13 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `docs/plan.md` (the two new columns)
 
 **Acceptance criteria:**
-- [ ] `recipe_drafts.kind` is `manual` or `import`, defaulting to `manual`, and existing drafts become `manual`. An import draft can't have a `recipe_id`
-- [ ] `getNewDrafts` returns only manual drafts, and `delete({ recipeId: null })` deletes only manual drafts
-- [ ] `recipes.nutrition_is_estimated` defaults to false; `recipes.get` returns it, and `create` and `updateHeader` write it
-- [ ] While it's set, the recipe page heads the nutrition section "Nutrition per serving · estimated"
-- [ ] The editor shows the flag as an "Estimated" checkbox in the nutrition group, when creating and when editing a recipe. Ticking it then saving sets it, and unticking it then saving clears it
-- [ ] Changing only the flag doesn't mark a health score stale
-- [ ] Manual recipe creation and editing behave as before
+- `recipe_drafts.kind` is `manual` or `import`, defaulting to `manual`, and existing drafts become `manual`. An import draft can't have a `recipe_id`
+- `getNewDrafts` returns only manual drafts, and `delete({ recipeId: null })` deletes only manual drafts
+- `recipes.nutrition_is_estimated` defaults to false; `recipes.get` returns it, and `create` and `updateHeader` write it
+- While it's set, the recipe page heads the nutrition section "Nutrition per serving · estimated"
+- The editor shows the flag as an "Estimated" checkbox in the nutrition group, when creating and when editing a recipe. Ticking it then saving sets it, and unticking it then saving clears it
+- Changing only the flag doesn't mark a health score stale
+- Manual recipe creation and editing behave as before
 
 **Implementation notes:**
 - Nothing writes `kind = 'import'` yet; FEAT-60 does. An upsert by `draftId` keeps the row's kind.
@@ -2468,6 +2586,8 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 
 **Estimate:** 1.5–2 days. **Depends on:** FEAT-59. **Enables:** FEAT-61, FEAT-62, FEAT-63, and FEAT-66 (shared helpers).
 
+**Status:** Shipped 2026-10-04.
+
 **Files:**
 - `backend/package.json` (`@anthropic-ai/sdk`), `backend/src/config.ts` (`ANTHROPIC_API_KEY`, `RECIPE_IMPORT_ADAPTER`, `RECIPE_IMPORT_MODEL`), `docs/secrets-checklist.md`
 - `backend/src/lib/recipe-reader/` (new): the `RecipeReader` interface, the `anthropic` adapter (prompt, structured outputs), the `fake` adapter, and choosing an adapter from config
@@ -2494,22 +2614,22 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - `start` returns `{ kind: 'draft', draftId }` or `{ kind: 'several', names }`. "Several" creates no draft, and the client calls `start` again with `pick` and the same input.
 
 **Acceptance criteria:**
-- [ ] `start` with pasted text returns a draft id. The import draft (`kind = 'import'`) holds the proposal and the adapter and model that produced it
-- [ ] Each row carries its original line, with the quantity in the matched or proposed ingredient's unit
-- [ ] Estimates are marked: converted and nominal quantities, and any header, time, nutrition, tip, safety-note, step-link or prep-ahead value the text didn't state
-- [ ] An unmatched line becomes a row pointing at a proposed new ingredient by key. A recognised publication matches a Source or is proposed by name
-- [ ] Text holding several recipes returns their names and creates no draft, and `start` with `pick` imports the chosen one
-- [ ] Text that isn't a recipe, or a model refusal, gives `IMPORT_NOT_A_RECIPE`. A timeout or provider failure gives a try-again domain error. Neither creates a draft
-- [ ] An import gives up after 75 seconds
-- [ ] Imports beyond the per-user limit are refused
-- [ ] A candidate that fails the proposal schema gives the try-again error and creates no draft
-- [ ] An ingredient, tag or source id that wasn't sent to the reader never reaches the draft: an unknown ingredient becomes a proposed new ingredient, and an unknown tag is dropped
-- [ ] Cost per serving and image are always blank, tags are only existing household tags, and model text contains no markdown
-- [ ] Create recipe resolves the new-ingredient and new-source keys, writes the new sources, new ingredients, recipe, lines, method, step links and tags in one transaction, then deletes the draft. A failure partway leaves nothing behind
-- [ ] A proposed new ingredient whose name was taken after the import gives `INGREDIENT_NAME_TAKEN`, identifying the row, and nothing is created
-- [ ] `list` returns the user's import drafts, newest first. `get` and `discard` act on one by id. Only the user who started an import can see or discard it, and none of them touch manual drafts
-- [ ] Changing `RECIPE_IMPORT_ADAPTER` or `RECIPE_IMPORT_MODEL` changes the reader with no code change, and config refuses `fake` in production
-- [ ] Each import logs `reqId`, input kind, adapter, model, tokens, latency and outcome, and no prompt or model text
+- `start` with pasted text returns a draft id. The import draft (`kind = 'import'`) holds the proposal and the adapter and model that produced it
+- Each row carries its original line, with the quantity in the matched or proposed ingredient's unit
+- Estimates are marked: converted and nominal quantities, and any header, time, nutrition, tip, safety-note, step-link or prep-ahead value the text didn't state
+- An unmatched line becomes a row pointing at a proposed new ingredient by key. A recognised publication matches a Source or is proposed by name
+- Text holding several recipes returns their names and creates no draft, and `start` with `pick` imports the chosen one
+- Text that isn't a recipe, or a model refusal, gives `IMPORT_NOT_A_RECIPE`. A timeout or provider failure gives a try-again domain error. Neither creates a draft
+- An import gives up after 75 seconds
+- Imports beyond the per-user limit are refused
+- A candidate that fails the proposal schema gives the try-again error and creates no draft
+- An ingredient, tag or source id that wasn't sent to the reader never reaches the draft: an unknown ingredient becomes a proposed new ingredient, and an unknown tag is dropped
+- Cost per serving and image are always blank, tags are only existing household tags, and model text contains no markdown
+- Create recipe resolves the new-ingredient and new-source keys, writes the new sources, new ingredients, recipe, lines, method, step links and tags in one transaction, then deletes the draft. A failure partway leaves nothing behind
+- A proposed new ingredient whose name was taken after the import gives `INGREDIENT_NAME_TAKEN`, identifying the row, and nothing is created
+- `list` returns the user's import drafts, newest first. `get` and `discard` act on one by id. Only the user who started an import can see or discard it, and none of them touch manual drafts
+- Changing `RECIPE_IMPORT_ADAPTER` or `RECIPE_IMPORT_MODEL` changes the reader with no code change, and config refuses `fake` in production
+- Each import logs `reqId`, input kind, adapter, model, tokens, latency and outcome, and no prompt or model text
 
 **Implementation notes:**
 - Adapters return an unvalidated candidate. `normaliseProposal` validates it against the proposal schema, strips markdown, checks references and blanks cost and image, the same for every adapter (DEC-109). Adapters never log.
@@ -2562,6 +2682,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 1.5–2 days. **Depends on:** FEAT-60. **Enables:** FEAT-62, FEAT-63.
 
+**Status:** Shipped 2026-10-04.
+
 **Files:**
 - `frontend/src/routes/_authed/recipes/import.index.tsx` and `import.$draftId.tsx` (new, thin shells)
 - `frontend/src/routes/-components/recipe-import-page.tsx` and `recipe-import-review-page.tsx` (both new)
@@ -2573,25 +2695,25 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 - `README.md`
 
 **Acceptance criteria:**
-- [ ] "New recipe" on the recipes page offers Start blank (the existing flow, unchanged) and Import
-- [ ] `/recipes/import` takes pasted text, shows a working state during the import, then opens Import Review
-- [ ] `/recipes/import` lists imports in progress, newest first, each of which can be resumed or discarded
-- [ ] Text holding several recipes shows their names, and picking one continues the import
-- [ ] Not a recipe shows "Couldn't find a recipe in that". A timeout or provider failure says to try again, and the pasted text is kept
-- [ ] Import Review shows the pasted text alongside the proposal, and every section uses the editor's own controls
-- [ ] The reader's notes show at the top of Import Review
-- [ ] Each ingredient row shows its original line beneath it
-- [ ] Estimates are marked, with converted and nominal quantities worded differently, and editing a field clears its mark
-- [ ] A row pointing at a proposed new ingredient shows it as new, with name, category, unit, plant and shelf life editable in place, and can be switched to an existing ingredient through the combobox
-- [ ] Step chips and the step-ingredient picker include proposed new ingredients
-- [ ] A proposed new source shows as new and can be switched to an existing one
-- [ ] Edits autosave, and closing and reopening resumes the import from `/recipes/import`
-- [ ] "Create recipe" opens the new recipe page, and the import leaves the in-progress list. `INGREDIENT_NAME_TAKEN` shows on the row concerned
-- [ ] If any nutrition Estimate is left at "Create recipe", the new recipe's page shows "· estimated"
-- [ ] Discard asks for confirmation, then deletes the import
-- [ ] An import draft never appears on `/recipes/new`
-- [ ] Import is disabled while offline
-- [ ] The Import page and Import Review work at phone width and pass the axe scan
+- "New recipe" on the recipes page offers Start blank (the existing flow, unchanged) and Import
+- `/recipes/import` takes pasted text, shows a working state during the import, then opens Import Review
+- `/recipes/import` lists imports in progress, newest first, each of which can be resumed or discarded
+- Text holding several recipes shows their names, and picking one continues the import
+- Not a recipe shows "Couldn't find a recipe in that". A timeout or provider failure says to try again, and the pasted text is kept
+- Import Review shows the pasted text alongside the proposal, and every section uses the editor's own controls
+- The reader's notes show at the top of Import Review
+- Each ingredient row shows its original line beneath it
+- Estimates are marked, with converted and nominal quantities worded differently, and editing a field clears its mark
+- A row pointing at a proposed new ingredient shows it as new, with name, category, unit, plant and shelf life editable in place, and can be switched to an existing ingredient through the combobox
+- Step chips and the step-ingredient picker include proposed new ingredients
+- A proposed new source shows as new and can be switched to an existing one
+- Edits autosave, and closing and reopening resumes the import from `/recipes/import`
+- "Create recipe" opens the new recipe page, and the import leaves the in-progress list. `INGREDIENT_NAME_TAKEN` shows on the row concerned
+- If any nutrition Estimate is left at "Create recipe", the new recipe's page shows "· estimated"
+- Discard asks for confirmation, then deletes the import
+- An import draft never appears on `/recipes/new`
+- Import is disabled while offline
+- The Import page and Import Review work at phone width and pass the axe scan
 
 **Implementation notes:**
 - Map the proposal into the editor's sections once, on first open, and autosave the sections from then on (DEC-108). Imported steps start with `followsText: false`, so the editor's text matcher doesn't overwrite the reader's step links.
@@ -2630,6 +2752,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 1.5–2 days. **Depends on:** FEAT-61, FEAT-18 (Cloudinary signing). **Enables:** none specifically.
 
+**Status:** Shipped 2026-10-04.
+
 **Files:**
 - `shared/src/schemas/uploads.ts` (imports preset), `shared/src/schemas/recipe-imports.ts` (image input), `shared/src/schemas/recipes.ts` (originals on `get`)
 - `backend/src/trpc/procedures/uploads.ts` (import credentials), `backend/src/lib/cloudinary.ts` (delivery URL, signed destroy)
@@ -2639,16 +2763,16 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 - `docs/plan.md` (the new table), `README.md`
 
 **Acceptance criteria:**
-- [ ] The Import page takes 1–8 images (jpg, jpeg, png, webp or heic) from the camera or files, and refuses a ninth
-- [ ] Images upload directly to Cloudinary's `loftys-larder/imports` folder, and the backend never receives image bytes
-- [ ] A two-page spread imported as two images gives one proposal drawn from both
-- [ ] An iPhone HEIC photo imports
-- [ ] Import Review shows the images alongside the proposal, and each can be enlarged
-- [ ] "Create recipe" keeps the images as Originals in their order, and the recipe page's "View original" opens them
-- [ ] No import image becomes the recipe image
-- [ ] Discarding an image import deletes its images from Cloudinary
-- [ ] Deleting an account deletes the images of that user's import drafts after the deletion commits. A Cloudinary failure is logged and doesn't fail the deletion
-- [ ] A soft-deleted recipe keeps its Originals, and they show again when it's restored
+- The Import page takes 1–8 images (jpg, jpeg, png, webp or heic) from the camera or files, and refuses a ninth
+- Images upload directly to Cloudinary's `loftys-larder/imports` folder, and the backend never receives image bytes
+- A two-page spread imported as two images gives one proposal drawn from both
+- An iPhone HEIC photo imports
+- Import Review shows the images alongside the proposal, and each can be enlarged
+- "Create recipe" keeps the images as Originals in their order, and the recipe page's "View original" opens them
+- No import image becomes the recipe image
+- Discarding an image import deletes its images from Cloudinary
+- Deleting an account deletes the images of that user's import drafts after the deletion commits. A Cloudinary failure is logged and doesn't fail the deletion
+- A soft-deleted recipe keeps its Originals, and they show again when it's restored
 
 **Implementation notes:**
 - The import procedure gives the reader Cloudinary delivery URLs with a transformation that caps the long edge and converts to JPEG, not the uploaded file. Adapters never sign or build URLs (DEC-109).
@@ -2695,6 +2819,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 1–1.5 days. **Depends on:** FEAT-61. **Enables:** none specifically.
 
+**Status:** Shipped 2026-10-04.
+
 **Files:**
 - `backend/src/lib/recipe-import/fetch-page.ts` (new: guarded fetch), `backend/src/lib/recipe-import/page-content.ts` (new: JSON-LD extraction and text fallback)
 - `backend/src/trpc/procedures/recipe-imports.ts` (link input)
@@ -2704,12 +2830,12 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 - Added at kick-off: `backend/src/lib/recipe-import/link-guard.ts` (new: the link and address checks, pure), the reader files (`backend/src/lib/recipe-reader/`: a `page` input, its prompt section, the `fake` adapter's markers), `backend/src/trpc/context.ts` and `backend/src/server.ts` (the fetcher on the context), and `frontend/src/components/recipe-import/original-input.tsx` (where Import Review's original panel lives)
 
 **Acceptance criteria:**
-- [ ] Pasting an https recipe link imports it, and the proposal's `sourceUrl` is the link
-- [ ] A page with schema.org `Recipe` JSON-LD is imported from that data, and a page without it from its text
-- [ ] Import Review shows the link alongside the proposal, opening in a new tab
-- [ ] A link that isn't https, or that resolves to a private, loopback or link-local address (including after a redirect), is refused with `IMPORT_LINK_NOT_ALLOWED`
-- [ ] A page that refuses the fetch, times out or is too large shows "Couldn't read that page. Paste the text or a screenshot instead." (`IMPORT_LINK_UNREADABLE`)
-- [ ] The fetch and the model call together stay within the 75-second limit
+- Pasting an https recipe link imports it, and the proposal's `sourceUrl` is the link
+- A page with schema.org `Recipe` JSON-LD is imported from that data, and a page without it from its text
+- Import Review shows the link alongside the proposal, opening in a new tab
+- A link that isn't https, or that resolves to a private, loopback or link-local address (including after a redirect), is refused with `IMPORT_LINK_NOT_ALLOWED`
+- A page that refuses the fetch, times out or is too large shows "Couldn't read that page. Paste the text or a screenshot instead." (`IMPORT_LINK_UNREADABLE`)
+- The fetch and the model call together stay within the 75-second limit
 
 **Implementation notes:**
 - Check the address actually connected to, not only the first DNS answer, so DNS rebinding can't get past the guard. Re-check on every redirect, and follow only a small fixed number of them.
@@ -2756,6 +2882,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 1–1.5 days. **Depends on:** FEAT-61 (Import page, Import Review), FEAT-62 (the Photos picker, which drops reuse), FEAT-63 (`readPageContent`, the reader's `page` input). **Enables:** FEAT-65.
 
+**Status:** Shipped 2026-10-05.
+
 **Files:**
 - `shared/src/schemas/recipe-imports.ts`: the accepted Document extensions and caps, an `html` start input, the stored input (see Shapes), and the `html` input kind
 - `backend/src/trpc/procedures/recipe-imports.ts`: the `html` input in `start` (read the content, find the source link, store the readable text); `toReaderInput`
@@ -2780,20 +2908,20 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 - **Reader input:** `{ kind: 'page', url: string | null, format, content, truncated }`. A saved page passes its source link as `url`, or null.
 
 **Acceptance criteria:**
-- [ ] The Import page has a Document mode beside Paste text, Photos and Link. Its picker accepts `.txt`, `.text`, `.md`, `.markdown`, `.html` and `.htm`, and refuses any other file with "That file can't be imported. Use a text, Markdown or web page (.html) file."
-- [ ] A Document file over 10 MB is refused before it's read: "That file is too big to import."
-- [ ] A text or Markdown file opens in an editable text box headed "From `<file name>`", and Import sends it as pasted text. Import Review shows it as the original text, and the file isn't kept
-- [ ] A text file longer than 20,000 characters loads its first 20,000, with the notice "Only the first 20,000 characters were loaded. Trim it to the recipe."
-- [ ] A text file that isn't valid UTF-8 is read as Windows-1252, so "£" and "½" come through
-- [ ] An HTML file is pruned in the browser: scripts other than `application/ld+json`, styles, SVG, `<noscript>`, `<iframe>`, `<template>` and comments are removed, except a "saved from url" comment. If what's left is still over the cap, it's refused with "That page is too big to import. Paste the recipe's text instead." The backend never receives the unpruned file
-- [ ] An HTML file with schema.org `Recipe` JSON-LD is imported from that data, and one without from its text, as for a link. Not a recipe, for an HTML file, adds "If the page has one, paste the text or a screenshot instead."
-- [ ] An HTML file's `sourceUrl` is its canonical link, otherwise its `og:url`, otherwise its "saved from url" comment, taking the first that's an https URL. With none, the proposal's own `sourceUrl` stands. The link is never fetched
-- [ ] Import Review shows an HTML Document's file name, its source link if there is one (clickable only when https), and the page's readable text up to 20,000 characters
-- [ ] "Several recipes" from an HTML file sends the pruned file again with the pick, without reading the file again
-- [ ] A file dropped anywhere on the Import page is taken in every mode. A Document switches to Document mode. Images switch to Photos and join the picked images, up to 8, with the Photos picker's format and size checks. Two Documents, or a Document with images, are refused with "Drop one document, or up to 8 photos."
-- [ ] Dropping is off while offline, as Import is, and the page shows where a file can be dropped while one is dragged over it
-- [ ] An HTML import logs the input kind, the pruned size, the content kind, its length, whether it was cut, and the source link's host if there is one. It never logs the file name, the link's path or the content
-- [ ] The Document mode works at phone width and passes the axe scan
+- The Import page has a Document mode beside Paste text, Photos and Link. Its picker accepts `.txt`, `.text`, `.md`, `.markdown`, `.html` and `.htm`, and refuses any other file with "That file can't be imported. Use a text, Markdown or web page (.html) file."
+- A Document file over 10 MB is refused before it's read: "That file is too big to import."
+- A text or Markdown file opens in an editable text box headed "From `<file name>`", and Import sends it as pasted text. Import Review shows it as the original text, and the file isn't kept
+- A text file longer than 20,000 characters loads its first 20,000, with the notice "Only the first 20,000 characters were loaded. Trim it to the recipe."
+- A text file that isn't valid UTF-8 is read as Windows-1252, so "£" and "½" come through
+- An HTML file is pruned in the browser: scripts other than `application/ld+json`, styles, SVG, `<noscript>`, `<iframe>`, `<template>` and comments are removed, except a "saved from url" comment. If what's left is still over the cap, it's refused with "That page is too big to import. Paste the recipe's text instead." The backend never receives the unpruned file
+- An HTML file with schema.org `Recipe` JSON-LD is imported from that data, and one without from its text, as for a link. Not a recipe, for an HTML file, adds "If the page has one, paste the text or a screenshot instead."
+- An HTML file's `sourceUrl` is its canonical link, otherwise its `og:url`, otherwise its "saved from url" comment, taking the first that's an https URL. With none, the proposal's own `sourceUrl` stands. The link is never fetched
+- Import Review shows an HTML Document's file name, its source link if there is one (clickable only when https), and the page's readable text up to 20,000 characters
+- "Several recipes" from an HTML file sends the pruned file again with the pick, without reading the file again
+- A file dropped anywhere on the Import page is taken in every mode. A Document switches to Document mode. Images switch to Photos and join the picked images, up to 8, with the Photos picker's format and size checks. Two Documents, or a Document with images, are refused with "Drop one document, or up to 8 photos."
+- Dropping is off while offline, as Import is, and the page shows where a file can be dropped while one is dragged over it
+- An HTML import logs the input kind, the pruned size, the content kind, its length, whether it was cut, and the source link's host if there is one. It never logs the file name, the link's path or the content
+- The Document mode works at phone width and passes the axe scan
 
 **Implementation notes:**
 - Read files with `File.arrayBuffer()` and decode with `TextDecoder`. For text, try UTF-8 with `fatal: true` (after stripping a BOM), and fall back to `windows-1252`. For HTML, use a BOM if there is one, otherwise the charset in the first 1,024 bytes' `<meta charset>` or `<meta http-equiv="Content-Type">`, otherwise UTF-8.
@@ -2851,6 +2979,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 1.5–2 days. **Depends on:** FEAT-64 (Document mode, the stored input), FEAT-62 (import uploads, Originals, signed destroy). **Enables:** none specifically.
 
+**Status:** Shipped 2026-10-05.
+
 **Files:**
 - `shared/src/schemas/uploads.ts`: the PDF import credential (`RECIPE_IMPORT_PDF_MAX_FILE_SIZE` = 10 MB, `allowed_formats: ['pdf']`, the imports folder, no transformation)
 - `shared/src/schemas/recipe-imports.ts`: a `pdf` start input `{ kind: 'pdf', publicId }` and stored input `{ kind: 'pdf', publicId, pageCount }`; the `pdf` input kind; `RECIPE_IMPORT_PDF_PAGES_MAX` = 8; `.pdf` in the accepted Documents
@@ -2882,18 +3012,18 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 - **Anthropic request:** a `BetaRequestDocumentBlock` with `source: { type: 'url', url }` (`BetaURLPDFSource`), placed before the text block, as images are.
 
 **Acceptance criteria:**
-- [ ] The Document picker and drop accept a `.pdf` of up to 10 MB, and refuse a larger one in the browser. The refusal for an unaccepted file now reads "That file can't be imported. Use a PDF, text, Markdown or web page (.html) file."
-- [ ] A password-protected PDF is refused in the browser before upload: "That PDF is password-protected. Save an unlocked copy, or screenshot the recipe."
-- [ ] The PDF uploads directly to Cloudinary's `loftys-larder/imports` folder with its own signed credential, and the backend never receives its bytes
-- [ ] Before calling the reader, the server looks the upload up in Cloudinary. More than 8 pages gives `IMPORT_DOCUMENT_TOO_LONG` (`BAD_REQUEST`), which the page shows as "That PDF has `<n>` pages; the most is 8. Save just the recipe's pages as a PDF, or screenshot them." An upload that isn't a PDF is refused as a bad request. Neither creates a draft
-- [ ] The reader receives the PDF's delivery URL, and both a typed PDF and a scanned PDF give a proposal
-- [ ] Import Review shows the PDF's pages as images, each of which can be enlarged
-- [ ] "Try again" and "several recipes" reuse the uploaded PDF without uploading it again
-- [ ] "Create recipe" keeps the PDF as an Original with format `pdf`. The recipe page's "View original" opens the PDF in a new tab. Image Originals behave as before
-- [ ] Discarding a PDF import deletes the PDF from Cloudinary. Account deletion deletes the PDFs of that user's import drafts after the deletion commits, and a Cloudinary failure is logged and doesn't fail the deletion
-- [ ] A soft-deleted recipe keeps its PDF Original, and it shows again when the recipe is restored
-- [ ] The 75-second limit covers the lookup and the read together
-- [ ] A PDF import logs the input kind, the page count and the size in bytes, never the file name or content
+- The Document picker and drop accept a `.pdf` of up to 10 MB, and refuse a larger one in the browser. The refusal for an unaccepted file now reads "That file can't be imported. Use a PDF, text, Markdown or web page (.html) file."
+- A password-protected PDF is refused in the browser before upload: "That PDF is password-protected. Save an unlocked copy, or screenshot the recipe."
+- The PDF uploads directly to Cloudinary's `loftys-larder/imports` folder with its own signed credential, and the backend never receives its bytes
+- Before calling the reader, the server looks the upload up in Cloudinary. More than 8 pages gives `IMPORT_DOCUMENT_TOO_LONG` (`BAD_REQUEST`), which the page shows as "That PDF has `<n>` pages; the most is 8. Save just the recipe's pages as a PDF, or screenshot them." An upload that isn't a PDF is refused as a bad request. Neither creates a draft
+- The reader receives the PDF's delivery URL, and both a typed PDF and a scanned PDF give a proposal
+- Import Review shows the PDF's pages as images, each of which can be enlarged
+- "Try again" and "several recipes" reuse the uploaded PDF without uploading it again
+- "Create recipe" keeps the PDF as an Original with format `pdf`. The recipe page's "View original" opens the PDF in a new tab. Image Originals behave as before
+- Discarding a PDF import deletes the PDF from Cloudinary. Account deletion deletes the PDFs of that user's import drafts after the deletion commits, and a Cloudinary failure is logged and doesn't fail the deletion
+- A soft-deleted recipe keeps its PDF Original, and it shows again when the recipe is restored
+- The 75-second limit covers the lookup and the read together
+- A PDF import logs the input kind, the page count and the size in bytes, never the file name or content
 
 **Implementation notes:**
 - **Before the first deploy**, turn on "Allow delivery of PDF and ZIP files" under Settings → Security in the Cloudinary console, and record it in `OPERATIONS.md`. Free accounts block PDF delivery by default. Without the setting, Anthropic can't fetch the PDF and every PDF import fails in production, while tests on the `fake` adapter still pass. Page JPEGs are images, so they work either way.
@@ -2962,6 +3092,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 2 days. **Depends on:** FEAT-57 (storage and staleness), FEAT-58 (nutrition), FEAT-60 (the model-feature helpers). **Enables:** FEAT-67 to FEAT-71, and FEAT-82's Health Score set.
 
+**Status:** Shipped 2026-10-07.
+
 **Files** (names provisional until kick-off):
 - `backend/src/lib/recipe-scorer/` (new): the `RecipeScorer` interface, the `anthropic` adapter and its prompt, the `fake` adapter, and choosing an adapter from config, laid out like `recipe-reader/`
 - `backend/src/lib/health-score/` (new): building the scorer's request from a recipe, used both before the call and again before the write, and `normaliseHealthScore`
@@ -2992,27 +3124,27 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 - **Errors:** `HEALTH_SCORE_RATE_LIMITED` (`TOO_MANY_REQUESTS`, with the seconds until retry), `HEALTH_SCORE_TRY_AGAIN` (a timeout, a provider failure or a result the normaliser refused), and `HEALTH_SCORE_NOT_SCORED` (every model refused). None of them writes.
 
 **Acceptance criteria:**
-- [ ] `score` on an unscored recipe writes its row: a score from 1 to 10, the summary, the Suggestion or null, the model that answered, `scored_at`, and `is_stale = false`
-- [ ] Rescoring an out-of-date score replaces it and clears `is_stale`
-- [ ] Without `rescore`, a recipe with a current score gets it back with no model call
-- [ ] If the recipe is edited while its score is being made, the result is discarded and the recipe keeps the score it had, or none
-- [ ] A recipe with no ingredient lines is never sent to the model, and its page says "Add ingredients to get a health score"
-- [ ] A soft-deleted recipe isn't scored and keeps any score it has
-- [ ] A serving variation's request includes its base's lines and steps. A base or standalone recipe's request has no base
-- [ ] Description, tags, times, cost, source, tips, safety notes, prep-ahead marks, image and plant points are never sent
-- [ ] Every result passes through the normaliser. An out-of-range score, text that's too long or a malformed result gives `HEALTH_SCORE_TRY_AGAIN` and writes nothing. Markdown is stripped
-- [ ] A refusal from every model gives `HEALTH_SCORE_NOT_SCORED`. A timeout or provider failure gives `HEALTH_SCORE_TRY_AGAIN`. Neither writes
-- [ ] More than 30 `score` calls per user per hour are refused with `HEALTH_SCORE_RATE_LIMITED`
-- [ ] After Save & Finish, the browser scores whichever of the recipe and its serving variations `due` returns, one at a time, without the cook waiting. After an import's "Create recipe", it scores the new recipe. Nothing is scored while offline
-- [ ] Recipe cards show a "7/10" chip named as an AI health score. It's muted with "out of date" when stale, and there's no chip when the recipe is unscored
-- [ ] The recipe page has a health score section after "Nutrition per serving" with the score, the summary, the Suggestion when there is one, when it was scored and by which model, and Rescore
-  - [ ] An unscored recipe shows "Not scored yet" with Score
-  - [ ] While a score is being made, the section shows "Scoring…"
-  - [ ] Score and Rescore are off while offline
-- [ ] The score is never called an estimate, and every score uses the same neutral colour
-- [ ] `recipes.get` returns `suggestion`, and `recipes.list` is unchanged
-- [ ] Changing `HEALTH_SCORE_ADAPTER` or `HEALTH_SCORE_MODEL` changes the scorer with no code change, and config refuses `fake` in production
-- [ ] Each `score` call logs `reqId`, the recipe id and kind, the line count, adapter, model, tokens, latency and outcome through the shared usage logger (feature `health_score`). It never logs recipe text, the summary or the Suggestion
+- `score` on an unscored recipe writes its row: a score from 1 to 10, the summary, the Suggestion or null, the model that answered, `scored_at`, and `is_stale = false`
+- Rescoring an out-of-date score replaces it and clears `is_stale`
+- Without `rescore`, a recipe with a current score gets it back with no model call
+- If the recipe is edited while its score is being made, the result is discarded and the recipe keeps the score it had, or none
+- A recipe with no ingredient lines is never sent to the model, and its page says "Add ingredients to get a health score"
+- A soft-deleted recipe isn't scored and keeps any score it has
+- A serving variation's request includes its base's lines and steps. A base or standalone recipe's request has no base
+- Description, tags, times, cost, source, tips, safety notes, prep-ahead marks, image and plant points are never sent
+- Every result passes through the normaliser. An out-of-range score, text that's too long or a malformed result gives `HEALTH_SCORE_TRY_AGAIN` and writes nothing. Markdown is stripped
+- A refusal from every model gives `HEALTH_SCORE_NOT_SCORED`. A timeout or provider failure gives `HEALTH_SCORE_TRY_AGAIN`. Neither writes
+- More than 30 `score` calls per user per hour are refused with `HEALTH_SCORE_RATE_LIMITED`
+- After Save & Finish, the browser scores whichever of the recipe and its serving variations `due` returns, one at a time, without the cook waiting. After an import's "Create recipe", it scores the new recipe. Nothing is scored while offline
+- Recipe cards show a "7/10" chip named as an AI health score. It's muted with "out of date" when stale, and there's no chip when the recipe is unscored
+- The recipe page has a health score section after "Nutrition per serving" with the score, the summary, the Suggestion when there is one, when it was scored and by which model, and Rescore
+  - An unscored recipe shows "Not scored yet" with Score
+  - While a score is being made, the section shows "Scoring…"
+  - Score and Rescore are off while offline
+- The score is never called an estimate, and every score uses the same neutral colour
+- `recipes.get` returns `suggestion`, and `recipes.list` is unchanged
+- Changing `HEALTH_SCORE_ADAPTER` or `HEALTH_SCORE_MODEL` changes the scorer with no code change, and config refuses `fake` in production
+- Each `score` call logs `reqId`, the recipe id and kind, the line count, adapter, model, tokens, latency and outcome through the shared usage logger (feature `health_score`). It never logs recipe text, the summary or the Suggestion
 
 **Implementation notes:**
 - Read the `claude-api` skill before writing the `anthropic` adapter. Use structured outputs, since the schema has three fields (DEC-109 amended). Opus 5.5 can't turn thinking off, so set `HEALTH_SCORE_EFFORT` explicitly (default `low`). Turn on the server-side refusal fallback as the reader does, and record the model that answered.
@@ -3113,21 +3245,23 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 0.5–1 day. **Depends on:** FEAT-66. **Enables:** none specifically.
 
+**Status:** Not built.
+
 **Files:**
 - `frontend/src/routes/-components/settings-page.tsx`, `frontend/src/components/health-score-backfill.tsx` (new)
 - `frontend/src/hooks/use-health-scoring.ts`: two calls in flight, and Stop
 - `backend/src/trpc/procedures/health-scores.ts`: only if `due` needs counts beyond its ids and reasons
 
 **Acceptance criteria:**
-- [ ] Settings has a Health scores section showing how many recipes aren't scored, are out of date, or were scored by an older scorer, or saying that every recipe has a current score
-- [ ] "Score them" scores those recipes two at a time, showing progress ("12 of 41") with a Stop button
-- [ ] Recipes with no ingredient lines, and soft-deleted recipes, are never counted or scored
-- [ ] At the hourly limit, the run stops and says how many are left and when it can carry on. Running it again later carries on with the rest
-- [ ] A recipe that fails to score is skipped and counted as failed, and the run carries on
-- [ ] Leaving Settings or closing the tab stops the run after the calls in flight. Nothing carries on at the server
-- [ ] After `HEALTH_SCORE_SINCE` moves later, every earlier score counts as from an older scorer here, and nowhere shows those scores as out of date
-- [ ] "Score them" is off while offline
-- [ ] The section works at phone width and passes the axe scan
+- Settings has a Health scores section showing how many recipes aren't scored, are out of date, or were scored by an older scorer, or saying that every recipe has a current score
+- "Score them" scores those recipes two at a time, showing progress ("12 of 41") with a Stop button
+- Recipes with no ingredient lines, and soft-deleted recipes, are never counted or scored
+- At the hourly limit, the run stops and says how many are left and when it can carry on. Running it again later carries on with the rest
+- A recipe that fails to score is skipped and counted as failed, and the run carries on
+- Leaving Settings or closing the tab stops the run after the calls in flight. Nothing carries on at the server
+- After `HEALTH_SCORE_SINCE` moves later, every earlier score counts as from an older scorer here, and nowhere shows those scores as out of date
+- "Score them" is off while offline
+- The section works at phone width and passes the axe scan
 
 **Implementation notes:**
 - The browser drives the run: one `healthScores.score` call per recipe, without `rescore`, with two in flight. There's no background work and no new table (DEC-112, which settles cross-cutting #22's named trigger for scoring).
@@ -3156,16 +3290,18 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 0.5 day. **Depends on:** FEAT-57; FEAT-66 for the effect to show. **Enables:** none specifically.
 
+**Status:** Not built.
+
 **Files:**
 - `backend/src/lib/health-score-staleness.ts`: mark every recipe with a line using an ingredient
 - `backend/src/trpc/procedures/ingredients.ts`: `update`
 
 **Acceptance criteria:**
-- [ ] Renaming an ingredient puts out of date the score of every recipe with a line using it, and the scores of those recipes' serving variations
-- [ ] Changing an ingredient's unit does the same
-- [ ] Changing only its category, plant flag or shelf life, or saving it unchanged, marks nothing
-- [ ] The mark is made in the same transaction as the ingredient write
-- [ ] No recipe is rescored automatically. Their pages show the score out of date, and Settings counts them
+- Renaming an ingredient puts out of date the score of every recipe with a line using it, and the scores of those recipes' serving variations
+- Changing an ingredient's unit does the same
+- Changing only its category, plant flag or shelf life, or saving it unchanged, marks nothing
+- The mark is made in the same transaction as the ingredient write
+- No recipe is rescored automatically. Their pages show the score out of date, and Settings counts them
 
 **Implementation notes:**
 - Compare the stored name and unit with the new ones before writing. Any change to the name counts, including a change of case only.
@@ -3192,6 +3328,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 0.5 day. **Depends on:** FEAT-56, FEAT-66. **Enables:** none specifically.
 
+**Status:** Not built.
+
 **Files:**
 - `shared/src/schemas/recipe-search.ts` (`minHealthScore`)
 - `backend/src/trpc/procedures/recipes.ts` (`list`)
@@ -3199,13 +3337,13 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 - `e2e/specs/recipe-filters.spec.ts`
 
 **Acceptance criteria:**
-- [ ] A "Health score" filter button in the filter row offers Any, 6+, 7+, 8+ or 9+, each including the value itself
-- [ ] While it's set, only recipes scoring at or above the value show. Unscored recipes are hidden, and out-of-date scores count
-- [ ] The button fills in and names its value ("Health 7+"). Its panel has Clear, and "Clear filters" resets it
-- [ ] It's hidden when no listed recipe has a score, as Tags, Source and Ingredients are when there's nothing to pick
-- [ ] It combines with the other filters and the name search, and infinite scroll works under it
-- [ ] It lives in the URL like the other filters, and a malformed value is dropped
-- [ ] No sort control is added, and the Recipe Bank and slot-editor picker are unchanged
+- A "Health score" filter button in the filter row offers Any, 6+, 7+, 8+ or 9+, each including the value itself
+- While it's set, only recipes scoring at or above the value show. Unscored recipes are hidden, and out-of-date scores count
+- The button fills in and names its value ("Health 7+"). Its panel has Clear, and "Clear filters" resets it
+- It's hidden when no listed recipe has a score, as Tags, Source and Ingredients are when there's nothing to pick
+- It combines with the other filters and the name search, and infinite scroll works under it
+- It lives in the URL like the other filters, and a malformed value is dropped
+- No sort control is added, and the Recipe Bank and slot-editor picker are unchanged
 
 **Implementation notes:**
 - One `EXISTS` on `recipe_health_scores` with `score >= n`, scoped through the recipe (DEC-17). A serving variation filters on its own score.
@@ -3229,6 +3367,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 0.5 day. **Depends on:** FEAT-66 (the chip), FEAT-31 (the slot card), FEAT-40 (the bank). **Enables:** none specifically.
 
+**Status:** Not built.
+
 **Files:**
 - `frontend/src/components/planner/slot-cell.tsx`, through the slot card's extension slots (cross-cutting #14)
 - `frontend/src/components/planner/recipe-bank.tsx`
@@ -3236,11 +3376,11 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 - `backend/src/trpc/procedures/plans.ts` (`get` returns each dish's `healthScore: { score, isStale } | null`) and its shared output schema
 
 **Acceptance criteria:**
-- [ ] Each dish in a slot card shows its score chip, number only, at every screen width. It's muted when out of date, and there's no chip when the dish is unscored
-- [ ] Recipe Bank cards show the same chip
-- [ ] The slot-editor picker, the shared combobox, is unchanged
-- [ ] A new score shows on the planner without a reload
-- [ ] Slot cards still fit at phone width, and the planner passes the axe scan
+- Each dish in a slot card shows its score chip, number only, at every screen width. It's muted when out of date, and there's no chip when the dish is unscored
+- Recipe Bank cards show the same chip
+- The slot-editor picker, the shared combobox, is unchanged
+- A new score shows on the planner without a reload
+- Slot cards still fit at phone width, and the planner passes the axe scan
 
 **Implementation notes:**
 - Extend the slot card through its slots; don't rewrite it (cross-cutting #14).
@@ -3263,6 +3403,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 0.5–1 day. **Depends on:** FEAT-41 (the plant-points badges), FEAT-66. **Enables:** none specifically.
 
+**Status:** Shipped 2026-10-25.
+
 **Files:**
 - `backend/src/lib/health-score-average.ts` (new)
 - `backend/src/trpc/procedures/health-scores.ts` (`forDay`, `forPlan`)
@@ -3272,14 +3414,14 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 **Shapes:** `forDay(planId, date)` and `forPlan(planId)` return `{ average, notScored, includesOutOfDate }`. `average` is a number to one decimal place, or null when no scored dish is eaten. `notScored` is the number of eaten dishes with no score.
 
 **Acceptance criteria:**
-- [ ] The average weights each eaten dish's score by its `eaten` servings, to one decimal place. A dish scored 6 eaten by 2 and a dish scored 3 eaten by 2 give 4.5
-- [ ] Items with `eaten = 0` weigh nothing. A plan-meal leftover counts. Eat out, takeaway, other leftovers and empty slots don't count
-- [ ] Unscored dishes are left out and counted ("2 dishes not scored"). An out-of-date score counts and mutes the average
-- [ ] With no scored dish eaten, there's no value to show
-- [ ] The day badge sits on each day row and the plan badge in the plan header, beside the plant-points badges, labelled AI
-- [ ] The badges update after slot edits and new scores without a reload
-- [ ] Nothing is stored
-- [ ] The planner works at phone width and passes the axe scan
+- The average weights each eaten dish's score by its `eaten` servings, to one decimal place. A dish scored 6 eaten by 2 and a dish scored 3 eaten by 2 give 4.5
+- Items with `eaten = 0` weigh nothing. A plan-meal leftover counts. Eat out, takeaway, other leftovers and empty slots don't count
+- Unscored dishes are left out and counted ("2 dishes not scored"). An out-of-date score counts and mutes the average
+- With no scored dish eaten, there's no value to show
+- The day badge sits on each day row and the plan badge in the plan header, beside the plant-points badges, labelled AI
+- The badges update after slot edits and new scores without a reload
+- Nothing is stored
+- The planner works at phone width and passes the axe scan
 
 **Implementation notes:**
 - One SQL query per granularity: `sum(score * eaten) / sum(eaten)` over slot items joined to their recipe's score, scoped through the plan (DEC-17). Round in one place.
@@ -3302,6 +3444,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 0.5–1 day. **Depends on:** FEAT-31 (the slot card), FEAT-40 (the planner's viewport gating), FEAT-41 (the plant-points badges). **Enables:** FEAT-70 and FEAT-71 place their chips and badges in the day card as well as the grid.
 
+**Status:** Shipped 2026-10-24.
+
 **Files:**
 - `frontend/src/hooks/use-is-large-viewport.ts` (a private `useMinWidth`, and `useIsMediumViewport` beside `useIsLargeViewport`)
 - `frontend/src/components/planner/planner-grid.tsx` (picks the layout; the table moves into an internal component)
@@ -3310,12 +3454,12 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 - `e2e/specs/a11y.spec.ts` (the planner at phone width)
 
 **Acceptance criteria:**
-- [ ] Below `md`, each visible day is a card headed by its day label and plant-points badge, with one row per occasion: the occasion name, then the slot card
-- [ ] At `md` and up the grid renders as before
-- [ ] Each slot renders once, whichever layout shows; drag-and-drop between slots works in both
-- [ ] Today's card is marked "Today", and the page scrolls to it once on load when today is in the visible range
-- [ ] Below `md` the plan title is smaller and Shopping list is an icon button that keeps its accessible name
-- [ ] At 375 px wide the planner doesn't scroll sideways and passes the axe scan in both themes
+- Below `md`, each visible day is a card headed by its day label and plant-points badge, with one row per occasion: the occasion name, then the slot card
+- At `md` and up the grid renders as before
+- Each slot renders once, whichever layout shows; drag-and-drop between slots works in both
+- Today's card is marked "Today", and the page scrolls to it once on load when today is in the visible range
+- Below `md` the plan title is smaller and Shopping list is an icon button that keeps its accessible name
+- At 375 px wide the planner doesn't scroll sideways and passes the axe scan in both themes
 
 **Implementation notes:**
 - Switch layouts with a media-query hook, not CSS `hidden`: both layouts mounted at once would register every slot's dnd-kit ids twice.
@@ -3341,6 +3485,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 1–1.5 days. **Depends on:** FEAT-55 (portions and step chips), FEAT-31 (planner dish links). **Enables:** in-page step timers, if DEC-116's trigger is met.
 
+**Status:** Shipped 2026-10-24.
+
 **Files:**
 - `shared/src/schemas/recipe-search.ts`: a `cookSearchSchema` with `servings` (as `recipeSearchSchema`) and `step`
 - `frontend/src/routes/_authed/recipes/$recipeId.cook.tsx` (new, a thin shell)
@@ -3351,19 +3497,19 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 - Entry points: `recipe-detail-page.tsx` ("Start cooking"), and the planner and home page dish links (`components/recipe-name-link.tsx`, `components/planner/slot-cell.tsx`, `routes/-components/index-page.tsx`), with the exact shape settled at kick-off
 
 **Acceptance criteria:**
-- [ ] The recipe page has a "Start cooking" button that opens `/recipes/$recipeId/cook` at the page's current `?servings=`
-- [ ] A dish being cooked (`prepared > 0`) on the planner and the home page can open cook mode at `?servings=<prepared>`. A leftovers dish (`prepared = 0`) and a deleted recipe have no way in
-- [ ] `?servings=` follows the recipe page's schema and fallbacks. `?step=` is a whole number from 0. A missing or malformed value opens the gather screen, and a step past the last opens the last step
-- [ ] Step 0 is the gather screen: the recipe's ingredients, scaled as on the recipe page, each with a tick box. Ticks never block "Start", and they survive moving back and forth between steps
-- [ ] Each later screen shows one method step in large type: its prep-ahead badge, its text with the recipe page's highlighting rules, its scaled ingredient chips, and its safety note and tip
-- [ ] While scaled, a step that states an amount in its text shows the recipe page's note that those amounts are for the original servings
-- [ ] Back and Next are large buttons fixed to the bottom of the screen. Next on the last step reads "Finish" and returns to the recipe page at the same servings. A "Next: …" line previews the following step's text, cut to one line
-- [ ] "Step N of M" opens a list of every step. Choosing one goes to it
-- [ ] Moving between screens replaces the history entry: browser Back leaves cook mode, and Forward returns to the same step
-- [ ] The screen is kept on with the Screen Wake Lock API while cook mode is open, taken again when the page becomes visible, and let go on leaving. Where the API is missing or refused, cook mode works the same
-- [ ] Reloading keeps the step and servings and clears the ticks. Nothing is written to the server or browser storage
-- [ ] A serving variation walks through its own method only, as its recipe page shows it
-- [ ] Each step change is announced to screen readers and moves focus to the step. Cook mode works at phone width in both themes and passes the axe scan
+- The recipe page has a "Start cooking" button that opens `/recipes/$recipeId/cook` at the page's current `?servings=`
+- A dish being cooked (`prepared > 0`) on the planner and the home page can open cook mode at `?servings=<prepared>`. A leftovers dish (`prepared = 0`) and a deleted recipe have no way in
+- `?servings=` follows the recipe page's schema and fallbacks. `?step=` is a whole number from 0. A missing or malformed value opens the gather screen, and a step past the last opens the last step
+- Step 0 is the gather screen: the recipe's ingredients, scaled as on the recipe page, each with a tick box. Ticks never block "Start", and they survive moving back and forth between steps
+- Each later screen shows one method step in large type: its prep-ahead badge, its text with the recipe page's highlighting rules, its scaled ingredient chips, and its safety note and tip
+- While scaled, a step that states an amount in its text shows the recipe page's note that those amounts are for the original servings
+- Back and Next are large buttons fixed to the bottom of the screen. Next on the last step reads "Finish" and returns to the recipe page at the same servings. A "Next: …" line previews the following step's text, cut to one line
+- "Step N of M" opens a list of every step. Choosing one goes to it
+- Moving between screens replaces the history entry: browser Back leaves cook mode, and Forward returns to the same step
+- The screen is kept on with the Screen Wake Lock API while cook mode is open, taken again when the page becomes visible, and let go on leaving. Where the API is missing or refused, cook mode works the same
+- Reloading keeps the step and servings and clears the ticks. Nothing is written to the server or browser storage
+- A serving variation walks through its own method only, as its recipe page shows it
+- Each step change is announced to screen readers and moves focus to the step. Cook mode works at phone width in both themes and passes the axe scan
 
 **Implementation notes:**
 - Frontend only. Everything shown comes from `recipes.get`, so no procedure, schema change or migration.
@@ -3403,6 +3549,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 **Goal:** Given a plan's dates, who's eating at each slot, the Fixed meals and an optional Brief, return a normalised Plan Proposal for the slots that aren't fixed. This first cut proposes one main dish per slot, with no batch cooking. Nothing is written. (DEC-117, DEC-109, DEC-110)
 
 **Estimate:** 2 days. **Depends on:** FEAT-19 (`pickable-recipes`), FEAT-27 (plan creation's date rules), FEAT-60 (the model-feature helpers), FEAT-66 (Health Scores). **Enables:** FEAT-75, FEAT-76, FEAT-77, and FEAT-82's Plan Proposal set.
+
+**Status:** Shipped 2026-10-26.
 
 **Files** (names provisional until kick-off):
 - `backend/src/lib/meal-planner/` (new): the `MealPlanner` interface, the `anthropic` adapter and its prompt, the `fake` adapter, and choosing an adapter from config. Laid out like `recipe-scorer/`.
@@ -3446,21 +3594,21 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
   - None of them writes.
 
 **Acceptance criteria:**
-- [ ] `propose` returns a proposal for every slot that isn't fixed, and nothing for fixed slots. It writes nothing
-- [ ] Every proposed recipe is pickable and in the household (DEC-17, cross-cutting #5). A soft-deleted recipe, or one from outside the household, is dropped by the normaliser
-- [ ] Each proposed recipe slot has exactly one dish, with `prepared = eaten =` the slot's headcount. FEAT-76 relaxes this to allow extra portions
-- [ ] A slot with headcount 0 is left empty
-- [ ] No proposal is eat out, takeaway or leftovers. Batch cooking arrives in FEAT-76
-- [ ] A slot the normaliser can't use is returned empty and counted in `dropped`. Other slots are unaffected
-- [ ] Reasons are plain text of at most 120 characters. The summary is plain text of at most 300 characters. Markdown is stripped
-- [ ] The request carries each pickable recipe's fields as listed above. `lastPlannedOn` and `timesPlannedLast4Weeks` are worked out by rule from non-deleted plans in the household
-- [ ] Method text, comments, cost, images, nutrition, plant-point counts and diners' identities are never sent
-- [ ] A range over 14 days, or one overlapping an active or future plan, is refused with plan creation's errors before any model call
-- [ ] With no pickable recipes, `MEAL_PLAN_NO_RECIPES` is returned and no model call is made
-- [ ] A refusal from every model gives `MEAL_PLAN_NOT_PROPOSED`. A timeout or provider failure gives `MEAL_PLAN_TRY_AGAIN`
-- [ ] The sixth proposal in an hour from one user is refused with `MEAL_PLAN_RATE_LIMITED`. Calls refused before the model don't count
-- [ ] Changing `MEAL_PLAN_ADAPTER` or `MEAL_PLAN_MODEL` changes the planner with no code change, and config refuses `fake` in production
-- [ ] Each call logs `reqId`, adapter, model, tokens, latency, outcome, and the counts of slots, Fixed meals, library recipes and dropped slots, plus the Brief's length, through the shared usage logger (feature `meal_plan`). It never logs the Brief, the note, reasons, the summary or recipe names
+- `propose` returns a proposal for every slot that isn't fixed, and nothing for fixed slots. It writes nothing
+- Every proposed recipe is pickable and in the household (DEC-17, cross-cutting #5). A soft-deleted recipe, or one from outside the household, is dropped by the normaliser
+- Each proposed recipe slot has exactly one dish, with `prepared = eaten =` the slot's headcount. FEAT-76 relaxes this to allow extra portions
+- A slot with headcount 0 is left empty
+- No proposal is eat out, takeaway or leftovers. Batch cooking arrives in FEAT-76
+- A slot the normaliser can't use is returned empty and counted in `dropped`. Other slots are unaffected
+- Reasons are plain text of at most 120 characters. The summary is plain text of at most 300 characters. Markdown is stripped
+- The request carries each pickable recipe's fields as listed above. `lastPlannedOn` and `timesPlannedLast4Weeks` are worked out by rule from non-deleted plans in the household
+- Method text, comments, cost, images, nutrition, plant-point counts and diners' identities are never sent
+- A range over 14 days, or one overlapping an active or future plan, is refused with plan creation's errors before any model call
+- With no pickable recipes, `MEAL_PLAN_NO_RECIPES` is returned and no model call is made
+- A refusal from every model gives `MEAL_PLAN_NOT_PROPOSED`. A timeout or provider failure gives `MEAL_PLAN_TRY_AGAIN`
+- The sixth proposal in an hour from one user is refused with `MEAL_PLAN_RATE_LIMITED`. Calls refused before the model don't count
+- Changing `MEAL_PLAN_ADAPTER` or `MEAL_PLAN_MODEL` changes the planner with no code change, and config refuses `fake` in production
+- Each call logs `reqId`, adapter, model, tokens, latency, outcome, and the counts of slots, Fixed meals, library recipes and dropped slots, plus the Brief's length, through the shared usage logger (feature `meal_plan`). It never logs the Brief, the note, reasons, the summary or recipe names
 
 **Implementation notes:**
 - Read the library and recency outside any transaction, and call the model outside any transaction. `propose` never writes, so there's no re-read guard as scoring has.
@@ -3500,6 +3648,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 2–3 days. **Depends on:** FEAT-74, FEAT-21 (the combobox), FEAT-31 (the slot card), FEAT-41 (plant points), FEAT-71 (the day and plan Health Score). **Enables:** FEAT-76, FEAT-77.
 
+**Status:** Shipped 2026-10-27.
+
 **Files** (names provisional until kick-off):
 - `frontend/src/routes/_authed/plans/propose.tsx` (new, a thin shell), `frontend/src/routes/-components/plan-wizard-page.tsx` (new)
 - `frontend/src/components/plan-wizard/` (new): the dates, who's eating, Fixed meals and Brief steps, and Plan Review
@@ -3509,47 +3659,47 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 - `shared/src/schemas/plan-proposals.ts`, `shared/src/schemas/plans.ts`
 
 **Acceptance criteria:**
-- [ ] The wizard is at `/plans/propose`. Nothing links to it yet: FEAT-76 adds the plans page's entry, so the wizard doesn't go live before batch cooking
-- [ ] **Step 1, dates:** the range follows plan creation's rules. A range over 14 days, or one overlapping an active or future plan, is refused at this step, with plan creation's messages
-- [ ] **Step 2, who's eating:**
-  - [ ] Attendance (household members and guests) starts as every household member and 0 guests at every slot
-  - [ ] It can be changed at three levels, each overriding the one before: all slots, each occasion, then each slot
-  - [ ] Each slot shows its headcount. A slot can be set to nobody eating
-- [ ] **Step 3, Fixed meals:**
-  - [ ] Any slot can be fixed to a recipe (chosen in the shared combobox), eat out or takeaway
-  - [ ] Leftovers can't be fixed
-- [ ] **Step 4, the Brief:** optional plain text, within its length limit
-- [ ] The cook can move back through the steps without losing what they entered
-- [ ] **Going back from review keeps the proposal.** Returning to review without changing an input shows it as the cook left it. Continuing after any input changed asks first, then asks for a new proposal
-- [ ] **Asking for a proposal** shows progress while the call runs. Errors show plainly:
-  - [ ] the rate limit, with when to retry
-  - [ ] "try again"
-  - [ ] "couldn't make a plan"
-  - [ ] no recipes
-- [ ] **Plan Review shows:**
-  - [ ] every slot of the plan, laid out like the planner
-  - [ ] each proposed slot badged as an AI suggestion, with its reason
-  - [ ] the week's summary
-  - [ ] Fixed meals shown as fixed
-  - [ ] a note when slots were dropped
-- [ ] **Every suggestion counts as kept** unless the cook changes it. There's no keep action
-- [ ] **For each proposed slot, the cook can:**
-  - [ ] swap it for a recipe they pick in the shared combobox
-  - [ ] discard it, leaving the slot empty
-  - [ ] restore the suggestion on a swapped or discarded slot, putting back the suggested dish and its reason
-- [ ] Review offers nothing else for a slot. Changing a slot's type or attendance, or adding sides, is done in the planner after Apply
-- [ ] **"Another go"** takes an optional note and reruns the whole proposal. Swapped slots are sent as Fixed recipes and discarded slots as fixed empty slots, so both survive. Only slots still as suggested are replaced
-- [ ] **Figures in review:** plant points per day and plan, and the day and plan Health Score, are worked out by the app's rules over the proposal as it stands, and update after every swap, discard or restore. The model never supplies them
-- [ ] **Apply** creates the plan in one transaction with:
-  - [ ] every slot's attendance
-  - [ ] the Fixed meals, written as their slot types and dishes
-  - [ ] the kept proposals
-  - [ ] Discarded slots are empty, keeping their attendance. Then the planner opens on the new plan
-- [ ] Apply checks the dates and every recipe's pickability again. A conflict since step 1 is refused with plan creation's error, and the review stays open
-- [ ] Applied meals carry no AI label. Reasons and the summary aren't stored
-- [ ] **Apply's log:** Apply's input carries optional counts from the review: slots suggested, swapped, discarded and suggested again, and how many times "Another go" was used. The server checks they're non-negative integers and logs them through the shared usage logger (feature `meal-plan`, as FEAT-74 shipped it, with `reqId`). It never stores them, acts on them, or logs recipe names. They let DEC-117's first revisit trigger be seen
-- [ ] Leaving the wizard, or reloading, before Apply creates nothing and loses the proposal. Leaving with a proposal on screen asks first
-- [ ] The wizard and Plan Review work at phone width in both themes, and pass the axe scan
+- The wizard is at `/plans/propose`. Nothing links to it yet: FEAT-76 adds the plans page's entry, so the wizard doesn't go live before batch cooking
+- **Step 1, dates:** the range follows plan creation's rules. A range over 14 days, or one overlapping an active or future plan, is refused at this step, with plan creation's messages
+- **Step 2, who's eating:**
+  - Attendance (household members and guests) starts as every household member and 0 guests at every slot
+  - It can be changed at three levels, each overriding the one before: all slots, each occasion, then each slot
+  - Each slot shows its headcount. A slot can be set to nobody eating
+- **Step 3, Fixed meals:**
+  - Any slot can be fixed to a recipe (chosen in the shared combobox), eat out or takeaway
+  - Leftovers can't be fixed
+- **Step 4, the Brief:** optional plain text, within its length limit
+- The cook can move back through the steps without losing what they entered
+- **Going back from review keeps the proposal.** Returning to review without changing an input shows it as the cook left it. Continuing after any input changed asks first, then asks for a new proposal
+- **Asking for a proposal** shows progress while the call runs. Errors show plainly:
+  - the rate limit, with when to retry
+  - "try again"
+  - "couldn't make a plan"
+  - no recipes
+- **Plan Review shows:**
+  - every slot of the plan, laid out like the planner
+  - each proposed slot badged as an AI suggestion, with its reason
+  - the week's summary
+  - Fixed meals shown as fixed
+  - a note when slots were dropped
+- **Every suggestion counts as kept** unless the cook changes it. There's no keep action
+- **For each proposed slot, the cook can:**
+  - swap it for a recipe they pick in the shared combobox
+  - discard it, leaving the slot empty
+  - restore the suggestion on a swapped or discarded slot, putting back the suggested dish and its reason
+- Review offers nothing else for a slot. Changing a slot's type or attendance, or adding sides, is done in the planner after Apply
+- **"Another go"** takes an optional note and reruns the whole proposal. Swapped slots are sent as Fixed recipes and discarded slots as fixed empty slots, so both survive. Only slots still as suggested are replaced
+- **Figures in review:** plant points per day and plan, and the day and plan Health Score, are worked out by the app's rules over the proposal as it stands, and update after every swap, discard or restore. The model never supplies them
+- **Apply** creates the plan in one transaction with:
+  - every slot's attendance
+  - the Fixed meals, written as their slot types and dishes
+  - the kept proposals
+  - Discarded slots are empty, keeping their attendance. Then the planner opens on the new plan
+- Apply checks the dates and every recipe's pickability again. A conflict since step 1 is refused with plan creation's error, and the review stays open
+- Applied meals carry no AI label. Reasons and the summary aren't stored
+- **Apply's log:** Apply's input carries optional counts from the review: slots suggested, swapped, discarded and suggested again, and how many times "Another go" was used. The server checks they're non-negative integers and logs them through the shared usage logger (feature `meal-plan`, as FEAT-74 shipped it, with `reqId`). It never stores them, acts on them, or logs recipe names. They let DEC-117's first revisit trigger be seen
+- Leaving the wizard, or reloading, before Apply creates nothing and loses the proposal. Leaving with a proposal on screen asks first
+- The wizard and Plan Review work at phone width in both themes, and pass the axe scan
 
 **Implementation notes:**
 - Wizard state and the proposal live in React state (DEC-09). There's no draft table and no browser storage.
@@ -3595,6 +3745,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 1.5–2 days. **Depends on:** FEAT-74, FEAT-75. **Enables:** none specifically.
 
+**Status:** Shipped 2026-10-29.
+
 **Files:**
 - `backend/src/lib/plan-proposal/` (the request, the prompt and the normaliser), `backend/src/lib/meal-planner/` (the prompt)
 - `shared/src/schemas/plan-proposals.ts` (the `batch` Fixed meal)
@@ -3603,20 +3755,20 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 - `frontend/src/lib/serving-variation-supply.ts`: `deriveBaseBalances` over proposed slots, unchanged if its input fits
 
 **Acceptance criteria:**
-- [ ] **The entry:** the plans page has a "Plan with AI" entry beside the new-plan action. It's off while offline, as is asking for a proposal
-- [ ] **A Batch Fixed meal:** step 3 can fix a slot to a Batch, meaning a recipe and the total number of portions to cook (`prepared = portions`). The model plans meals that eat it within the plan and never changes it
-  - [ ] The people eating at that slot eat the Batch there (`eaten =` headcount). A Batch can't be fixed where nobody eats (amended 2026-11-30, DEC-117)
-  - [ ] A Batch with fewer portions than its slot's headcount is refused at step 3
-- [ ] **Proposed Batches:** the model may propose a dish with `prepared > eaten`, whose surplus is eaten at later slots in the plan
-- [ ] **Leftovers slots:**
-  - [ ] The model may propose a `plan_meal` leftovers slot: one item with `prepared = 0` and `eaten =` the slot's headcount
-  - [ ] Its recipe must be prepared at an earlier slot in the plan, or by a batch Fixed meal. The normaliser drops one that isn't
-- [ ] **Serving variations:** the model may propose a serving variation whose base is cooked earlier in the plan
-- [ ] **A fixed serving variation:** the request marks its base, and the prompt asks the model to cook a Batch of that base earlier in the plan where it can. If it doesn't, review shows the shortfall, and Apply isn't blocked
-- [ ] **Headcount-0 slots:** a slot where nobody eats defaults to the Fixed meal eat out, and "Plan it for me" isn't offered there; takeaway can still be chosen. The model never proposes a Batch there (amended 2026-11-30 and 2026-12-13, DEC-117)
-- [ ] **Item rules:** every proposed item follows DEC-91's rules. Eat out, takeaway and `takeaway` / `other` leftovers are never proposed
-- [ ] **Warnings in review:** shortfalls and "left in plan" amounts are worked out by `deriveBaseBalances` over the proposal as it stands, show as on the planner, and update after every swap, discard, restore or suggest again. A shortfall never blocks Apply
-- [ ] **Applying:** Batch Fixed meals, proposed Batches and leftovers slots are written as the planner writes them. The shopping list for the applied plan provisions every `prepared` portion
+- **The entry:** the plans page has a "Plan with AI" entry beside the new-plan action. It's off while offline, as is asking for a proposal
+- **A Batch Fixed meal:** step 3 can fix a slot to a Batch, meaning a recipe and the total number of portions to cook (`prepared = portions`). The model plans meals that eat it within the plan and never changes it
+  - The people eating at that slot eat the Batch there (`eaten =` headcount). A Batch can't be fixed where nobody eats (amended 2026-11-30, DEC-117)
+  - A Batch with fewer portions than its slot's headcount is refused at step 3
+- **Proposed Batches:** the model may propose a dish with `prepared > eaten`, whose surplus is eaten at later slots in the plan
+- **Leftovers slots:**
+  - The model may propose a `plan_meal` leftovers slot: one item with `prepared = 0` and `eaten =` the slot's headcount
+  - Its recipe must be prepared at an earlier slot in the plan, or by a batch Fixed meal. The normaliser drops one that isn't
+- **Serving variations:** the model may propose a serving variation whose base is cooked earlier in the plan
+- **A fixed serving variation:** the request marks its base, and the prompt asks the model to cook a Batch of that base earlier in the plan where it can. If it doesn't, review shows the shortfall, and Apply isn't blocked
+- **Headcount-0 slots:** a slot where nobody eats defaults to the Fixed meal eat out, and "Plan it for me" isn't offered there; takeaway can still be chosen. The model never proposes a Batch there (amended 2026-11-30 and 2026-12-13, DEC-117)
+- **Item rules:** every proposed item follows DEC-91's rules. Eat out, takeaway and `takeaway` / `other` leftovers are never proposed
+- **Warnings in review:** shortfalls and "left in plan" amounts are worked out by `deriveBaseBalances` over the proposal as it stands, show as on the planner, and update after every swap, discard, restore or suggest again. A shortfall never blocks Apply
+- **Applying:** Batch Fixed meals, proposed Batches and leftovers slots are written as the planner writes them. The shopping list for the applied plan provisions every `prepared` portion
 
 **Implementation notes:**
 - The model proposes quantities. The app checks them by rule (DEC-110 rule 3), and the normaliser checks structure only. A Batch that isn't used up shows as "left in plan" rather than being refused.
@@ -3650,6 +3802,8 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 
 **Estimate:** 0.5–1 day. **Depends on:** FEAT-74, FEAT-75. **Enables:** none specifically.
 
+**Status:** Shipped 2026-10-29.
+
 **Files:**
 - `backend/src/lib/meal-planner/` (`proposeSlot` on the interface and both adapters), `backend/src/lib/plan-proposal/` (its request and normaliser)
 - `backend/src/trpc/procedures/plan-proposals.ts` (`proposeSlot`), `backend/src/plugins/rate-limit.ts` (its own limit)
@@ -3665,13 +3819,13 @@ Steps 1 and 2 moved to FEAT-82 with the eval runner (kick-off, 2026-10-04).
 It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-76's rules. It reuses FEAT-74's errors, with its own rate-limit code.
 
 **Acceptance criteria:**
-- [ ] Every slot in Plan Review that isn't fixed has "Suggest again", whether it's as suggested, swapped or discarded. It replaces only that slot, with a new reason and the AI badge, and the slot counts as suggested again
-- [ ] "Restore suggestion" (FEAT-75) then puts back the latest suggestion for that slot
-- [ ] The new suggestion never repeats a recipe already suggested for that slot in this review, unless the library has nothing else that fits
-- [ ] Other slots are unchanged. Any knock-on shortfall or "left in plan" amount shows as a warning
-- [ ] The 31st single-slot suggestion in an hour from one user is refused with its own rate-limit error. It doesn't count against the 5 whole-plan proposals, and they don't count against it
-- [ ] "Suggest again" is off while offline and while another call for the same review is running
-- [ ] The call writes nothing, and logs metadata only, as FEAT-74 does
+- Every slot in Plan Review that isn't fixed has "Suggest again", whether it's as suggested, swapped or discarded. It replaces only that slot, with a new reason and the AI badge, and the slot counts as suggested again
+- "Restore suggestion" (FEAT-75) then puts back the latest suggestion for that slot
+- The new suggestion never repeats a recipe already suggested for that slot in this review, unless the library has nothing else that fits
+- Other slots are unchanged. Any knock-on shortfall or "left in plan" amount shows as a warning
+- The 31st single-slot suggestion in an hour from one user is refused with its own rate-limit error. It doesn't count against the 5 whole-plan proposals, and they don't count against it
+- "Suggest again" is off while offline and while another call for the same review is running
+- The call writes nothing, and logs metadata only, as FEAT-74 does
 
 **Manual verification:**
 1. In a review, ask for a new suggestion three times on one slot. Each is different, the rest of the week is unchanged, and the figures update.
@@ -3695,6 +3849,8 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 
 **Estimate:** 1.5–2 days. **Depends on:** FEAT-21 (the searchable combobox), FEAT-68 (ingredient edits). **Enables:** FEAT-79, FEAT-80, FEAT-81.
 
+**Status:** Shipped 2026-11-15.
+
 **Files:**
 - `backend/src/db/schema/storage.ts` (new) and a migration: the `storage_location` enum (`freezer`, `fridge`, `pantry`), `stock_items` and `stock_reservations`. This is a schema change, approved in principle by DEC-118. Kick-off confirms names and constraints
 - `backend/src/lib/stock-settlement.ts` (new): `settleReservations`, cross-cutting #23
@@ -3709,21 +3865,21 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 - `stock_reservations`: `household_id`, `stock_item_id`, `plan_id`, what reserved it (a slot item, or a plan's shopping line for one ingredient), `amount` (> 0), `needed_on` (a date). A Stock item's available amount is its quantity minus its Reservations.
 
 **Acceptance criteria:**
-- [ ] **The screen:** `/storage` has a tab for each Storage location. On phones, Storage replaces Ingredients in the four-tab bar. Ingredients is linked from the Storage screen and from Settings. On desktop, both stay in the top nav
-- [ ] **Rows:** each row shows the name, the amount with its unit ("500 g", "2 portions") and the age as elapsed time ("added 6 weeks ago", "frozen 6 weeks ago" in the Freezer)
-  - [ ] **Freezer and Pantry** rows combine every Stock item of the same ingredient or recipe into one row, showing the total and the oldest date. Opening the row shows each item
-  - [ ] **Fridge** rows are never combined. Each shows its Use-by ("use by Thu"), sorted soonest first, and one past its Use-by is marked "past use-by"
-  - [ ] Within a location, ingredients and dishes are grouped separately. A dish row shows whether it's a base
-  - [ ] Reserved amounts show on the row ("2 portions, 1 reserved")
-- [ ] **Adding:** a Stock item is an existing ingredient or recipe, picked with the searchable combobox, which can create an ingredient inline. No free-text items. The amount uses the ingredient's unit, shown beside the input, or portions for a recipe. `added_on` defaults to today
-  - [ ] A Staple ingredient can't be added. The picker says it's a Staple and points to its state (FEAT-80). This criterion becomes live with FEAT-80's Staple flag
-- [ ] **Fridge Use-by:** defaults to `added_on` plus the ingredient's average shelf life, or plus 3 days for a recipe. The cook can edit it. An ingredient with no average shelf life has no default, and Use-by may be left blank. A blank one sorts last
-- [ ] **Editing in seconds:** changing an amount takes at most two taps from the Storage screen (a stepper on the row). Location, date and Use-by are edited in the item's sheet. Moving an item to the Fridge sets a fresh default Use-by from today. Moving it out clears Use-by
-- [ ] **Lowering below what's reserved:** lowering an amount below what's reserved, or deleting an item that has Reservations, asks first and then releases the Reservations it no longer covers
-- [ ] **Zero means gone:** an amount brought to zero by an edit deletes the item
-- [ ] **Soft-deleted recipes:** a Stock item whose recipe is soft-deleted stays, shown "(deleted)" without a link (DEC-21)
-- [ ] **Settling on read:** `storage.list` settles the household's due Reservations first (cross-cutting #23). Settling lowers each Stock item by the Reservations whose `needed_on` is before today (Europe/London, via `dateUtils`), deletes those Reservations, and deletes any item that reaches zero, all in one `withTransaction`. Two reads at once never settle the same Reservation twice
-- [ ] Every query is household-scoped (DEC-17). Two cooks editing one item is last write wins (DEC-36)
+- **The screen:** `/storage` has a tab for each Storage location. On phones, Storage replaces Ingredients in the four-tab bar. Ingredients is linked from the Storage screen and from Settings. On desktop, both stay in the top nav
+- **Rows:** each row shows the name, the amount with its unit ("500 g", "2 portions") and the age as elapsed time ("added 6 weeks ago", "frozen 6 weeks ago" in the Freezer)
+  - **Freezer and Pantry** rows combine every Stock item of the same ingredient or recipe into one row, showing the total and the oldest date. Opening the row shows each item
+  - **Fridge** rows are never combined. Each shows its Use-by ("use by Thu"), sorted soonest first, and one past its Use-by is marked "past use-by"
+  - Within a location, ingredients and dishes are grouped separately. A dish row shows whether it's a base
+  - Reserved amounts show on the row ("2 portions, 1 reserved")
+- **Adding:** a Stock item is an existing ingredient or recipe, picked with the searchable combobox, which can create an ingredient inline. No free-text items. The amount uses the ingredient's unit, shown beside the input, or portions for a recipe. `added_on` defaults to today
+  - A Staple ingredient can't be added. The picker says it's a Staple and points to its state (FEAT-80). This criterion becomes live with FEAT-80's Staple flag
+- **Fridge Use-by:** defaults to `added_on` plus the ingredient's average shelf life, or plus 3 days for a recipe. The cook can edit it. An ingredient with no average shelf life has no default, and Use-by may be left blank. A blank one sorts last
+- **Editing in seconds:** changing an amount takes at most two taps from the Storage screen (a stepper on the row). Location, date and Use-by are edited in the item's sheet. Moving an item to the Fridge sets a fresh default Use-by from today. Moving it out clears Use-by
+- **Lowering below what's reserved:** lowering an amount below what's reserved, or deleting an item that has Reservations, asks first and then releases the Reservations it no longer covers
+- **Zero means gone:** an amount brought to zero by an edit deletes the item
+- **Soft-deleted recipes:** a Stock item whose recipe is soft-deleted stays, shown "(deleted)" without a link (DEC-21)
+- **Settling on read:** `storage.list` settles the household's due Reservations first (cross-cutting #23). Settling lowers each Stock item by the Reservations whose `needed_on` is before today (Europe/London, via `dateUtils`), deletes those Reservations, and deletes any item that reaches zero, all in one `withTransaction`. Two reads at once never settle the same Reservation twice
+- Every query is household-scoped (DEC-17). Two cooks editing one item is last write wins (DEC-36)
 
 **Implementation notes:**
 - Settling's correctness rests on deleting a Reservation and lowering its Stock item in one statement (`WITH settled AS (DELETE … RETURNING …) UPDATE …`), so a concurrent read finds nothing left to settle. Most reads settle nothing, so this is one indexed check by household and `needed_on`.
@@ -3760,6 +3916,8 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 
 **Estimate:** 1 day. **Depends on:** FEAT-78. **Enables:** none specifically.
 
+**Status:** Shipped 2026-11-15.
+
 **Files:**
 - `backend/src/db/schema/meal-plans.ts` and a migration: `meal_plan_slot_items.frozen` and `meal_plan_slot_items.chilled`, both `smallint NOT NULL DEFAULT 0` and `>= 0`, with a CHECK that `frozen + chilled = 0 OR eaten + frozen + chilled <= prepared`. A schema change approved in principle by DEC-118, extended to `chilled` at kick-off
 - `backend/src/lib/slot-writes.ts`: slot item ids stay stable across a slot edit (matched by recipe) and a relocate (items move by `slot_id`)
@@ -3769,16 +3927,16 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 - `frontend/src/components/planner/slot-editor-sheet.tsx` (a Freeze count beside Prepare and Eat), `slot-cell.tsx` (a "Store…" action on a dish), `store-dialog.tsx` (new)
 
 **Acceptance criteria:**
-- [ ] **At plan time:** the slot editor's Dishes table has a Freeze count beside Prepare and Eat. Leftovers are `prepared − eaten − frozen − chilled`. Eat plus Freeze plus Fridge can't exceed Prepare, using the same capping as Eat can't exceed Prepare. A Fridge count above zero shows in the table, read-only
-- [ ] **At any time:** a dish with spare portions (`prepared − eaten − frozen − chilled > 0`), or with any stored, offers "Store…" on its slot card. This works on any day, including a day that has passed. The dialog sets the Freezer and Fridge counts, up or down
-- [ ] **What storing creates:** raising `frozen` by N creates one Freezer Stock item of N portions of that recipe. Raising `chilled` by N creates one Fridge Stock item, with the default cooked-food Use-by. Both have `added_on` set to today and `source_slot_item_id` set, in the same `withTransaction`
-- [ ] **Undoing:** lowering a count by N removes up to N portions from Stock items in that location linked to that slot item, newest first, but only portions still held and not reserved. If fewer are left, the count stops at what can be undone, and the cook is told why
-- [ ] **Stable links:** editing a slot (its chef, diners, comment or dishes) or moving it keeps each remaining dish's slot item, so its stored portions stay linked. Removing a dish leaves its Stock items, unlinked
-- [ ] **Standing on its own:** editing, moving or deleting a stored Stock item never changes the plan. The plan's counts stay as a record
-- [ ] **Balances:** storing portions a later Leftovers slot was counting on shows the usual shortfall warning (DEC-88). It never blocks the store
-- [ ] **Shopping:** the shopping list is unchanged by storing, because it provisions `prepared` portions
-- [ ] Plant points and the Health Score count eaten portions only, so storing doesn't change them
-- [ ] A duplicated plan starts with both counts at zero
+- **At plan time:** the slot editor's Dishes table has a Freeze count beside Prepare and Eat. Leftovers are `prepared − eaten − frozen − chilled`. Eat plus Freeze plus Fridge can't exceed Prepare, using the same capping as Eat can't exceed Prepare. A Fridge count above zero shows in the table, read-only
+- **At any time:** a dish with spare portions (`prepared − eaten − frozen − chilled > 0`), or with any stored, offers "Store…" on its slot card. This works on any day, including a day that has passed. The dialog sets the Freezer and Fridge counts, up or down
+- **What storing creates:** raising `frozen` by N creates one Freezer Stock item of N portions of that recipe. Raising `chilled` by N creates one Fridge Stock item, with the default cooked-food Use-by. Both have `added_on` set to today and `source_slot_item_id` set, in the same `withTransaction`
+- **Undoing:** lowering a count by N removes up to N portions from Stock items in that location linked to that slot item, newest first, but only portions still held and not reserved. If fewer are left, the count stops at what can be undone, and the cook is told why
+- **Stable links:** editing a slot (its chef, diners, comment or dishes) or moving it keeps each remaining dish's slot item, so its stored portions stay linked. Removing a dish leaves its Stock items, unlinked
+- **Standing on its own:** editing, moving or deleting a stored Stock item never changes the plan. The plan's counts stay as a record
+- **Balances:** storing portions a later Leftovers slot was counting on shows the usual shortfall warning (DEC-88). It never blocks the store
+- **Shopping:** the shopping list is unchanged by storing, because it provisions `prepared` portions
+- Plant points and the Health Score count eaten portions only, so storing doesn't change them
+- A duplicated plan starts with both counts at zero
 
 **Implementation notes:**
 - The migration backfills both counts to 0. The CHECK exempts rows with nothing stored, because `plan_meal` leftovers rows and recipe slots eating food cooked earlier have `prepared = 0`.
@@ -3815,6 +3973,8 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 
 **Estimate:** 2 days. **Depends on:** FEAT-78. **Enables:** none specifically.
 
+**Status:** Shipped 2026-11-15.
+
 **Files:**
 - `backend/src/db/schema/ingredients.ts` and a migration: `ingredients.staple_state`, a nullable enum (`in_stock`, `running_low`, `out`), where NULL means not a Staple. `ingredients.staple_location`, a nullable `storage_location`, with a CHECK that it and `staple_state` are both set or both NULL. `meal_plans.storage_glance_dismissed_at`, a nullable timestamp. On the shopping check row, the Staple state a tick replaced, so unticking can restore it. Schema changes approved in principle by DEC-118, extended to `staple_location` at kick-off
 - `backend/src/lib/shopping-aggregation.ts`, `backend/src/trpc/procedures/shopping.ts` (holdings per line, Reservations from lines, Staple lines, settling first), `backend/src/trpc/procedures/ingredients.ts` (Staple state)
@@ -3823,25 +3983,25 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 - `frontend/src/components/storage/` (each location's Staples section), `frontend/src/components/ingredient-form.tsx` (the Staple location)
 
 **Acceptance criteria:**
-- [ ] **Holdings on a line:** a line whose ingredient has available Stock items shows a chip with the location and amount ("In freezer: 500 g"). Tapping it opens:
-  - [ ] **Use from storage:** reserves the line's amount, or all that's available if less
-  - [ ] **Buy anyway:** no Reservation
-  - [ ] **Use some, buy the rest:** reserves an amount the cook enters
-  - [ ] The line then shows what's left to buy (needed minus reserved). A fully covered line shows as "From storage" and needs no tick
-- [ ] **Which items it draws from:** by default, Fridge items with the soonest Use-by first, then the oldest Freezer and Pantry items. The cook can change this in the sheet. One line can reserve from several items
-- [ ] **When it leaves storage:** a line's Reservation has `needed_on` set to the date of the first slot in the plan that uses the ingredient, and it settles after that day passes (cross-cutting #23)
-- [ ] **Releasing:** if the plan stops needing the ingredient, or needs less than is reserved, the excess Reservation is released when the list is next read. A recipe edit that changes the needed amount otherwise leaves the Reservation at the amount the cook chose
-- [ ] **Ticks move no stock:** ticking or unticking a line never creates, changes or settles a Reservation. Bought food is never added to storage
-- [ ] **Staples:**
-  - [ ] A Staple is kept in one Storage location. An ingredient is marked as a Staple from a location's Staples section on the Storage screen, by picking it, which puts it in that location, or from its edit form, by choosing a location. Marking an ingredient that has Stock items asks first and deletes them, in every location
-  - [ ] Each location's tab on the Storage screen has a Staples section listing that location's Staples, each with a one-tap, three-way state: in stock, running low, out
-  - [ ] Every Staple that's running low or out appears on every current and future plan's list, under "Staples to restock", whether the plan needs it or not
-  - [ ] A Staple the plan needs while it's in stock is listed under a collapsed "Staples you have", not as a line to buy
-  - [ ] Ticking a running-low or out Staple sets it to in stock. Unticking puts back the state it replaced. This is the one exception to ticks having no side effects
-  - [ ] A DEC-31 quantity reset never changes a Staple's state
-- [ ] **The glance:** a plan's list opens with a "Check your Staples and storage" banner, linking to the Storage screen, until it's dismissed for that plan
-- [ ] **Settling first:** the list settles due Reservations before it aggregates
-- [ ] **Offline:** ticks still queue offline (DEC-36), and a Staple's restock happens when the queued tick drains. Reserving from storage needs a connection and is off while offline
+- **Holdings on a line:** a line whose ingredient has available Stock items shows a chip with the location and amount ("In freezer: 500 g"). Tapping it opens:
+  - **Use from storage:** reserves the line's amount, or all that's available if less
+  - **Buy anyway:** no Reservation
+  - **Use some, buy the rest:** reserves an amount the cook enters
+  - The line then shows what's left to buy (needed minus reserved). A fully covered line shows as "From storage" and needs no tick
+- **Which items it draws from:** by default, Fridge items with the soonest Use-by first, then the oldest Freezer and Pantry items. The cook can change this in the sheet. One line can reserve from several items
+- **When it leaves storage:** a line's Reservation has `needed_on` set to the date of the first slot in the plan that uses the ingredient, and it settles after that day passes (cross-cutting #23)
+- **Releasing:** if the plan stops needing the ingredient, or needs less than is reserved, the excess Reservation is released when the list is next read. A recipe edit that changes the needed amount otherwise leaves the Reservation at the amount the cook chose
+- **Ticks move no stock:** ticking or unticking a line never creates, changes or settles a Reservation. Bought food is never added to storage
+- **Staples:**
+  - A Staple is kept in one Storage location. An ingredient is marked as a Staple from a location's Staples section on the Storage screen, by picking it, which puts it in that location, or from its edit form, by choosing a location. Marking an ingredient that has Stock items asks first and deletes them, in every location
+  - Each location's tab on the Storage screen has a Staples section listing that location's Staples, each with a one-tap, three-way state: in stock, running low, out
+  - Every Staple that's running low or out appears on every current and future plan's list, under "Staples to restock", whether the plan needs it or not
+  - A Staple the plan needs while it's in stock is listed under a collapsed "Staples you have", not as a line to buy
+  - Ticking a running-low or out Staple sets it to in stock. Unticking puts back the state it replaced. This is the one exception to ticks having no side effects
+  - A DEC-31 quantity reset never changes a Staple's state
+- **The glance:** a plan's list opens with a "Check your Staples and storage" banner, linking to the Storage screen, until it's dismissed for that plan
+- **Settling first:** the list settles due Reservations before it aggregates
+- **Offline:** ticks still queue offline (DEC-36), and a Staple's restock happens when the queued tick drains. Reserving from storage needs a connection and is off while offline
 
 **Implementation notes:**
 - The aggregation stays a pure sum per ingredient (DEC-18). Holdings and Reservations are a second step after the sum, never folded into it.
@@ -3892,6 +4052,8 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 
 **Estimate:** 1.5–2 days. **Depends on:** FEAT-78, FEAT-76. **Enables:** FEAT-82's storage input.
 
+**Status:** Shipped 2026-11-15.
+
 **Files:**
 - A migration: `leftovers_source` gains `storage`. A schema change approved in principle by DEC-118. `meal_plan_slot_items.from_storage` added at kick-off (reading 3)
 - `backend/src/lib/slot-writes.ts`, `backend/src/trpc/procedures/slots.ts`, `backend/src/trpc/procedures/plans.ts` (Reservations from slots, release on change, settling on planner reads, the delete warning's count)
@@ -3900,21 +4062,21 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 - `backend/src/lib/plan-proposal/` and `backend/src/lib/meal-planner/` (the request, the prompt, the normaliser), `shared/src/schemas/plan-proposals.ts`, `frontend/src/components/plan-wizard/`
 
 **Acceptance criteria:**
-- [ ] **Leftovers from Storage:** the leftovers "Which meal?" picker lists available dish Stock items, marked with a snowflake, their location and age. Picking one makes the slot a Leftovers slot with source `storage`, reserving the slot's eaten portions (`needed_on` = the slot's date)
-  - [ ] A Stock item whose recipe is soft-deleted is still offered, shown "(deleted)"
-  - [ ] A Fridge item past its Use-by is offered, marked "past use-by"
-- [ ] **A frozen base for a Variation:** a slot cooking a Variation whose base is held offers "Use frozen base". Choosing it reserves the Variation's `prepared` base portions, and those portions join the base pool at that slot in `deriveBaseBalances`. So no shortfall shows, and only the Variation's own ingredients go on the shopping list. It's never automatic
-- [ ] **Releasing:** changing the slot's type or dish, lowering its portions, or moving it releases or moves its Reservation. A moved slot's `needed_on` follows it
-- [ ] **When it leaves storage:** once the slot's day has passed, its Reservations settle on the next planner, storage or shopping read (cross-cutting #23)
-- [ ] **Deleting a plan:** if the plan has Reservations not yet settled, the confirmation says "This releases N reserved Stock items". Deleting releases them. Settled food stays used, and Stock items frozen from the plan stay in storage
-- [ ] **Plan Proposals:**
-  - [ ] The request carries the household's available Stock items: name, ingredient or dish, whether a dish is a base, location, available amount and Fridge Use-by. Fridge items past their Use-by and fully reserved items are left out
-  - [ ] The prompt tells the model to use Fridge items in order of soonest Use-by. It gives no age preference for Freezer or Pantry items
-  - [ ] The model may propose a Leftovers-from-Storage slot eating a held dish, or a Variation on a held base. The normaliser drops either if what it needs isn't available, counting what earlier slots in the proposal already took
-  - [ ] Apply writes these slots and their Reservations in its one `withTransaction`
-  - [ ] Review marks storage slots with the storage mark. Swap, discard and suggest again work as for other slots
-  - [ ] The model never nets ingredients against the shopping list, and never plans food into the freezer ("Freezer surplus" stays excluded)
-- [ ] **Data flow:** the stock list is new data sent to Anthropic, named in DEC-118. Logs gain only the number of Stock items sent (metadata only, cross-cutting #22)
+- **Leftovers from Storage:** the leftovers "Which meal?" picker lists available dish Stock items, marked with a snowflake, their location and age. Picking one makes the slot a Leftovers slot with source `storage`, reserving the slot's eaten portions (`needed_on` = the slot's date)
+  - A Stock item whose recipe is soft-deleted is still offered, shown "(deleted)"
+  - A Fridge item past its Use-by is offered, marked "past use-by"
+- **A frozen base for a Variation:** a slot cooking a Variation whose base is held offers "Use frozen base". Choosing it reserves the Variation's `prepared` base portions, and those portions join the base pool at that slot in `deriveBaseBalances`. So no shortfall shows, and only the Variation's own ingredients go on the shopping list. It's never automatic
+- **Releasing:** changing the slot's type or dish, lowering its portions, or moving it releases or moves its Reservation. A moved slot's `needed_on` follows it
+- **When it leaves storage:** once the slot's day has passed, its Reservations settle on the next planner, storage or shopping read (cross-cutting #23)
+- **Deleting a plan:** if the plan has Reservations not yet settled, the confirmation says "This releases N reserved Stock items". Deleting releases them. Settled food stays used, and Stock items frozen from the plan stay in storage
+- **Plan Proposals:**
+  - The request carries the household's available Stock items: name, ingredient or dish, whether a dish is a base, location, available amount and Fridge Use-by. Fridge items past their Use-by and fully reserved items are left out
+  - The prompt tells the model to use Fridge items in order of soonest Use-by. It gives no age preference for Freezer or Pantry items
+  - The model may propose a Leftovers-from-Storage slot eating a held dish, or a Variation on a held base. The normaliser drops either if what it needs isn't available, counting what earlier slots in the proposal already took
+  - Apply writes these slots and their Reservations in its one `withTransaction`
+  - Review marks storage slots with the storage mark. Swap, discard and suggest again work as for other slots
+  - The model never nets ingredients against the shopping list, and never plans food into the freezer ("Freezer surplus" stays excluded)
+- **Data flow:** the stock list is new data sent to Anthropic, named in DEC-118. Logs gain only the number of Stock items sent (metadata only, cross-cutting #22)
 
 **Implementation notes:**
 - A Leftovers-from-Storage slot has one eat item for the Stock item's recipe with `prepared = 0`, as `plan_meal` leftovers do, so the shopping list leaves it out without a new rule.
@@ -3963,18 +4125,20 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 
 **Estimate:** 1–1.5 days, plus the user's time gathering inputs. **Depends on:** FEAT-60, FEAT-66. **Enables:** tuning `RECIPE_IMPORT_MODEL` and `RECIPE_IMPORT_EFFORT`, and FEAT-65's page cap; tuning `HEALTH_SCORE_MODEL` and `HEALTH_SCORE_EFFORT`.
 
+**Status:** Not built.
+
 **Files:**
 - `backend/evals/` (new): the runner, the Recipe Import inputs and the Health Score inputs. Where the household lists come from, and whether inputs are committed, are decided at kick-off
 - `backend/package.json` (an `eval` script: a new script name, so a stop-and-ask)
 - `docs/session-notes.md` (the run's results)
 
 **Acceptance criteria:**
-- [ ] One command runs every input of a named feature through a named adapter, with an optional model and effort, without starting the app or writing to the database
-- [ ] For each input it reports latency, input and output tokens, the model that answered, the outcome, and whether the proposal passed `normaliseProposal`, plus totals
-- [ ] The runner takes a feature name and an adapter, and runs Recipe Import and Health Score inputs through the same code
-- [ ] For Health Score inputs, it scores each recipe a set number of times (three by default) and reports each recipe's scores, their spread, and whether the agreed order holds
-- [ ] A run over the agreed inputs compares Opus 5.5 and Sonnet 5.5 at two effort levels each, with times against the 75-second limit and the corrections each proposal would need, recorded in the session notes
-- [ ] A Health Score run compares Opus 5.5 at `low` with Sonnet 5.5 at two effort levels, recorded in the session notes. `HEALTH_SCORE_MODEL` and `HEALTH_SCORE_EFFORT` are set from it, and `HEALTH_SCORE_SINCE` moves if the model changes
+- One command runs every input of a named feature through a named adapter, with an optional model and effort, without starting the app or writing to the database
+- For each input it reports latency, input and output tokens, the model that answered, the outcome, and whether the proposal passed `normaliseProposal`, plus totals
+- The runner takes a feature name and an adapter, and runs Recipe Import and Health Score inputs through the same code
+- For Health Score inputs, it scores each recipe a set number of times (three by default) and reports each recipe's scores, their spread, and whether the agreed order holds
+- A run over the agreed inputs compares Opus 5.5 and Sonnet 5.5 at two effort levels each, with times against the 75-second limit and the corrections each proposal would need, recorded in the session notes
+- A Health Score run compares Opus 5.5 at `low` with Sonnet 5.5 at two effort levels, recorded in the session notes. `HEALTH_SCORE_MODEL` and `HEALTH_SCORE_EFFORT` are set from it, and `HEALTH_SCORE_SINCE` moves if the model changes
 
 **Implementation notes:**
 - Real provider calls cost money: every run is the user's decision, and the runner never runs in CI.
@@ -4028,6 +4192,8 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 
 **Estimate:** 1 day. **Depends on:** FEAT-80. **Enables:** none specifically.
 
+**Status:** Shipped 2026-12-10.
+
 **Files:**
 - `backend/src/trpc/procedures/shopping.ts` (Staple lines join their categories instead of `groupStaples`'s two groups), `backend/src/lib/staples.ts`
 - `shared/src/schemas/shopping.ts` (a list line can be a Staple line; `staplesToRestock` and `staplesYouHave` go)
@@ -4037,17 +4203,17 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 - No schema change: the check row already stores the Staple state a tick replaced (FEAT-80)
 
 **Acceptance criteria:**
-- [ ] **Inline when the plan needs it:** a Staple the plan needs is a line in its ingredient's category, with the amount needed and a tickbox, in the category's usual order
-- [ ] **Inline when low or out:** a running-low or out Staple the plan doesn't need is a line in its ingredient's category on every current list, with no amount
-- [ ] **The chip:** every Staple line shows its location and state, such as "In pantry: in stock" or "In pantry: running low". The app never compares the amount needed with the state
-- [ ] **Telling states apart:** in stock is muted, running low is amber and out is red. The words always name the state, so colour is never the only signal (DEC-55)
-- [ ] **Ticking:** ticking a running-low or out Staple sets it to in stock, and unticking puts back the state it replaced. Ticking an in-stock Staple changes nothing in storage. Nothing is taken out of storage
-- [ ] **What a tick did:** while a line that restocked its Staple is ticked, the chip stays and shows the change, such as "In pantry: running low → in stock". There's no toast
-- [ ] **DEC-31:** when the plan's amount changes, a ticked Staple line comes unticked like any other line. A Staple the tick restocked stays in stock
-- [ ] **Printing:** each Staple line prints its location and state as plain text
-- [ ] **No groups:** "Staples to restock" and "Staples you have" are gone
-- [ ] **Matching:** a Staple matches a line only by ingredient, never by a similar name. Two ingredients for one food (such as "Eggs" and "Eggs (Large)") show as two lines until they're merged
-- [ ] **Offline:** Staple ticks still queue offline, and the restock happens when the queued tick drains (DEC-36)
+- **Inline when the plan needs it:** a Staple the plan needs is a line in its ingredient's category, with the amount needed and a tickbox, in the category's usual order
+- **Inline when low or out:** a running-low or out Staple the plan doesn't need is a line in its ingredient's category on every current list, with no amount
+- **The chip:** every Staple line shows its location and state, such as "In pantry: in stock" or "In pantry: running low". The app never compares the amount needed with the state
+- **Telling states apart:** in stock is muted, running low is amber and out is red. The words always name the state, so colour is never the only signal (DEC-55)
+- **Ticking:** ticking a running-low or out Staple sets it to in stock, and unticking puts back the state it replaced. Ticking an in-stock Staple changes nothing in storage. Nothing is taken out of storage
+- **What a tick did:** while a line that restocked its Staple is ticked, the chip stays and shows the change, such as "In pantry: running low → in stock". There's no toast
+- **DEC-31:** when the plan's amount changes, a ticked Staple line comes unticked like any other line. A Staple the tick restocked stays in stock
+- **Printing:** each Staple line prints its location and state as plain text
+- **No groups:** "Staples to restock" and "Staples you have" are gone
+- **Matching:** a Staple matches a line only by ingredient, never by a similar name. Two ingredients for one food (such as "Eggs" and "Eggs (Large)") show as two lines until they're merged
+- **Offline:** Staple ticks still queue offline, and the restock happens when the queued tick drains (DEC-36)
 
 **Implementation notes:**
 - FEAT-80's readings still hold except where this changes them. Reading 5 (a ticked Staple stays on its plan) now keeps the line, ticked, in its category. Reading 6 (DEC-31 and Staples) is unchanged. Reading 7 (one line per Staple) now means one line in its category.
@@ -4082,6 +4248,8 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 
 **Estimate:** 2 days. **Depends on:** FEAT-80, FEAT-83. **Enables:** none specifically.
 
+**Status:** Shipped 2026-12-10.
+
 **Files:**
 - `backend/src/db/schema/shopping-list.ts` and a migration: each check row saves whether it's marked, whether it's been added to storage, and how much storage food it has used. Approved in principle; kick-off confirms the columns
 - `backend/src/lib/stock-settlement.ts`, `backend/src/lib/shopping-storage.ts`, `backend/src/trpc/procedures/shopping.ts` (the settled-line fix, marking, confirming, skipping). The `settleReservations` change is approved
@@ -4093,37 +4261,37 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 **Acceptance criteria:**
 
 *Settled lines (the bug fix, first, in its own commit):*
-- [ ] Once a line's Reservation settles, the line still counts that food as covered. A fully covered line stays "From storage", and a partly covered one still shows only the rest to buy
-- [ ] Settling never unticks a line
+- Once a line's Reservation settles, the line still counts that food as covered. A fully covered line stays "From storage", and a partly covered one still shows only the rest to buy
+- Settling never unticks a line
 
 *On the list:*
-- [ ] **The chip:** a ticked line shows an "Add to storage" chip under its name. One tap marks it and another unmarks it. Unticked lines look as they do today
-- [ ] **Staples have no chip:** a Staple's tick still restocks it (FEAT-83)
-- [ ] **Unticking** a line, by hand or by a DEC-31 reset, removes its chip and its mark
-- [ ] **No stock moves** when a non-Staple line is ticked, unticked, marked or unmarked
-- [ ] **Saved:** marks are saved with ticks, shared by the household, and queue offline (DEC-36)
-- [ ] **Readable:** the chip isn't struck through or faded, and passes AA in both themes (DEC-55)
-- [ ] **The button:** "Storage review" is always on a plan's list, with a count when items are marked ("Storage review (3)"). It's off while offline
+- **The chip:** a ticked line shows an "Add to storage" chip under its name. One tap marks it and another unmarks it. Unticked lines look as they do today
+- **Staples have no chip:** a Staple's tick still restocks it (FEAT-83)
+- **Unticking** a line, by hand or by a DEC-31 reset, removes its chip and its mark
+- **No stock moves** when a non-Staple line is ticked, unticked, marked or unmarked
+- **Saved:** marks are saved with ticks, shared by the household, and queue offline (DEC-36)
+- **Readable:** the chip isn't struck through or faded, and passes AA in both themes (DEC-55)
+- **The button:** "Storage review" is always on a plan's list, with a count when items are marked ("Storage review (3)"). It's off while offline
 
 *In the Storage Review:*
-- [ ] It lists only that plan's lines that are both marked and ticked
-- [ ] **Each item** offers Amount or Staple, starting on Amount, and a Storage location
-  - [ ] **Amount** starts blank, in the ingredient's unit, and is never filled with the plan's amount
-  - [ ] **Location** starts on the one place the ingredient is held. If it's held nowhere, or in several places, it starts blank and is required
-  - [ ] **Date added** starts as today and can be changed. A Fridge item has its usual Use-by default
-  - [ ] **Staple** makes the ingredient a Staple in that location, with a state starting as in stock and no amount. If the ingredient has Stock items, the existing warning comes first
-- [ ] **Confirm** saves that item straight away
-  - [ ] An Amount adds a Stock item of the same ingredient. Freezer and Pantry amounts show as one row, and Fridge items stay separate (DEC-118)
-  - [ ] It reserves what the plan still needs, up to the amount added. The rest is free
-- [ ] **Skip** clears the item's mark and changes nothing in storage
-- [ ] Items neither confirmed nor skipped stay marked
-- [ ] **Extras:** the cook can add an ingredient that isn't marked, picking one or creating it. An extra that's already a Staple only gets a state. Extras aren't added to the list
-  - [ ] An extra that's on this plan's list counts as that line: confirming ticks it and reserves what the plan needs
+- It lists only that plan's lines that are both marked and ticked
+- **Each item** offers Amount or Staple, starting on Amount, and a Storage location
+  - **Amount** starts blank, in the ingredient's unit, and is never filled with the plan's amount
+  - **Location** starts on the one place the ingredient is held. If it's held nowhere, or in several places, it starts blank and is required
+  - **Date added** starts as today and can be changed. A Fridge item has its usual Use-by default
+  - **Staple** makes the ingredient a Staple in that location, with a state starting as in stock and no amount. If the ingredient has Stock items, the existing warning comes first
+- **Confirm** saves that item straight away
+  - An Amount adds a Stock item of the same ingredient. Freezer and Pantry amounts show as one row, and Fridge items stay separate (DEC-118)
+  - It reserves what the plan still needs, up to the amount added. The rest is free
+- **Skip** clears the item's mark and changes nothing in storage
+- Items neither confirmed nor skipped stay marked
+- **Extras:** the cook can add an ingredient that isn't marked, picking one or creating it. An extra that's already a Staple only gets a state. Extras aren't added to the list
+  - An extra that's on this plan's list counts as that line: confirming ticks it and reserves what the plan needs
 
 *After confirming:*
-- [ ] **Covered:** the line stays ticked, with "Added to storage" in place of the chip. The label can't be tapped. Unticking keeps it, so the line doesn't look unbought, and re-ticking doesn't bring the chip back
-- [ ] **Bought too little:** the line unticks and shows what's left to buy. Ticking it brings the chip back. The same happens if the plan later needs more, or the Stock item is deleted while still reserved
-- [ ] **Once only:** the same shopping can't be confirmed twice, even by two people at once. The second sees that it's already been added
+- **Covered:** the line stays ticked, with "Added to storage" in place of the chip. The label can't be tapped. Unticking keeps it, so the line doesn't look unbought, and re-ticking doesn't bring the chip back
+- **Bought too little:** the line unticks and shows what's left to buy. Ticking it brings the chip back. The same happens if the plan later needs more, or the Stock item is deleted while still reserved
+- **Once only:** the same shopping can't be confirmed twice, even by two people at once. The second sees that it's already been added
 
 **Implementation notes:**
 - **The bug:** `getForPlan` works out what's left to buy from live Reservations only. Settling deletes them, so a covered line goes back to "to buy" the day after its first meal. Found by reading the code, not yet reproduced: start with a failing test.
@@ -4168,6 +4336,8 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 
 **Estimate:** about half of FEAT-84, which was scoped and built in one day (2026-12-10). **Depends on:** nothing unbuilt. **Enables:** FEAT-82, whose import inputs can be chosen from what cooks really correct.
 
+**Status:** Not built.
+
 **Files:**
 - `backend/src/db/schema/model-usage.ts` (new), `backend/src/db/schema/index.ts` and a migration: the `model_usage` table. Kick-off confirms the columns
 - `backend/src/lib/model-features/usage-log.ts`: the one helper that logs a line also saves its row
@@ -4199,43 +4369,43 @@ CHECKs: the two token counts come together and are never negative; a cost needs 
 **Acceptance criteria:**
 
 *Every model call:*
-- [ ] Each line `logModelUsage` writes today also saves one row, failures included. The line keeps every field it has today
-- [ ] The row has an estimated cost in US dollars, worked out from its tokens when it's saved. A later price change never alters an old row
-- [ ] A model missing from the price table saves its row with no cost, and logs a warning that names the model
-- [ ] When the model that answered isn't the one asked for, `details` names the one asked for
+- Each line `logModelUsage` writes today also saves one row, failures included. The line keeps every field it has today
+- The row has an estimated cost in US dollars, worked out from its tokens when it's saved. A later price change never alters an old row
+- A model missing from the price table saves its row with no cost, and logs a warning that names the model
+- When the model that answered isn't the one asked for, `details` names the one asked for
 
 *Imports:*
-- [ ] A call that makes a draft records the draft's id, so a saved or discarded import can be matched to the call that read it
-- [ ] "Create recipe" saves one `created` row, with the recipe's id, the draft's id, the input kind and the corrections below
-- [ ] Discarding an import saves one `discarded` row, with the draft's id and the input kind
-- [ ] Both are logged too, as applying a plan is today
-- [ ] Each import gets one such row at most: a second "Create recipe" or discard for the same import saves nothing
+- A call that makes a draft records the draft's id, so a saved or discarded import can be matched to the call that read it
+- "Create recipe" saves one `created` row, with the recipe's id, the draft's id, the input kind and the corrections below
+- Discarding an import saves one `discarded` row, with the draft's id and the input kind
+- Both are logged too, as applying a plan is today
+- Each import gets one such row at most: a second "Create recipe" or discard for the same import saves nothing
 
 *What the cook corrected, on the `created` row:*
-- [ ] **Recipe fields,** as two lists of names: `fieldsChanged` (the reader gave a value and the cook changed or cleared it) and `fieldsFilled` (the reader left it empty). The source counts as a field. Cost and image are left out, because a reader never fills them (DEC-106)
-- [ ] **Ingredient rows,** as counts: proposed, added, removed, and changed, with changed split into ingredient, quantity, prep and optional. A row changed in two ways counts once in the total and once in each split
-- [ ] **New ingredients,** as a count of those saved with a different name, category, unit, plant mark or shelf life from the one proposed
-- [ ] **Steps,** as counts: proposed, added, removed, and changed (text, safety note, tip or prep-ahead)
-- [ ] **Tags,** as counts: added and removed
-- [ ] An import saved without touching anything records no corrections at all
-- [ ] Names and counts only. No value, recipe text or ingredient name is saved
+- **Recipe fields,** as two lists of names: `fieldsChanged` (the reader gave a value and the cook changed or cleared it) and `fieldsFilled` (the reader left it empty). The source counts as a field. Cost and image are left out, because a reader never fills them (DEC-106)
+- **Ingredient rows,** as counts: proposed, added, removed, and changed, with changed split into ingredient, quantity, prep and optional. A row changed in two ways counts once in the total and once in each split
+- **New ingredients,** as a count of those saved with a different name, category, unit, plant mark or shelf life from the one proposed
+- **Steps,** as counts: proposed, added, removed, and changed (text, safety note, tip or prep-ahead)
+- **Tags,** as counts: added and removed
+- An import saved without touching anything records no corrections at all
+- Names and counts only. No value, recipe text or ingredient name is saved
 
 *Plan Proposals:*
-- [ ] Applying a Plan Proposal saves one `applied` row with the slot count and the review counts it logs today
+- Applying a Plan Proposal saves one `applied` row with the slot count and the review counts it logs today
 
 *Never in the way:*
-- [ ] If a row can't be saved, the import, score or plan carries on exactly as it would have. The failure is logged and reaches Sentry, so a gap doesn't go unnoticed for months
-- [ ] No row names or links to a user, so account deletion doesn't change (cross-cutting #15)
+- If a row can't be saved, the import, score or plan carries on exactly as it would have. The failure is logged and reaches Sentry, so a gap doesn't go unnoticed for months
+- No row names or links to a user, so account deletion doesn't change (cross-cutting #15)
 
 *Reading it:*
-- [ ] `OPERATIONS.md` has a read-only query for each question:
-  - [ ] calls and cost per month and feature, with how many calls have no cost
-  - [ ] imports per month: read, saved, discarded, still open (the draft still exists) and not known (read before this FEAT, so with no draft id)
-  - [ ] the fields corrected most often, and the share of ingredient rows changed, added and removed
-  - [ ] the share of suggested meals kept, swapped and discarded in Plan Review
+- `OPERATIONS.md` has a read-only query for each question:
+  - calls and cost per month and feature, with how many calls have no cost
+  - imports per month: read, saved, discarded, still open (the draft still exists) and not known (read before this FEAT, so with no draft id)
+  - the fields corrected most often, and the share of ingredient rows changed, added and removed
+  - the share of suggested meals kept, swapped and discarded in Plan Review
 
 *Older records:*
-- [ ] The records exported from Axiom on 2026-12-20, and a second export covering that day up to the table's first row, are loaded once, with their original times and an estimated cost. Their count and token totals match the exports
+- The records exported from Axiom on 2026-12-20, and a second export covering that day up to the table's first row, are loaded once, with their original times and an estimated cost. Their count and token totals match the exports
 
 **Implementation notes:**
 - **Deadline:** records from 2026-12-20 onwards start to leave Axiom around 2027-01-19. Deploy and take the second export before then. If this slips, export again first.

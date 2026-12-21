@@ -13,7 +13,10 @@ Names in bold that this skill doesn't explain, such as **shared pieces**, are de
 
 ## Before the plan
 
-1. If an entry's work is already committed, close the entry first, as that file's header says.
+1. If an entry's work is already committed, close the entry first, as that file's header says. Then read this FEAT's **Status** line in `docs/feature-specs.md`:
+   - **Missing:** add `**Status:** Not built.` after its Estimate line, and say so.
+   - **`Shipped` or `Removed`:** stop and say so. Go on only if the user says in words that the FEAT is being reopened, and record why in the plan. The line stays as it is until the closing commit.
+   - **`Not built`:** go on.
 2. Read every item in **Waiting on you** and sort it:
    - **Looks done:** the repo shows it, such as a line in the production log, a commit or a setting in the code. Give that evidence and ask the user to confirm, so the item can come off. Never take one off on your own evidence.
    - **Blocks this FEAT:** the item says so, or this FEAT's dependencies, acceptance criteria, gate check or first deploy need its result.

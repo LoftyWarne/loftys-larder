@@ -26,7 +26,7 @@ For each area, report findings with a severity (blocker / suggest / note):
 1. **DECs and readings:** for each cited DEC and agreed reading, does the diff follow it?
 2. **Shared pieces:** were the existing ones used? Look for the project's **signs one was bypassed**, and for a copy of something a shared piece already does.
 3. **Rules:** walk `AGENTS.md`'s Rules, Ask first and Never lists. Any hits?
-4. **Acceptance criteria:** for each one, point at the code or test that meets it. Don't tick anything.
+4. **Acceptance criteria:** for each one, point at the code or test that meets it.
 5. **Failure modes:** take each write, job, outbound call, endpoint, parser and migration the diff adds or changes, and ask what happens when it goes wrong:
    - **Two at once.** Can two requests, jobs or machines interleave here? What stops them: a lock, a unique constraint, a transaction? Are locks always taken in the same order?
    - **Twice.** Is it safe when a retry, a redelivered message or a double tap runs it again?
@@ -44,7 +44,7 @@ For each area, report findings with a severity (blocker / suggest / note):
 
    Name the change to the code that the test would miss. A finding with no such change is a note.
 7. **Non-goals:** does anything drift into `docs/non-goals.md`, or past the approved plan?
-8. **Docs and comments:** does the diff leave a comment, a spec line or an `AGENTS.md` line untrue?
+8. **Docs and comments:** does the diff leave a comment, a spec line or an `AGENTS.md` line untrue? The FEAT's **Status** line isn't one: it stays `Not built` until the closing commit.
 9. **Suppressions:** every `eslint-disable`, `@ts-expect-error`, `@ts-ignore` or `prettier-ignore` is a finding.
 10. **Private data:** does the diff, a fixture or the commit message hold a real address, name, key or personal detail?
 

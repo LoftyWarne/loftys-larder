@@ -37,5 +37,5 @@ Once the user confirms, write:
 
 - Re-read the FEAT against the interview. Ask about any answer it doesn't carry, rather than leaving it out.
 - Report what you wrote, file by file, and the decisions you made that the user didn't: each a numbered question with your recommendation.
-- Propose one commit, `docs: scope <the feature> (DEC-nn, FEAT-nn)`, and commit only when the user says to.
+- Propose one commit, `docs: scope <the feature> (DEC-nn, FEAT-nn)`. Once the numbered questions are answered and the answers are written in, ask with the AskUserQuestion tool, or in the message if it isn't available: **Commit**, **Commit and push** (say in the option if a push deploys), or **Not yet**. Commit only when the user says to.
 - Say that the build starts in a fresh session with `/feat-kickoff <n>`.

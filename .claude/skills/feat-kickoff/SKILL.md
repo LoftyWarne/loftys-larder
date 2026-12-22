@@ -38,6 +38,17 @@ Propose:
 9. The tier, and what follows from it:
    - The model and effort for `/feat-implement`, mapped through the project's **model tiers**. Keep the FEAT's tier, or move it with the reason when this plan came out bigger or smaller than the spec.
    - The review path: **combined** for Light and Standard, **full** for Careful and Deep. Propose the full path for a smaller FEAT too when it opens a new way in from outside, changes existing rows, or handles a new secret.
-10. Standing permission for the review rounds: ask whether `/feat-implement` may fix findings as recommended without stopping each round, and for how many rounds. Without the user's answer in words, they decide every round.
+10. Standing permission for the review rounds: recommend whether `/feat-implement` may fix findings as recommended without stopping each round, and for how many rounds. The start options below ask for it. Without a yes, by a button or in words, the user decides every round.
 
-Output a numbered checklist the user can approve or amend, then stop. Implementing starts only when the user runs `/feat-implement $ARGUMENTS` or approves in words.
+Output a numbered checklist the user can approve or amend. If a step only the user can do must come first, give its steps and wait until it's done. Then ask with the AskUserQuestion tool, or in the message if it isn't available, whether to start `/feat-implement $ARGUMENTS`:
+
+- **Start, fix review findings as recommended:** accepts every recommendation, and gives standing permission for the number of rounds the option names. Offer it only when you recommend standing permission.
+- **Start, I decide each review round:** accepts every other recommendation.
+- **Not yet:** the user amends the plan or answers the questions one by one. Update the checklist, then ask again.
+
+No start option covers a reading that would change a DEC, a question with no recommendation, or a **Waiting on you** item that looks done. Ask each of those as its own question, and don't start until they're answered.
+
+Implementing starts only when the user picks a start option, approves in words, or runs `/feat-implement $ARGUMENTS`. For the first two:
+
+1. If the plan's tier needs another model or effort, offer the switch first.
+2. Read `.claude/skills/feat-implement/SKILL.md` and follow it in this session, since the Skill tool can't start it. Its text holds a placeholder for the FEAT number, a dollar sign followed by ARGUMENTS: read it as $ARGUMENTS.

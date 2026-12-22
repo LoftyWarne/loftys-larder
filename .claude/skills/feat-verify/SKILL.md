@@ -32,10 +32,21 @@ Don't change the FEAT's **Status** line: only the commit that closes it does.
 
 ## Closing the FEAT
 
-Only when the user says to commit:
+Don't ask to commit while a criterion fails. Once the report is given, every question in it is answered and a commit message is proposed:
+
+- Run `.claude/scripts/tree-hash.sh --code`. If its output differs from the pass's code hash, code changed after the pass: verify again before asking, unless the user waives that in words.
+- Ask about any **Waiting on you** item this FEAT's work shows is done.
+
+Then ask with the AskUserQuestion tool, or in the message if it isn't available:
+
+- **Commit:** name any user step still waiting.
+- **Commit and push:** the same, and say in the option if a push deploys.
+- **Not yet:** say that `/feat-verify $ARGUMENTS` in a fresh session verifies again after a user step.
+
+Only when the user says to commit, by a button or in words:
 
 1. Run `.claude/scripts/tree-hash.sh --code`. If its output differs from the pass's code hash, code changed after the pass: verify again first, unless the user waives that in words; record the waiver in the entry and name it in the commit body.
-2. Close the entry as `docs/session-notes.md`'s header says. That includes setting the FEAT's **Status** line, and checking **Waiting on you**: add this FEAT's user steps, and ask about any item this FEAT's work shows is done. Status says `Shipped` even while user steps wait: those live on **Waiting on you**.
+2. Close the entry as `docs/session-notes.md`'s header says. That includes setting the FEAT's **Status** line, and checking **Waiting on you**: add this FEAT's user steps, and take off any item the user confirmed is done. Status says `Shipped` even while user steps wait: those live on **Waiting on you**.
 3. Commit, and push only if the user asked for that too.
 4. Log the run. If `~/Projects/brain/scripts/feat-run.py` exists, run it from this repo, with the values from the entry:
 

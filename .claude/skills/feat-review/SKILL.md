@@ -63,10 +63,14 @@ Number the findings, and give each:
 
 End with one line: the counts of blockers, suggests and notes, and the blockers and suggests by area (for example "1 blocker, 2 suggests, 3 notes; failure modes 2, tests 1").
 
-Output the findings list, and make no edits until the user decides on it. Then:
+Output the findings list, and make no edits until the user decides on it.
+
+A reviewer subagent stops there and asks nothing. When the user ran this skill and there are findings, ask with the AskUserQuestion tool, or in the message if it isn't available: **Fix all as recommended**, or **I'll decide by number**. "All" leaves out every finding marked **decision needed** or **repeat**, and every one with no clear recommended fix. Say which those are, and ask about each as its own question, in the same call where they fit (four at most). For a **repeat**, offer a different shape beside the patch.
+
+Then:
 
 1. Record the round in the entry: its number, the date, the reviewed tree, each finding fixed, and each declined with the user's reason.
-2. If nothing is left to fix, the next step is `/feat-verify $ARGUMENTS`.
-3. Otherwise, if the user asks this session to apply the fixes, apply them and run the check command until it passes. This session has now written code, so the next round is `/feat-review $ARGUMENTS` in a fresh session, unless the fixes changed only docs.
+2. If the user asks this session to apply fixes, by a button or in words, apply them and run the check command until it passes. If the fixes changed code, the next round is `/feat-review $ARGUMENTS` in a fresh session: say so and stop.
+3. If nothing is left to fix, `/feat-verify $ARGUMENTS` comes next. If this session wrote any of the change's code, say to run it in a fresh session. Otherwise offer **Verify now** and **Not yet**. Verify now means reading `.claude/skills/feat-verify/SKILL.md` and following it here. Its text holds a placeholder for the FEAT number, a dollar sign followed by ARGUMENTS: read it as $ARGUMENTS.
 
 Never commit from this skill.

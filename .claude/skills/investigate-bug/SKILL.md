@@ -21,7 +21,12 @@ Don't fix yet. Propose:
 4. Whether the bug suggests a DEC needs revisiting (yes or no, and which).
 5. The test that will reproduce it: which file, and what it will assert.
 
-Wait for the user's go before changing code. If the fix will span sessions, open an entry in `docs/session-notes.md` and point **In flight** at it.
+Then ask with the AskUserQuestion tool, or in the message if it isn't available:
+
+- **Go ahead:** run the experiment. If the hypothesis holds, make the fix; if not, come back with a new proposal.
+- **Change the approach:** the user says what to do differently.
+
+Wait for the user's go before changing code. Going ahead doesn't approve changing a DEC: if item 4 says yes, ask about it as a separate question at the same time. If the fix will span sessions, open an entry in `docs/session-notes.md` and point **In flight** at it.
 
 ## The fix
 
@@ -32,3 +37,5 @@ Wait for the user's go before changing code. If the fix will span sessions, open
 Some bugs can't be reproduced in a test: a real phone, a production setting, a third party's answer. Say so before the fix, with the reason, and give the probe that shows the bug now and will show it gone.
 
 Then say whether the cause earns a `docs/gotchas.md` entry, a guard, or a comment where it bites, and add it in the same commit. If the same mistake could be sitting elsewhere, search for it and list what you find.
+
+Then propose a commit message, and ask with the AskUserQuestion tool, or in the message if it isn't available: **Commit**, **Commit and push** (say in the option if a push deploys), **Review first** (by a fresh subagent, then ask again; offer it for anything bigger than a small fix), or **Not yet**. Commit only when the user says to.

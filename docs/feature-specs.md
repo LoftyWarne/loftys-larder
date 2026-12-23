@@ -3175,7 +3175,7 @@ Steps 1 and 2 moved out with the eval runner (kick-off, 2026-10-04), and are now
   - **The rate limit** counts only calls that get past the cheap checks (`deleted`, `nothing_to_score`, `current`). `changed` and every error count.
   - **A variation's request** carries its base's servings: `base: { baseServings, lines, steps } | null`. The model needs it to work out one base serving.
   - **"No ingredient lines"** counts a variation's base's lines too. The recipe page asks for ingredients only when a recipe with no base has none.
-  - **`recipes.get`** returns `model` as well as `suggestion`. The page shows the stored model id.
+  - **`recipes.get`** returns `model` as well as `suggestion`. The page shows it as a name, "Claude Opus 5.5" (it showed the stored id until 2026-12-23).
   - **`HEALTH_SCORE_SINCE`** is an ISO date in `fly.toml`. It's required in production and defaults to `2026-10-07` elsewhere. A score whose London day (`todayInLondon(scoredAt)`) falls before it is from an older scorer. No `dateUtils` change.
   - **Errors:** the three codes stand. `HEALTH_SCORE_TRY_AGAIN` carries a `reason` of `timeout`, `unavailable` or `invalid_result`. A fourth code, `HEALTH_SCORE_REQUEST_REJECTED` (`INTERNAL_SERVER_ERROR`, provider details logged), covers a request the provider refuses outright, as `IMPORT_REQUEST_REJECTED` does.
   - **Shared helpers:** the reader's provider-error sorting moved into `model-features/anthropic-errors.ts`, and the refusal-fallback beta into `anthropic-client.ts`. Both adapters use them, and each seam keeps its own error classes.

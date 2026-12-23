@@ -6,6 +6,7 @@ import {
   type HealthScoreFailure,
 } from '@/hooks/use-health-scoring.ts';
 import { useOnlineStatus } from '@/hooks/use-online-status.ts';
+import { modelDisplayName } from '@/lib/model-name.ts';
 import { cn } from '@/lib/utils.ts';
 
 const SCORED_ON_FORMAT = new Intl.DateTimeFormat('en-GB', {
@@ -109,7 +110,8 @@ function ScoreDetail({
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        Scored {SCORED_ON_FORMAT.format(new Date(scoredAt))} by {model}
+        Scored {SCORED_ON_FORMAT.format(new Date(scoredAt))} by{' '}
+        {modelDisplayName(model)}
       </p>
     </div>
   );

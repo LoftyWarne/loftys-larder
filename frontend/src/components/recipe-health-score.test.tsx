@@ -72,7 +72,7 @@ describe('RecipeHealthScore', () => {
     expect(screen.getByText('Suggestion:')).toBeInTheDocument();
     expect(screen.getByText(/Halve the stock cube\./)).toBeInTheDocument();
     expect(
-      screen.getByText('Scored 7 Oct 2026 by claude-opus-5-5'),
+      screen.getByText('Scored 7 Oct 2026 by Claude Opus 5.5'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/out of date/)).not.toBeInTheDocument();
   });

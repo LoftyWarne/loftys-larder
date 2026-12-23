@@ -35,7 +35,7 @@ export function LineContributors({
                   line is already labelled above. */}
               {!lineIsOptional && slot.isOptional && ' (optional)'}
             </span>
-            <span className="flex items-baseline gap-2 text-muted-foreground/80">
+            <span className="flex items-baseline gap-2">
               <span>{formatDayLabel(slot.date)}</span>
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">

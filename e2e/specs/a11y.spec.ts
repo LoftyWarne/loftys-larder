@@ -612,6 +612,11 @@ test.describe('a11y — authed views', () => {
           ),
         ).toBeVisible();
       }
+      const butter = page.locator('[data-shopping-staple]', {
+        hasText: 'Butter',
+      });
+      await butter.getByText('From 1 meal').click();
+      await expect(butter.getByText('Fish pie')).toBeVisible();
       await runAxe(page, theme);
 
       await page.getByRole('checkbox', { name: /Olive oil/i }).click();

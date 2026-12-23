@@ -1207,6 +1207,7 @@ Decisions are numbered sequentially (`DEC-01` …) and grouped by category. A su
   - The `anthropic` adapter no longer uses structured outputs: the prompt describes the reply instead (DEC-109 amended). Every import in production had been refused with a 400.
   - A request the provider refuses for a reason trying again can't fix (a 4xx other than 408, 409 or 429: a bad request, key or model) is `IMPORT_REQUEST_REJECTED`, a server error that reaches Sentry, not "try again". Its log line also carries the provider's error type, its validation message (up to 500 characters) and its request id. The message says what was wrong with the request; prompt content and model output are still never logged.
 - **Amended (2026-12-20) by DEC-119.** Each usage line is also saved as a row in `model_usage`, with an estimated cost. It's still metadata only, and still not a quota.
+- **Amended (2026-12-23).** The import eval set moves from FEAT-82 to FEAT-87, and the runner stays in FEAT-82. The set compares Opus 5.6 with Sonnet 5.6, released on 2026-12-21, instead of the 5.5 models. There's no Opus 5.5 baseline run. The import model stays Opus 5.5 until FEAT-87's results set it.
 
 ### DEC-105 — The model matches ingredient lines to household ingredients and proposes quantities in each ingredient's unit; the cook approves the conversion
 
@@ -1430,6 +1431,7 @@ Decisions are numbered sequentially (`DEC-01` …) and grouped by category. A su
   - `HEALTH_SCORE_SINCE` is compared with the London day a score was made, and is required in production.
   - A fourth error, `HEALTH_SCORE_REQUEST_REJECTED`, covers a request the provider refuses outright, as for imports. The provider-error sorting and the refusal-fallback beta are now shared helpers in `backend/src/lib/model-features/` (cross-cutting #22).
   - An edit that commits between the write's re-read and its upsert could be stored as current. The gap is two statements wide, and closing it would need a row lock (DEC-36), so it's accepted.
+- **Amended (2026-12-23).** The Health Score eval set moves from FEAT-82 to FEAT-86, which compares Opus 5.6 with Sonnet 5.6. "Score them" (FEAT-67) is best built after it, so existing recipes are scored once, by the chosen model.
 
 ### DEC-113 — Day and plan Health Scores: the eaten dishes' scores averaged by eaten servings, computed on read
 

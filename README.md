@@ -21,7 +21,7 @@ What's in the tree and working:
 
 What's outstanding / not done:
 
-- **Not built:** FEAT-67 to FEAT-70 (the rest of health scoring), FEAT-82 (model evals) and FEAT-85 (usage data). Each FEAT's Status line in `docs/feature-specs.md` says whether it shipped, and checks only a person can do are listed under Waiting on you in `docs/session-notes.md`.
+- **Not built:** FEAT-67 to FEAT-70 (the rest of health scoring), FEAT-82, FEAT-86 and FEAT-87 (model evals) and FEAT-85 (usage data). Each FEAT's Status line in `docs/feature-specs.md` says whether it shipped, and checks only a person can do are listed under Waiting on you in `docs/session-notes.md`.
 - **Restore drills have not been rehearsed.** `OPERATIONS.md` documents both restore paths and rollback, but the rehearsal log is empty — the procedures are written and reviewed, not yet validated against a real cluster.
 - **Cold start rests on one sample** (FEAT-52). The one true cold start measured, 3.03 s, was treated as at the 3-second budget, so auto-stop stayed on. `docs/measurements.md` records it; FEAT-52 asked for several.
 

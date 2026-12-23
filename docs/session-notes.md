@@ -22,7 +22,11 @@ Where the next session picks up, and the notes that work in flight needs across 
 - **In flight:** nothing.
 - **Next:** FEAT-85, usage data for the model features. Start with `/feat-kickoff 85`.
   - **Deadline:** deploy before 2027-01-19, when Axiom starts to delete the records made since the 2026-12-20 export. If it slips, export them again first.
-  - **After that:** FEAT-82, the model evals, and FEAT-67 to FEAT-70, the rest of health scoring. These are the only other FEATs not built.
+  - **After that,** in this order. These are the only other FEATs not built:
+    1. FEAT-82, the eval runner and the Plan Proposal set. It times a 14-day plan against the household's library, the biggest unknown.
+    2. FEAT-86, the Health Score set, before FEAT-67 scores existing recipes in bulk: a new scoring model puts every earlier score out of date.
+    3. FEAT-67 to FEAT-70, the rest of health scoring.
+    4. FEAT-87, the Recipe Import set, once FEAT-85 has a few weeks of real corrections to choose inputs from.
 - **Waiting on you.** Most of these come from the 152 entries cleared on 2026-11-22, so "since 2026-11-22 or earlier" means git history has the older entry.
   - **Decide:**
     - Is it right that deleting a user drops their `meal_plan_slot_diners` links, while the slot and its guest count stay? The FK cascades because a composite primary key can't `set null`. Not yet confirmed against DEC-29. Since 2026-06-29, blocks nothing.
@@ -35,7 +39,7 @@ Where the next session picks up, and the notes that work in flight needs across 
     - FEAT-83 had no independent review: its one review round ran in the session that wrote it. Run `/feat-review 83` on its commit, or let it stand? Since 2026-12-10, blocks nothing.
   - **Try, with the real model:**
     - FEAT-74, reading 1: a 14-day Plan Proposal call has been timed only against the 14-recipe dev library, not the household's. If it doesn't fit one request, concern #22's background-work trigger fires and DEC-117 is amended. Since 2026-11-22 or earlier, blocks nothing.
-    - FEAT-66, gate steps 1–3, with the real `anthropic` adapter. Step 2 is the three-recipe consistency check that FEAT-82 compares its numbers with. Since 2026-11-22 or earlier, blocks FEAT-82's Health Score set.
+    - FEAT-66, gate steps 1–3, with the real `anthropic` adapter. Step 2 is the three-recipe consistency check that FEAT-86 compares its numbers with. Since 2026-11-22 or earlier, blocks FEAT-86.
     - The real `anthropic` adapter hasn't been called for FEAT-63, FEAT-64, FEAT-65 (including an 8-page PDF against the 75 s limit), FEAT-75 to FEAT-77, or FEAT-81 (step 3). The rule is one real call before a feature's first deploy, and these are all deployed. Since 2026-11-22 or earlier, blocks nothing.
     - FEAT-60 to FEAT-62 had one real image import after the 2026-10-04 schema fix. A run in production is still owed. Since 2026-11-22 or earlier, blocks nothing.
   - **Check by hand.** This list is the only record that these checks are owed:

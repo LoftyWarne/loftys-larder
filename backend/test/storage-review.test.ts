@@ -793,6 +793,30 @@ describe('the Storage Review', () => {
       expect(await oilLines()).toMatchObject([{ isChecked: false }]);
     });
 
+    it('unticks a Staple on other plans when it’s confirmed as running low', async () => {
+      const oilId = await insertIngredient('Olive oil', {
+        state: 'out',
+        location: 'pantry',
+      });
+      const planA = await insertPlan(0, 6);
+      const planB = await insertPlan(7, 13);
+      await tick(planA, oilId, true);
+      await confirmStaple(planB, oilId, {
+        source: 'extra',
+        state: 'running_low',
+      });
+
+      const linesOf = async (planId: number) =>
+        stapleLines(await caller().shopping.getForPlan({ planId }));
+      expect(await linesOf(planA)).toMatchObject([
+        { isChecked: false, state: 'running_low', replacedState: null },
+      ]);
+      // Bought for this plan, so its own tick stands.
+      expect(await linesOf(planB)).toMatchObject([{ isChecked: true }]);
+      await tick(planA, oilId, false);
+      expect(await stapleState(oilId)).toBe('running_low');
+    });
+
     it('sets the state of a Staple that isn’t on the list', async () => {
       const oilId = await insertIngredient('Olive oil', {
         state: 'running_low',

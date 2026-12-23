@@ -16,6 +16,7 @@ import {
   StockLocationField,
 } from '@/components/storage/stock-details-fields.tsx';
 import { Button } from '@/components/ui/button.tsx';
+import { useOfflineQueueSyncState } from '@/hooks/use-offline-queue-sync.ts';
 import type { StapleMarking } from '@/hooks/use-staple-marking.ts';
 import { getDomainErrorCode } from '@/lib/domain-error.ts';
 import { trpc } from '@/lib/trpc.ts';
@@ -40,6 +41,7 @@ export function ReviewItemCard({
   heldIn,
   today,
   online,
+  isUnsent,
   marking,
   onReviewed,
   onDismiss,
@@ -51,6 +53,8 @@ export function ReviewItemCard({
   heldIn: readonly StorageLocation[];
   today: string;
   online: boolean;
+  // Its tick or mark hasn't reached the server, which would refuse the review.
+  isUnsent: boolean;
   marking: StapleMarking;
   // Confirmed, or found to have been reviewed already.
   onReviewed: (message: string) => Promise<void>;
@@ -60,6 +64,7 @@ export function ReviewItemCard({
   const fieldId = useId();
   const alreadyReviewed = `${ingredient.name} has already been reviewed.`;
   const { name, stapleLocation } = ingredient;
+  const sync = useOfflineQueueSyncState();
   const confirmMutation = trpc.shopping.confirmReviewItem.useMutation();
   // Something that's already a Staple only needs its state.
   const [chosenKind, setKind] = useState<Kind>('amount');
@@ -157,6 +162,8 @@ export function ReviewItemCard({
     // can't act on that there.
     let message = `Saved ${name} as a Staple.`;
     const confirm = async (deleteStock: boolean): Promise<void> => {
+      const dropped =
+        state === 'in_stock' ? [] : await sync.dropTicks(ingredient.id);
       try {
         await confirmMutation.mutateAsync({
           planId,
@@ -170,6 +177,7 @@ export function ReviewItemCard({
           },
         });
       } catch (caught) {
+        await sync.restoreTicks(dropped, caught);
         if (getDomainErrorCode(caught) !== 'SHOPPING_ALREADY_REVIEWED') {
           throw caught;
         }
@@ -303,11 +311,16 @@ export function ReviewItemCard({
         </p>
       )}
 
+      {isUnsent && online && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Waiting for this item’s tick to sync…
+        </p>
+      )}
       <div className="flex justify-end gap-2">
         <Button
           type="button"
           variant="outline"
-          disabled={disabled}
+          disabled={disabled || (isUnsent && source === 'marked')}
           aria-label={source === 'marked' ? `Skip ${name}` : `Remove ${name}`}
           onClick={() => {
             void run(onDismiss);
@@ -317,7 +330,7 @@ export function ReviewItemCard({
         </Button>
         <Button
           type="submit"
-          disabled={disabled}
+          disabled={disabled || isUnsent}
           aria-label={`Confirm ${name}`}
         >
           Confirm

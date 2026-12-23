@@ -3,7 +3,14 @@ import type {
   ShoppingListLine,
   ShoppingStapleLine,
 } from '@loftys-larder/shared';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,8 +22,6 @@ import {
 
 const {
   listUseQueryMock,
-  toggleMutateMock,
-  drainMutateAsyncMock,
   getDataMock,
   setDataMock,
   cancelMock,
@@ -30,16 +35,12 @@ const {
   reserveMutateAsyncMock: vi.fn().mockResolvedValue(undefined),
   storageInvalidateMock: vi.fn().mockResolvedValue(undefined),
   listUseQueryMock: vi.fn(),
-  toggleMutateMock: vi.fn(),
-  drainMutateAsyncMock: vi.fn().mockResolvedValue(undefined),
   getDataMock: vi.fn(),
   setDataMock: vi.fn(),
   cancelMock: vi.fn().mockResolvedValue(undefined),
   invalidateMock: vi.fn().mockResolvedValue(undefined),
   paramsMock: vi.fn(),
 }));
-
-let mutationOptions: Record<string, unknown> = {};
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => paramsMock() as unknown,
@@ -75,27 +76,24 @@ vi.mock('@/lib/trpc.ts', () => ({
           isPending: false,
         }),
       },
-      toggleChecked: {
-        useMutation: (opts?: Record<string, unknown>) => {
-          // The optimistic hook passes onMutate/onError/onSettled; the drain
-          // mutation passes nothing. Discriminate so each test can address
-          // the right one.
-          if (opts && 'onMutate' in opts) {
-            mutationOptions = opts;
-            return { mutate: toggleMutateMock, isPending: false };
-          }
-          return {
-            mutateAsync: drainMutateAsyncMock,
-            mutate: vi.fn(),
-            isPending: false,
-          };
-        },
-      },
     },
   },
 }));
 
+import {
+  OfflineQueueSyncContext,
+  type OfflineQueueSync,
+} from '@/hooks/use-offline-queue-sync.ts';
+
 import { ShoppingListPage } from './shopping-list-page.tsx';
+
+async function expectSaved(entry: Record<string, unknown>): Promise<void> {
+  await waitFor(async () => {
+    expect(await queueStore.list()).toEqual([
+      { ...entry, queuedAt: expect.any(Number) as number },
+    ]);
+  });
+}
 
 const LIST: GetShoppingListForPlanResult = {
   planId: 9,
@@ -191,9 +189,6 @@ let queueStore: OfflineQueueStore;
 
 beforeEach(() => {
   listUseQueryMock.mockReset();
-  toggleMutateMock.mockReset();
-  drainMutateAsyncMock.mockReset();
-  drainMutateAsyncMock.mockResolvedValue(undefined);
   getDataMock.mockReset();
   setDataMock.mockReset();
   cancelMock.mockClear();
@@ -202,7 +197,6 @@ beforeEach(() => {
   dismissMutateMock.mockReset();
   reserveMutateAsyncMock.mockReset();
   reserveMutateAsyncMock.mockResolvedValue(undefined);
-  mutationOptions = {};
   queueStore = createInMemoryQueueStore();
   __resetOfflineQueueStoreForTests(queueStore);
   setOnline(true);
@@ -250,7 +244,7 @@ describe('ShoppingListPage', () => {
     expect(screen.getByText('Pasta')).toBeInTheDocument();
   });
 
-  it('toggling a line calls the toggleChecked mutation with the right input', async () => {
+  it('toggling a line saves the tick on this device', async () => {
     setup();
     render(<ShoppingListPage />);
 
@@ -258,7 +252,7 @@ describe('ShoppingListPage', () => {
       name: /mark Tomato as bought/i,
     });
     await userEvent.click(checkbox);
-    expect(toggleMutateMock).toHaveBeenCalledWith({
+    await expectSaved({
       planId: 9,
       ingredientId: 100,
       isChecked: true,
@@ -300,70 +294,49 @@ describe('ShoppingListPage', () => {
     });
   });
 
-  it('drains the queue on mount when online and invalidates the list on success', async () => {
+  it('shows a queued tick on a list read before it was sent', async () => {
     await queueStore.enqueue({
       planId: 9,
       ingredientId: 100,
       isChecked: true,
     });
+    // Another plan's tick, on a line this plan has too.
+    await queueStore.enqueue({
+      planId: 8,
+      ingredientId: 200,
+      isChecked: false,
+    });
     setup();
     render(<ShoppingListPage />);
-
     await waitFor(() => {
-      expect(drainMutateAsyncMock).toHaveBeenCalledWith({
-        planId: 9,
-        ingredientId: 100,
-        isChecked: true,
-      });
+      expect(screen.getByRole('checkbox', { name: /Tomato/i })).toBeChecked();
     });
-    await waitFor(() => {
-      expect(invalidateMock).toHaveBeenCalledWith({ planId: 9 });
-    });
-    expect(await queueStore.list()).toEqual([]);
+    expect(screen.getByRole('checkbox', { name: /Pasta/i })).toBeChecked();
   });
 
-  it('drains on reconnect when an online event fires', async () => {
-    setOnline(false);
+  it('shows why a tick was refused, on its own plan, until the next tick', async () => {
     setup();
-    render(<ShoppingListPage />);
+    const clearRefused = vi.fn();
+    const withRefusal = (planId: number) => (
+      <OfflineQueueSyncContext.Provider
+        value={{
+          refused: { planId, message: 'No longer needed' },
+          clearRefused,
+          dropTicks: vi.fn<OfflineQueueSync['dropTicks']>(),
+          restoreTicks: vi.fn<OfflineQueueSync['restoreTicks']>(),
+        }}
+      >
+        <ShoppingListPage />
+      </OfflineQueueSyncContext.Provider>
+    );
+    render(withRefusal(8));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    cleanup();
 
-    await act(async () => {
-      await queueStore.enqueue({
-        planId: 9,
-        ingredientId: 100,
-        isChecked: true,
-      });
-    });
-
-    expect(drainMutateAsyncMock).not.toHaveBeenCalled();
-
-    setOnline(true);
-    await act(async () => {
-      window.dispatchEvent(new Event('online'));
-      await Promise.resolve();
-    });
-
-    await waitFor(() => {
-      expect(drainMutateAsyncMock).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it('surfaces a mutation error at the top of the page when the hook calls onError', async () => {
-    setup();
-    render(<ShoppingListPage />);
-
-    const onError = mutationOptions.onError as (
-      err: unknown,
-      vars: unknown,
-      ctx: { previous: GetShoppingListForPlanResult | undefined } | undefined,
-    ) => void;
-
-    await act(async () => {
-      onError(new Error('toggle failed'), undefined, { previous: undefined });
-      await Promise.resolve();
-    });
-
-    expect(screen.getByRole('alert')).toHaveTextContent('toggle failed');
+    render(withRefusal(9));
+    expect(screen.getByRole('alert')).toHaveTextContent('No longer needed');
+    await userEvent.click(screen.getByRole('checkbox', { name: /Tomato/i }));
+    expect(clearRefused).toHaveBeenCalled();
   });
 
   describe('shopping against storage', () => {
@@ -620,7 +593,7 @@ describe('ShoppingListPage', () => {
       await user.click(
         screen.getByRole('checkbox', { name: 'Mark Olive Oil as bought' }),
       );
-      expect(toggleMutateMock).toHaveBeenCalledWith({
+      await expectSaved({
         planId: 9,
         ingredientId: 400,
         isChecked: true,
@@ -673,7 +646,7 @@ describe('ShoppingListPage', () => {
       await userEvent.click(
         screen.getByRole('button', { name: 'Add to storage: Tomato' }),
       );
-      expect(toggleMutateMock).toHaveBeenCalledWith({
+      await expectSaved({
         planId: 9,
         ingredientId: 100,
         isChecked: true,

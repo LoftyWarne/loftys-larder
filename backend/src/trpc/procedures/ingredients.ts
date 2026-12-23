@@ -27,7 +27,11 @@ import {
 import { shoppingListItems } from '../../db/schema/shopping-list.ts';
 import { stockItems } from '../../db/schema/storage.ts';
 import { makeWithTransaction } from '../../db/withTransaction.ts';
-import { applyStapleLocation } from '../../lib/staples.ts';
+import {
+  applyStapleLocation,
+  clearStapleTicks,
+  needsRestock,
+} from '../../lib/staples.ts';
 import { protectedProcedure, router } from '../init.ts';
 import { z } from 'zod';
 
@@ -296,26 +300,31 @@ export const ingredientsRouter = router({
     .input(setStapleStateInputSchema)
     .output(ingredientListItemSchema)
     .mutation(async ({ ctx, input }): Promise<IngredientListItem> => {
-      const updated = await ctx.db
-        .update(ingredients)
-        .set({ stapleState: input.state })
-        .where(
-          and(
-            eq(ingredients.id, input.id),
-            eq(ingredients.householdId, CURRENT_HOUSEHOLD_ID),
-            isNotNull(ingredients.stapleLocation),
-          ),
-        )
-        .returning({ id: ingredients.id });
-      const row = updated[0];
-      if (!row) {
-        throw new TRPCError({
-          code: 'NOT_FOUND',
-          message: 'Staple not found',
-          cause: { code: 'INGREDIENT_NOT_STAPLE' },
-        });
-      }
-      return loadIngredient(ctx.db, row.id);
+      const withTransaction = makeWithTransaction(ctx.db);
+      const id = await withTransaction(async (tx) => {
+        const updated = await tx
+          .update(ingredients)
+          .set({ stapleState: input.state })
+          .where(
+            and(
+              eq(ingredients.id, input.id),
+              eq(ingredients.householdId, CURRENT_HOUSEHOLD_ID),
+              isNotNull(ingredients.stapleLocation),
+            ),
+          )
+          .returning({ id: ingredients.id });
+        const row = updated[0];
+        if (!row) {
+          throw new TRPCError({
+            code: 'NOT_FOUND',
+            message: 'Staple not found',
+            cause: { code: 'INGREDIENT_NOT_STAPLE' },
+          });
+        }
+        if (needsRestock(input.state)) await clearStapleTicks(tx, row.id);
+        return row.id;
+      });
+      return loadIngredient(ctx.db, id);
     }),
 
   delete: protectedProcedure

@@ -3,10 +3,15 @@ import type {
   StorageLocation,
   StorageStaple,
 } from '@loftys-larder/shared';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TRPCClientError } from '@trpc/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  __resetOfflineQueueStoreForTests,
+  createInMemoryQueueStore,
+} from '@/lib/offline-queue.ts';
 
 const {
   listUseQueryMock,
@@ -591,9 +596,72 @@ describe('StoragePage', () => {
           }),
         ).getByRole('radio', { name: 'Out' }),
       );
-      expect(setStapleState).toHaveBeenCalledWith(
-        { id: 20, state: 'out' },
-        expect.anything(),
+      expect(setStapleState).toHaveBeenCalledWith({ id: 20, state: 'out' });
+    });
+
+    it('drops unsent ticks on a Staple that has run out, unless the change is refused', async () => {
+      const store = createInMemoryQueueStore();
+      __resetOfflineQueueStoreForTests(store);
+      const tick = { planId: 9, ingredientId: 20, isChecked: true };
+      await store.enqueue(tick);
+      setup('pantry');
+      render(<StoragePage />);
+      const options = setStapleStateMock.mock.calls[0]?.[0] as {
+        onMutate: (input: { id: number; state: string }) => unknown;
+        onError: (
+          error: unknown,
+          input: unknown,
+          taken: unknown,
+        ) => Promise<void>;
+      };
+
+      await options.onMutate({ id: 20, state: 'in_stock' });
+      expect(await store.list()).toHaveLength(1);
+      const taken = await options.onMutate({ id: 20, state: 'out' });
+      expect(await store.list()).toEqual([]);
+      const refused = new TRPCClientError('boom');
+      Object.assign(refused, { data: { httpStatus: 404 } });
+      await act(() =>
+        options.onError(refused, { id: 20, state: 'out' }, taken),
+      );
+      expect(await store.list()).toMatchObject([tick]);
+      __resetOfflineQueueStoreForTests(null);
+    });
+
+    it('keeps each Staple’s buttons off until its own change is saved', async () => {
+      setup('pantry');
+      const user = userEvent.setup();
+      render(<StoragePage />);
+      const button = (name: string, state: string) =>
+        within(
+          screen.getByRole('radiogroup', {
+            name: `${name}: how much you have`,
+          }),
+        ).getByRole('radio', { name: state });
+      await user.click(button('Olive Oil', 'Out'));
+      await user.click(button('Rice', 'Out'));
+      expect(button('Olive Oil', 'In stock')).toBeDisabled();
+      expect(button('Rice', 'In stock')).toBeDisabled();
+
+      const calls = setStapleStateMock.mock.calls;
+      const options = calls[calls.length - 1]?.[0] as {
+        onError: (error: unknown, input: unknown, dropped: unknown) => unknown;
+        onSettled: (
+          data: unknown,
+          error: unknown,
+          input: unknown,
+        ) => Promise<void>;
+      };
+      const oil = { id: 20, state: 'out' };
+      const boom = new Error('boom');
+      await act(async () => {
+        await options.onError(boom, oil, []);
+        await options.onSettled(undefined, boom, oil);
+      });
+      expect(button('Olive Oil', 'In stock')).toBeEnabled();
+      expect(button('Rice', 'In stock')).toBeDisabled();
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Couldn’t update Olive Oil',
       );
     });
 

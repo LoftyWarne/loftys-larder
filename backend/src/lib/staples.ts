@@ -11,6 +11,7 @@ import {
   ingredientCategories,
   unitsOfMeasurement,
 } from '../db/schema/reference.ts';
+import { shoppingListItems } from '../db/schema/shopping-list.ts';
 import { stockItems, stockReservations } from '../db/schema/storage.ts';
 import type { Tx } from '../db/withTransaction.ts';
 import { todayInLondon } from './date-utils.ts';
@@ -101,24 +102,50 @@ export async function lockStapleState(
 // The one side effect a tick has (DEC-118). Ticking a running-low or out
 // Staple restocks it and returns the state it replaced, to keep on the check
 // row. Ticking one already in stock keeps whatever was stored, so a replayed
-// tick doesn't forget. Unticking puts the stored state back. Returns what the
-// check row should now hold.
+// tick doesn't forget. Unticking puts the stored state back. Returns the
+// Staple's state now, and what the check row should hold.
 export async function applyStapleTick(
   tx: Tx,
   ingredientId: number,
   state: StapleState,
   isChecked: boolean,
   storedReplaced: StapleState | null,
-): Promise<StapleState | null> {
+): Promise<{ state: StapleState; replacedState: StapleState | null }> {
   if (isChecked) {
-    if (!needsRestock(state)) return storedReplaced;
+    if (!needsRestock(state)) return { state, replacedState: storedReplaced };
     await setState(tx, ingredientId, 'in_stock');
-    return state;
+    return { state: 'in_stock', replacedState: state };
   }
   if (storedReplaced !== null) {
     await setState(tx, ingredientId, storedReplaced);
+    if (needsRestock(storedReplaced)) await clearStapleTicks(tx, ingredientId);
   }
-  return null;
+  return { state: storedReplaced ?? state, replacedState: null };
+}
+
+// A Staple that has run low or out needs buying again, so a tick made before
+// that no longer means bought. Every write that leaves one low or out calls
+// this. Unticks it on every plan, and forgets the replaced state, which an
+// untick would otherwise put back over the new one. The caller holds the
+// ingredient's row lock, as a tick does.
+export async function clearStapleTicks(
+  tx: Tx,
+  ingredientId: number,
+): Promise<void> {
+  await tx
+    .update(shoppingListItems)
+    .set({
+      isChecked: false,
+      isMarked: false,
+      lastCheckedQuantity: null,
+      replacedStapleState: null,
+    })
+    .where(
+      and(
+        eq(shoppingListItems.ingredientId, ingredientId),
+        eq(shoppingListItems.isChecked, true),
+      ),
+    );
 }
 
 async function setState(

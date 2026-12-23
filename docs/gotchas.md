@@ -102,6 +102,12 @@ Symptoms whose cause sits somewhere you wouldn't look, and lookups that need a c
 - **Fix:** bump the `shell-revision` meta tag in `frontend/index.html`; the comment there explains it. To test in a browser before that, unregister the service worker and reload.
 - **Source:** `5ba2ad1`.
 
+### A save made offline vanishes when the app closes
+
+- **Symptom:** a change made with no signal shows on screen, and its `onError` never runs. It saves if the signal comes back, but is lost if the app closes first.
+- **Cause:** TanStack Query's default `networkMode: 'online'` pauses a mutation while offline: `onMutate` runs, then it waits in memory. It neither sends nor fails.
+- **Fix:** save it on the device first and send it from there, as shopping-list ticks do in `frontend/src/lib/offline-queue.ts`. A test that mocks `useMutation` can't catch this.
+
 ## Database and Postgres
 
 ### `deadlock detected` (`40P01`)

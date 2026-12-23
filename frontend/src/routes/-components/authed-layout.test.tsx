@@ -46,6 +46,12 @@ vi.mock('@tanstack/react-router', async () => {
   };
 });
 
+vi.mock('@/components/offline-queue-sync-provider.tsx', () => ({
+  OfflineQueueSyncProvider: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="offline-queue-sync-provider">{children}</div>
+  ),
+}));
+
 vi.mock('@/components/health-scoring-provider.tsx', () => ({
   HealthScoringProvider: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="health-scoring-provider">{children}</div>
@@ -125,6 +131,19 @@ describe('AuthedLayout', () => {
       expect(screen.getByTestId('health-scoring-provider')).toContainElement(
         screen.getByTestId('outlet'),
       );
+    },
+  );
+
+  // Cook mode has no shell, and ticks must still sync from it.
+  it.each([true, false])(
+    'syncs queued ticks from every screen (cook mode: %s)',
+    (isCookMode) => {
+      mockIsLargeViewport(false);
+      matchRouteMock.mockReturnValue(isCookMode ? {} : false);
+      render(<AuthedLayout />);
+      expect(
+        screen.getByTestId('offline-queue-sync-provider'),
+      ).toContainElement(screen.getByTestId('outlet'));
     },
   );
 

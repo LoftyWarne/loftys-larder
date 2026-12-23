@@ -29,14 +29,7 @@ Where the next session picks up, and the notes that work in flight needs across 
     4. FEAT-87, the Recipe Import set, once FEAT-85 has a few weeks of real corrections to choose inputs from.
 - **Waiting on you.** Most of these come from the 152 entries cleared on 2026-11-22, so "since 2026-11-22 or earlier" means git history has the older entry.
   - **Decide:**
-    - **A tick made offline is lost if the app closes or reloads before it reconnects.** Found on 2026-12-23 while looking into why "Pending sync" never shows. TanStack Query pauses the save while offline instead of failing it, so `onError` never puts it in the IndexedDB queue, for ordinary lines and Staples alike. Proposed fix: `networkMode: 'always'` on `useOptimisticCheckToggle`'s mutation, behind a failing test and an offline e2e. Go ahead? Since 2026-12-10, blocks nothing.
-    - FEAT-83's independent review (2026-12-23, commit 1540d97): no blockers, five suggestions. Fix them?
-      1. A Staple ticked while in stock, then set to low or out, shows as already bought. Clear its ticks in `ingredients.setStapleState`. Doing so for ticks that stored a replaced state changes FEAT-80 reading 5.
-      2. `toggleChecked` doesn't return a Staple's state, so the chip can be wrong when someone else changed it first. Return it and apply it in `onSettled`.
-      3. `line-contributors.tsx`: `text-muted-foreground/80` is below AA contrast in the light theme. Drop the `/80`, and open a disclosure in the axe scan.
-      4. Backend tests miss a needed Staple's `contributingSlots` and `isOptional`, and a needed Staple on a past plan.
-      5. No test covers how a Staple line prints.
-      Since 2026-12-23, blocks nothing.
+    - **With no signal, reloading or opening the app shows "Something went wrong!", not the saved shopping list.** Found on 2026-12-23 with a browser probe. The list is cached, but `authedBeforeLoad` calls `getSession`, which throws offline, so FEAT-42's "reload still shows the last-fetched list" doesn't hold. The fix has to choose what a signed-in screen may show when the session can't be checked. Investigate and fix? Since 2026-12-23, blocks nothing.
   - **Try, with the real model:**
     - FEAT-74, reading 1: a 14-day Plan Proposal call has been timed only against the 14-recipe dev library, not the household's. If it doesn't fit one request, concern #22's background-work trigger fires and DEC-117 is amended. Since 2026-11-22 or earlier, blocks nothing.
     - FEAT-66, gate steps 1–3, with the real `anthropic` adapter. Step 2 is the three-recipe consistency check that FEAT-86 compares its numbers with. Since 2026-11-22 or earlier, blocks FEAT-86.

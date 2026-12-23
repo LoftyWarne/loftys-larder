@@ -9,14 +9,17 @@ import {
 
 // Bridges the offline queue store + the online flag into React. The store
 // is the singleton from `getOfflineQueueStore()` by default; tests inject an
-// in-memory implementation. `navigator.onLine` can lie under captive portals,
-// so the drain helper handles failures, but the flag is still useful to gate
-// the initial drain on mount.
+// in-memory implementation.
+
+// Every tick passes through the queue, so one is only called pending once it
+// has taken longer than a save normally does, or at once while offline.
+const PENDING_AFTER_MS = 2_000;
 
 export interface UseOfflineQueueResult {
   store: OfflineQueueStore;
   entries: readonly QueuedToggle[];
-  queuedIngredientIds: ReadonlySet<number>;
+  // The plan's lines to show as waiting to sync.
+  pendingIngredientIds: ReadonlySet<number>;
   isOnline: boolean;
 }
 
@@ -71,13 +74,32 @@ export function useOfflineQueue({
     };
   }, [store]);
 
-  const queuedIngredientIds = useMemo(() => {
+  const [checkedAt, setCheckedAt] = useState(() => Date.now());
+  useEffect(() => {
+    const timers = entries.map((entry) => {
+      const wait = entry.queuedAt + PENDING_AFTER_MS - Date.now();
+      return setTimeout(
+        () => {
+          setCheckedAt(Date.now());
+        },
+        Math.max(0, wait),
+      );
+    });
+    return () => {
+      timers.forEach(clearTimeout);
+    };
+  }, [entries]);
+
+  const pendingIngredientIds = useMemo(() => {
     const ids = new Set<number>();
     for (const entry of entries) {
-      if (entry.planId === planId) ids.add(entry.ingredientId);
+      if (entry.planId !== planId) continue;
+      if (!isOnline || entry.queuedAt + PENDING_AFTER_MS <= checkedAt) {
+        ids.add(entry.ingredientId);
+      }
     }
     return ids;
-  }, [entries, planId]);
+  }, [entries, planId, isOnline, checkedAt]);
 
-  return { store, entries, queuedIngredientIds, isOnline };
+  return { store, entries, pendingIngredientIds, isOnline };
 }

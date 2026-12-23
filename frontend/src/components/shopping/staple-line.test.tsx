@@ -62,6 +62,11 @@ describe('StapleLine', () => {
     ).toHaveTextContent('From 1 meal');
   });
 
+  it('says when every recipe line behind it is optional', () => {
+    renderLine(makeLine({ isOptional: true }));
+    expect(screen.getByText('(optional)')).toBeInTheDocument();
+  });
+
   it.each([
     ['in_stock', 'In pantry: in stock', 'border-border'],
     ['running_low', 'In pantry: running low', 'bg-warning'],

@@ -66,6 +66,7 @@ import {
 import {
   applyStapleLocation,
   applyStapleTick,
+  clearStapleTicks,
   loadStaples,
   lockStapleState,
   needsRestock,
@@ -228,7 +229,7 @@ export const shoppingRouter = router({
             .for('update');
 
           // Ticks move no stock. A Staple's restock is the one exception.
-          const replacedStapleState =
+          const staple =
             stapleState === null
               ? null
               : await applyStapleTick(
@@ -238,6 +239,7 @@ export const shoppingRouter = router({
                   input.isChecked,
                   existing?.replacedStapleState ?? null,
                 );
+          const replacedStapleState = staple?.replacedState ?? null;
 
           // A Staple's tick has already restocked it, and an added line has
           // already been reviewed, so neither can be marked.
@@ -275,6 +277,7 @@ export const shoppingRouter = router({
             ingredientId: input.ingredientId,
             isChecked: input.isChecked,
             isMarked,
+            staple,
           };
         });
       },
@@ -400,6 +403,9 @@ export const shoppingRouter = router({
             outcome.deleteStock ?? false,
             outcome.state,
           );
+          if (needsRestock(outcome.state)) {
+            await clearStapleTicks(tx, ingredientId);
+          }
           // Bought, so ticked if it's listed. The state was chosen here, so
           // unticking has none to put back.
           check = {

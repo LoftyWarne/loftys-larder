@@ -1884,6 +1884,12 @@ Fable isn't used: it costs more than it gains over Opus at `xhigh`.
 - On `online` event (or service-worker `sync` event if used), queue drains in chronological order
 - Successful drain removes the entry; failure (auth / network) keeps it for retry
 - If two queued toggles target the same line, only the latest is kept (collapse on enqueue)
+- Amended 2026-12-23: every tick goes through the queue, online or not, and leaves it once the server answers
+  - Ticks are sent one at a time, oldest first, and only a line's newest tap is sent
+  - They sync from any signed-in screen: on opening, on reconnecting, on coming back to the front, and on a timer while any are left
+  - A tick the server refuses for good, such as one on an ingredient the plan no longer needs, is dropped with a message, and the rest carry on
+  - A Storage Review lists marks still to be sent, and holds Confirm and Skip on them until they are
+  - "Pending sync" shows at once while offline, or after 2 seconds online
 - Conflict on sync (server's `lastCheckedQuantity` differs) — LWW per current line: the queued action wins, but if a quantity reset happened server-side the line may already be unchecked; surface the reconciliation gracefully
 
 **Implementation notes:**
@@ -4015,7 +4021,7 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 2. **Several lines, one item.** Two plans can't both reserve more than an item holds. The second sees only what's available.
 3. **A Staple's location.** Each Staple has exactly one Storage location. The same ingredient can't be a Staple in two locations. Staple lines on the list show their location. Changing the location keeps the state, and a new Staple starts in stock.
 4. **A tick records what's left to buy.** On an ordinary line, the DEC-31 quantity is the amount left to buy, so reserving more after ticking resets the tick.
-5. **A ticked Staple stays on its plan.** Ticking stores the state it replaced on that plan's check row, which keeps the line, ticked, under "Staples to restock" on that plan. Other plans drop it. Unticking restores the stored state, even over a later change (DEC-36).
+5. **A ticked Staple stays on its plan.** Ticking stores the state it replaced on that plan's check row, which keeps the line, ticked, under "Staples to restock" on that plan. Other plans drop it. Unticking restores the stored state, even over a later change (DEC-36). Amended 2026-12-23: a later change to running low or out, however it's made, unticks the Staple on every plan and forgets the stored state, so it shows as needing to be bought (DEC-118). A later change to in stock leaves the tick alone.
 6. **DEC-31 and Staples.** A restock line the plan doesn't need has no quantity, so the reset never touches it. On one the plan needs, a reset unticks the line, leaves the Staple in stock and forgets the replaced state.
 7. **One line per Staple.** A running-low or out Staple the plan needs is listed once, under "Staples to restock", with the plan's amount.
 8. **Staples hold no stock.** Adding a Stock item of a Staple is refused. Marking a held ingredient as a Staple returns an error with the counts, and the client sends again to confirm the deletion.
@@ -4206,6 +4212,7 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 - **Printing:** each Staple line prints its location and state as plain text
 - **No groups:** "Staples to restock" and "Staples you have" are gone
 - **Matching:** a Staple matches a line only by ingredient, never by a similar name. Two ingredients for one food (such as "Eggs" and "Eggs (Large)") show as two lines until they're merged
+- **Running out again:** anything that leaves a Staple running low or out unticks it on every plan's list (amended 2026-12-23, DEC-118)
 - **Offline:** Staple ticks still queue offline, and the restock happens when the queued tick drains (DEC-36)
 
 **Implementation notes:**

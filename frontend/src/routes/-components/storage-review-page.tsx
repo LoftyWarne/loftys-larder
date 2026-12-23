@@ -23,10 +23,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog.tsx';
+import { useOfflineQueue } from '@/hooks/use-offline-queue.ts';
 import { useOnlineStatus } from '@/hooks/use-online-status.ts';
 import { useStapleMarking } from '@/hooks/use-staple-marking.ts';
 import { todayInLondon } from '@/lib/date-utils.ts';
 import { getDomainErrorCode } from '@/lib/domain-error.ts';
+import { applyQueuedToggles } from '@/lib/shopping-check-patch.ts';
 import { trpc } from '@/lib/trpc.ts';
 
 // A plan's Storage Review (DEC-118): the bought items marked on its list,
@@ -38,6 +40,7 @@ export function StorageReviewPage(): React.ReactElement {
 
   const utils = trpc.useUtils();
   const online = useOnlineStatus();
+  const queue = useOfflineQueue({ planId });
   const listQuery = trpc.shopping.getForPlan.useQuery(
     { planId },
     { enabled: idIsValid },
@@ -55,7 +58,8 @@ export function StorageReviewPage(): React.ReactElement {
   const error = listQuery.error ?? storageQuery.error ?? ingredientsQuery.error;
   // Not the server's, which may come from the offline cache.
   const today = todayInLondon();
-  const list = listQuery.data;
+  const list =
+    listQuery.data && applyQueuedToggles(listQuery.data, queue.entries);
   const storage = storageQuery.data;
   const ingredients = ingredientsQuery.data;
 
@@ -154,6 +158,9 @@ export function StorageReviewPage(): React.ReactElement {
           heldIn={heldIn(id)}
           today={today}
           online={online}
+          isUnsent={queue.entries.some(
+            (entry) => entry.planId === planId && entry.ingredientId === id,
+          )}
           marking={marking}
           onReviewed={(message) => handleReviewed(id, message)}
           onDismiss={() => handleDismiss(ingredient, source)}

@@ -187,6 +187,14 @@ export const toggleShoppingItemCheckedResultSchema = z.object({
   ingredientId: ingredientIdSchema,
   isChecked: z.boolean(),
   isMarked: z.boolean(),
+  // What the tick left a Staple as, which the client can't always work out:
+  // someone else may have changed it first. Null on an ordinary line.
+  staple: z
+    .object({
+      state: stapleStateSchema,
+      replacedState: stapleStateSchema.nullable(),
+    })
+    .nullable(),
 });
 export type ToggleShoppingItemCheckedResult = z.infer<
   typeof toggleShoppingItemCheckedResultSchema

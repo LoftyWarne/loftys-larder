@@ -348,6 +348,193 @@ test.describe('the Storage Review', () => {
       })
       .toBe(true);
   });
+
+  test('keeps an offline tick when the page closes before reconnecting', async ({
+    page,
+    context,
+  }) => {
+    const { planId, mince } = await mincePlan('400');
+    await page.goto(`/plans/${String(planId)}/shopping`);
+    const line = page.locator(`[data-ingredient-id="${String(mince)}"]`);
+    await expect(line).toBeVisible();
+
+    await context.setOffline(true);
+    await line.getByRole('checkbox').click();
+    await expect(line.getByText('Pending sync')).toBeVisible();
+    await page.close();
+
+    await context.setOffline(false);
+    const reopened = await context.newPage();
+    await reopened.goto(`/plans/${String(planId)}/shopping`);
+    const reopenedLine = reopened.locator(
+      `[data-ingredient-id="${String(mince)}"]`,
+    );
+    await expect(reopenedLine.getByRole('checkbox')).toBeChecked();
+    await expect(reopenedLine.getByText('Pending sync')).toHaveCount(0);
+  });
+
+  async function isTicked(ingredientId: number): Promise<boolean> {
+    const { rows } = await getPool().query<{ is_checked: boolean }>(
+      `select is_checked from shopping_list_items where ingredient_id = $1`,
+      [ingredientId],
+    );
+    return rows[0]?.is_checked ?? false;
+  }
+
+  test('sends the ticks behind one the server refuses, and says so', async ({
+    page,
+    context,
+  }) => {
+    const { planId, mince, cumin } = await mincePlan('400');
+    await page.goto(`/plans/${String(planId)}/shopping`);
+    const line = (id: number) =>
+      page.locator(`[data-ingredient-id="${String(id)}"]`);
+    await expect(line(mince)).toBeVisible();
+
+    await context.setOffline(true);
+    await line(mince).getByRole('checkbox').click();
+    await line(cumin).getByRole('checkbox').click();
+    await expect(line(cumin).getByText('Pending sync')).toBeVisible();
+    await getPool().query(
+      `delete from recipe_ingredients where ingredient_id = $1`,
+      [mince],
+    );
+
+    await context.setOffline(false);
+    await expect.poll(() => isTicked(cumin)).toBe(true);
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(line(mince)).toHaveCount(0);
+    await expect(line(cumin).getByRole('checkbox')).toBeChecked();
+  });
+
+  test('syncs a tick made offline when the app next opens on another screen', async ({
+    page,
+    context,
+  }) => {
+    const { planId, mince } = await mincePlan('400');
+    await page.goto(`/plans/${String(planId)}/shopping`);
+    const line = page.locator(`[data-ingredient-id="${String(mince)}"]`);
+    await expect(line).toBeVisible();
+    await context.setOffline(true);
+    await line.getByRole('checkbox').click();
+    await expect(line.getByText('Pending sync')).toBeVisible();
+    await page.close();
+    expect(await isTicked(mince)).toBe(false);
+
+    await context.setOffline(false);
+    const reopened = await context.newPage();
+    await reopened.goto('/');
+    await expect.poll(() => isTicked(mince)).toBe(true);
+  });
+
+  test('leaves the last of several quick taps on a slow connection', async ({
+    page,
+  }) => {
+    const { planId, mince } = await mincePlan('400');
+    await page.route('**/api/trpc/shopping.toggleChecked**', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await route.continue();
+    });
+    await page.goto(`/plans/${String(planId)}/shopping`);
+    const box = page
+      .locator(`[data-ingredient-id="${String(mince)}"]`)
+      .getByRole('checkbox');
+    await box.click();
+    await expect(box).toBeChecked();
+    await expect.poll(() => isTicked(mince)).toBe(true);
+    await box.click();
+    await box.click();
+    await box.click();
+    await expect.poll(() => isTicked(mince)).toBe(false);
+    await expect(box).not.toBeChecked();
+  });
+
+  test('holds the review of an item until its mark has been sent', async ({
+    page,
+  }) => {
+    const { planId, mince } = await mincePlan('400');
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/trpc/shopping.toggleChecked**', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`/plans/${String(planId)}/shopping`);
+    const line = page.locator(`[data-ingredient-id="${String(mince)}"]`);
+    await line.getByRole('checkbox').click();
+    await line.getByRole('button', { name: 'Add to storage: Mince' }).click();
+    await page.getByRole('link', { name: /Storage review/ }).click();
+
+    const card = page.getByRole('form', { name: 'Mince' });
+    const confirm = card.getByRole('button', { name: 'Confirm Mince' });
+    await expect(confirm).toBeDisabled();
+    await card.getByLabel('Amount').fill('400');
+    await card.getByLabel('Where').selectOption('freezer');
+    release();
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
+    await expect(page.getByText('Added Mince to the')).toBeVisible();
+  });
+
+  test('drops an unsent tick on a Staple that is then set to out', async ({
+    page,
+  }) => {
+    const { planId, mince } = await mincePlan('400');
+    await getPool().query(
+      `update ingredients set staple_state = 'running_low', staple_location = 'pantry' where id = $1`,
+      [mince],
+    );
+    const ticks = '**/api/trpc/shopping.toggleChecked**';
+    await page.route(ticks, (route) => route.abort());
+    await page.goto(`/plans/${String(planId)}/shopping`);
+    const line = page.locator(`[data-ingredient-id="${String(mince)}"]`);
+    await line.getByRole('checkbox').click();
+    await expect(line.getByText('Pending sync')).toBeVisible();
+
+    await page.goto('/storage?location=pantry');
+    await page
+      .getByRole('radiogroup', { name: 'Mince: how much you have' })
+      .getByRole('radio', { name: 'Out' })
+      .click();
+    const state = async () => {
+      const { rows } = await getPool().query<{ staple_state: string }>(
+        `select staple_state from ingredients where id = $1`,
+        [mince],
+      );
+      return rows[0]?.staple_state;
+    };
+    await expect.poll(state).toBe('out');
+
+    await page.unroute(ticks);
+    await page.goto(`/plans/${String(planId)}/shopping`);
+    await expect(line.getByRole('checkbox')).not.toBeChecked();
+    await expect(line.getByText('Pending sync')).toHaveCount(0);
+    expect(await state()).toBe('out');
+  });
+
+  test('prints a Staple’s place and state as plain text, without its meals', async ({
+    page,
+  }) => {
+    const { planId, mince } = await mincePlan('400');
+    await getPool().query(
+      `update ingredients set staple_state = 'out', staple_location = 'freezer' where id = $1`,
+      [mince],
+    );
+    await page.goto(`/plans/${String(planId)}/shopping`);
+    const line = page.locator(`[data-ingredient-id="${String(mince)}"]`);
+    const chip = line.locator('[data-shopping-staple-chip]');
+    const meals = line.locator('[data-shopping-contributors]');
+    await expect(meals).toBeVisible();
+
+    await page.emulateMedia({ media: 'print' });
+    await expect(chip).toBeVisible();
+    await expect(chip).toHaveText('In freezer: out');
+    await expect(chip).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(chip).toHaveCSS('color', 'rgb(0, 0, 0)');
+    await expect(meals).toBeHidden();
+  });
 });
 
 async function stapleState(): Promise<string | undefined> {

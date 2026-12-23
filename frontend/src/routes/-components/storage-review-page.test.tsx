@@ -6,7 +6,7 @@ import type {
   ShoppingListLine,
   StorageLocation,
 } from '@loftys-larder/shared';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TRPCClientError } from '@trpc/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -59,6 +59,12 @@ vi.mock('@/lib/trpc.ts', () => ({
     },
   },
 }));
+
+import {
+  __resetOfflineQueueStoreForTests,
+  createInMemoryQueueStore,
+  type OfflineQueueStore,
+} from '@/lib/offline-queue.ts';
 
 import { StorageReviewPage } from './storage-review-page.tsx';
 
@@ -194,8 +200,12 @@ function confirmed(): ConfirmReviewItemInput | undefined {
   return calls[calls.length - 1]?.[0];
 }
 
+let queueStore: OfflineQueueStore;
+
 beforeEach(() => {
   vi.clearAllMocks();
+  queueStore = createInMemoryQueueStore();
+  __resetOfflineQueueStoreForTests(queueStore);
   invalidateMock.mockResolvedValue(undefined);
   confirmMock.mockResolvedValue({ planId: 9, ingredientId: 1 });
   skipMock.mockResolvedValue({ planId: 9, ingredientId: 1 });
@@ -203,6 +213,59 @@ beforeEach(() => {
 });
 
 describe('StorageReviewPage', () => {
+  it('lists a mark that hasn’t synced, and holds Confirm and Skip until it has', async () => {
+    const mark = {
+      planId: 9,
+      ingredientId: 1,
+      isChecked: true,
+      isMarked: true,
+    };
+    await queueStore.enqueue(mark);
+    setup({ lines: [line(1, 'Mince', { isMarked: false, isChecked: false })] });
+    render(<StorageReviewPage />);
+    const confirm = await screen.findByRole('button', {
+      name: 'Confirm Mince',
+    });
+    expect(confirm).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Skip Mince' })).toBeDisabled();
+    expect(item('Mince').getByRole('status')).toHaveTextContent(
+      /waiting for this item’s tick/i,
+    );
+
+    setup();
+    await act(() => queueStore.remove(9, 1));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Confirm Mince' }),
+      ).toBeEnabled();
+    });
+  });
+
+  it('drops another plan’s unsent tick on a Staple confirmed as running low', async () => {
+    await queueStore.enqueue({ planId: 8, ingredientId: 1, isChecked: true });
+    setup({ held: [{ ingredientId: 1, location: 'pantry' }] });
+    render(<StorageReviewPage />);
+    const mince = item('Mince');
+    await userEvent.click(mince.getByRole('radio', { name: 'Staple' }));
+    await userEvent.click(mince.getByRole('radio', { name: 'Running low' }));
+
+    // Refused, so the tick still counts.
+    const refused = domainError('SHOPPING_ALREADY_REVIEWED');
+    Object.assign(refused, { data: { httpStatus: 409 } });
+    confirmMock.mockRejectedValueOnce(refused);
+    await userEvent.click(mince.getByRole('button', { name: 'Confirm Mince' }));
+    await waitFor(() => {
+      expect(confirmMock).toHaveBeenCalledTimes(1);
+    });
+    expect(await queueStore.list()).toHaveLength(1);
+
+    await userEvent.click(mince.getByRole('button', { name: 'Confirm Mince' }));
+    await waitFor(() => {
+      expect(confirmMock).toHaveBeenCalledTimes(2);
+    });
+    expect(await queueStore.list()).toEqual([]);
+  });
+
   it('lists only lines that are both marked and ticked', () => {
     setup({
       lines: [

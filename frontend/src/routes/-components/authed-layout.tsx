@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 
 import { HealthScoringProvider } from '@/components/health-scoring-provider.tsx';
+import { OfflineQueueSyncProvider } from '@/components/offline-queue-sync-provider.tsx';
 import { useIsLargeViewport } from '@/hooks/use-is-large-viewport.ts';
 import { authClient } from '@/lib/auth-client.ts';
 import { cn } from '@/lib/utils.ts';
@@ -60,7 +61,8 @@ const ALL_NAV: NavItem[] = [
 ];
 
 // Health scoring sits above both shells, so crossing the `lg` breakpoint
-// doesn't drop recipes waiting to be scored. Cook mode has no shell: its own
+// doesn't drop recipes waiting to be scored. So does the sync of shopping-list
+// ticks, which must run whichever screen is open. Cook mode has no shell: its own
 // Back/Next bar takes the bottom of the screen, and it has its own Exit
 // (DEC-116).
 export function AuthedLayout(): React.ReactElement {
@@ -69,13 +71,15 @@ export function AuthedLayout(): React.ReactElement {
   const isCookMode = matchRoute({ to: '/recipes/$recipeId/cook' }) !== false;
   return (
     <HealthScoringProvider>
-      {isCookMode ? (
-        <Outlet />
-      ) : isLargeViewport ? (
-        <DesktopShell />
-      ) : (
-        <PhoneShell />
-      )}
+      <OfflineQueueSyncProvider>
+        {isCookMode ? (
+          <Outlet />
+        ) : isLargeViewport ? (
+          <DesktopShell />
+        ) : (
+          <PhoneShell />
+        )}
+      </OfflineQueueSyncProvider>
     </HealthScoringProvider>
   );
 }

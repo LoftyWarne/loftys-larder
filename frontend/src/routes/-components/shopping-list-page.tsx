@@ -3,16 +3,17 @@ import type {
   ShoppingListLine,
 } from '@loftys-larder/shared';
 import { Link, useParams } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { CategorySection } from '@/components/shopping/category-section.tsx';
 import { ShoppingPlanPicker } from '@/components/shopping/plan-picker.tsx';
 import { StorageGlanceBanner } from '@/components/shopping/storage-glance-banner.tsx';
 import { StorageUseSheet } from '@/components/shopping/storage-use-sheet.tsx';
 import { Button } from '@/components/ui/button.tsx';
+import { useOfflineQueueSyncState } from '@/hooks/use-offline-queue-sync.ts';
 import { useOfflineQueue } from '@/hooks/use-offline-queue.ts';
 import { useOptimisticCheckToggle } from '@/hooks/use-optimistic-check-toggle.ts';
-import { drainOfflineQueue } from '@/lib/offline-queue-drain.ts';
+import { applyQueuedToggles } from '@/lib/shopping-check-patch.ts';
 import { trpc } from '@/lib/trpc.ts';
 
 export function ShoppingListPage(): React.ReactElement {
@@ -25,50 +26,20 @@ export function ShoppingListPage(): React.ReactElement {
     { enabled: idIsValid },
   );
 
-  const [mutationError, setMutationError] = useState<string | null>(null);
   const offline = useOfflineQueue({ planId });
+  const sync = useOfflineQueueSyncState();
   const { toggle } = useOptimisticCheckToggle({
     planId,
     offlineQueueStore: offline.store,
-    onError: (err) => {
-      setMutationError(
-        err instanceof Error ? err.message : 'Could not update line',
-      );
-    },
   });
 
   const [storageLineId, setStorageLineId] = useState<number | null>(null);
   const dismissGlance = trpc.shopping.dismissStorageGlance.useMutation();
 
-  const drainMutation = trpc.shopping.toggleChecked.useMutation();
-  const drainMutateAsyncRef = useRef(drainMutation.mutateAsync);
-  drainMutateAsyncRef.current = drainMutation.mutateAsync;
   const utils = trpc.useUtils();
 
-  // Drain on reconnect — and on mount if already online with queued entries.
-  // Captive portals lie about `navigator.onLine` (FEAT-43 gotcha), so drain
-  // failures stop short of clearing the entry; the next `online` flip retries.
-  useEffect(() => {
-    if (!offline.isOnline) return;
-    const lifecycle = { cancelled: false };
-    void (async () => {
-      const result = await drainOfflineQueue(offline.store, (input) =>
-        drainMutateAsyncRef.current(input),
-      );
-      if (lifecycle.cancelled) return;
-      if (result.drained > 0 && idIsValid) {
-        // A drained Staple tick restocks it (DEC-118).
-        void utils.shopping.getForPlan.invalidate({ planId });
-        void utils.storage.list.invalidate();
-      }
-    })();
-    return () => {
-      lifecycle.cancelled = true;
-    };
-  }, [offline.isOnline, offline.store, utils, planId, idIsValid]);
-
   function handleToggle(line: ShoppingListEntry, nextChecked: boolean): void {
-    setMutationError(null);
+    sync.clearRefused();
     toggle({
       planId,
       ingredientId: line.ingredient.id,
@@ -77,7 +48,7 @@ export function ShoppingListPage(): React.ReactElement {
   }
 
   function handleToggleMark(line: ShoppingListLine, nextMarked: boolean): void {
-    setMutationError(null);
+    sync.clearRefused();
     toggle({
       planId,
       ingredientId: line.ingredient.id,
@@ -105,7 +76,8 @@ export function ShoppingListPage(): React.ReactElement {
   }
   if (!listQuery.data) return <p role="alert">Shopping list not found.</p>;
 
-  const list = listQuery.data;
+  const list = applyQueuedToggles(listQuery.data, offline.entries);
+  const error = sync.refused?.planId === planId ? sync.refused.message : null;
   const hasLines = list.categories.some((cat) => cat.lines.length > 0);
   const markedCount = list.categories
     .flatMap((cat) => cat.lines)
@@ -181,9 +153,9 @@ export function ShoppingListPage(): React.ReactElement {
           dismissing={dismissGlance.isPending}
         />
       )}
-      {mutationError && (
+      {error && (
         <p role="alert" className="text-sm text-destructive">
-          {mutationError}
+          {error}
         </p>
       )}
       {hasLines ? (
@@ -194,7 +166,7 @@ export function ShoppingListPage(): React.ReactElement {
               category={cat}
               onToggle={handleToggle}
               onToggleMark={handleToggleMark}
-              queuedIngredientIds={offline.queuedIngredientIds}
+              queuedIngredientIds={offline.pendingIngredientIds}
               onOpenStorage={(line) => {
                 setStorageLineId(line.ingredient.id);
               }}

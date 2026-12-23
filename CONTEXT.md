@@ -26,6 +26,10 @@ _Avoid_: preview, confirmation
 A value in a Recipe Import's proposal that the import input didn't state, so the model supplied it, such as nutrition, a time, or a converted quantity.
 _Avoid_: guess, suggestion
 
+**Original**:
+The image or PDF a recipe was imported from, kept with the recipe so a cook can check it later with "View original". Pasted text, text files and web pages leave no Original.
+_Avoid_: attachment, scan, source
+
 **Source**:
 Where a recipe came from: a named publication or site (e.g. "Mob Kitchen"), optionally with a link or a detail such as a page number.
 _Avoid_: origin, input

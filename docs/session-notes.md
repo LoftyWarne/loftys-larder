@@ -29,14 +29,14 @@ Where the next session picks up, and the notes that work in flight needs across 
     4. FEAT-87, the Recipe Import set, once FEAT-85 has a few weeks of real corrections to choose inputs from.
 - **Waiting on you.** Most of these come from the 152 entries cleared on 2026-11-22, so "since 2026-11-22 or earlier" means git history has the older entry.
   - **Decide:**
-    - Is it right that deleting a user drops their `meal_plan_slot_diners` links, while the slot and its guest count stay? The FK cascades because a composite primary key can't `set null`. Not yet confirmed against DEC-29. Since 2026-06-29, blocks nothing.
-    - FEAT-83: "Pending sync" never showed on a Staple line ticked offline in the browser, though the tick queued and drained. Ordinary lines probably do the same, and no e2e test runs one offline. Investigate it, or leave it? Since 2026-12-10, blocks nothing.
-    - FEAT-83: a list cached before FEAT-83 shows its ingredient lines but not its Staples until the next read online, and an installed PWA on the old bundle can't read the new response until it updates. Accept it? It clears itself once every device has updated. Since 2026-12-10, blocks nothing.
-    - FEAT-81: a settled past storage slot always shows the storage mark, even for Pantry food. The picker's mark is a ❄ text character in a native `<select>`. The editor's live "short by" is an estimate, and can differ from what the server reserves when another plan reserves at once. Accept all three? Since 2026-11-22 or earlier, blocks nothing.
-    - FEAT-80: the ingredient form's Staple field shows wherever the form does (the recipe editor's inline create, Import Review) and is hidden only in the storage add sheet. Accept it? Since 2026-11-22 or earlier, blocks nothing.
-    - FEAT-73: a dish whose recipe has no method still gets a cook link. Changing that needs a field on the slot item. Change it? Since 2026-11-22 or earlier, blocks nothing.
-    - FEAT-66: the recipe page shows the stored model id as it is (`claude-opus-5-5`). Give it a friendly name? Since 2026-11-22 or earlier, blocks nothing.
-    - FEAT-83 had no independent review: its one review round ran in the session that wrote it. Run `/feat-review 83` on its commit, or let it stand? Since 2026-12-10, blocks nothing.
+    - **A tick made offline is lost if the app closes or reloads before it reconnects.** Found on 2026-12-23 while looking into why "Pending sync" never shows. TanStack Query pauses the save while offline instead of failing it, so `onError` never puts it in the IndexedDB queue, for ordinary lines and Staples alike. Proposed fix: `networkMode: 'always'` on `useOptimisticCheckToggle`'s mutation, behind a failing test and an offline e2e. Go ahead? Since 2026-12-10, blocks nothing.
+    - FEAT-83's independent review (2026-12-23, commit 1540d97): no blockers, five suggestions. Fix them?
+      1. A Staple ticked while in stock, then set to low or out, shows as already bought. Clear its ticks in `ingredients.setStapleState`. Doing so for ticks that stored a replaced state changes FEAT-80 reading 5.
+      2. `toggleChecked` doesn't return a Staple's state, so the chip can be wrong when someone else changed it first. Return it and apply it in `onSettled`.
+      3. `line-contributors.tsx`: `text-muted-foreground/80` is below AA contrast in the light theme. Drop the `/80`, and open a disclosure in the axe scan.
+      4. Backend tests miss a needed Staple's `contributingSlots` and `isOptional`, and a needed Staple on a past plan.
+      5. No test covers how a Staple line prints.
+      Since 2026-12-23, blocks nothing.
   - **Try, with the real model:**
     - FEAT-74, reading 1: a 14-day Plan Proposal call has been timed only against the 14-recipe dev library, not the household's. If it doesn't fit one request, concern #22's background-work trigger fires and DEC-117 is amended. Since 2026-11-22 or earlier, blocks nothing.
     - FEAT-66, gate steps 1–3, with the real `anthropic` adapter. Step 2 is the three-recipe consistency check that FEAT-86 compares its numbers with. Since 2026-11-22 or earlier, blocks FEAT-86.
@@ -47,6 +47,3 @@ Where the next session picks up, and the notes that work in flight needs across 
     - Manual verification: FEAT-59 (1–2), FEAT-61 (5, phone layout), FEAT-62 (1–5), FEAT-64 (1–4, including choosing a `.md` in iOS Files), FEAT-65 (1–6), FEAT-66 (1–6), FEAT-71 (1), FEAT-72, FEAT-73 (1–3, including Wake Lock in the iOS home-screen PWA), FEAT-75 (1–2), FEAT-76 (1), FEAT-77 (1). Since 2026-11-22 or earlier, blocks nothing.
     - On a real phone: sign-in by code in the installed iOS PWA with a real Resend email (DEC-114), the code field with iOS and Android autofill, and cook mode swipe. Since 2026-11-22 or earlier, blocks nothing.
     - Rehearse the three drills in `OPERATIONS.md` (restore A from a Fly snapshot, restore B from the R2 dump, and a rollback) and log each in its rehearsal log, which is empty: FEAT-51 shipped without them. First insert the canary row (§Canary row), a write to production. Restore A forks the production cluster. The rollback uses `flyctl releases rollback`, which current flyctl may not have: if so, redeploy an earlier image and fix the runbook. Since 2026-06-22, blocks nothing.
-  - **Say yes, and any session can do it:**
-    - README doesn't mention Storage (FEAT-78 to FEAT-81). Since 2026-11-22, blocks nothing.
-    - `CONTEXT.md` has no entry for "Original" (DEC-107). Since 2026-10-04, blocks nothing.

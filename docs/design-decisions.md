@@ -334,6 +334,7 @@ Decisions are numbered sequentially (`DEC-01` …) and grouped by category. A su
 - **Revisit when:** Data-protection requirements change such that right-to-erasure must include authored content.
 - **Cross-refs:** FEAT-35; non-goal: "Cascade delete on user account removal".
 - **Amended (2026-10-03) by DEC-107.** After the transaction commits, account deletion also deletes the Cloudinary images of the user's import drafts, best effort. Originals already linked to a saved recipe are household data and stay.
+- **Amended (2026-12-23).** Deleting a user also removes them from `meal_plan_slot_diners`, through that table's cascade. The user confirmed it: the plan, its slots, dishes, portions and guest counts all stay, which is what this decision protects. The one visible effect is that a slot's headcount, computed from its diners and guests, falls by one in past plans as well as future ones.
 
 ### DEC-30 — Lazy-create `shopping_list_items` on first GET
 

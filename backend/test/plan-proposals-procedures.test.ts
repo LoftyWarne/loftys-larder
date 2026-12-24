@@ -65,6 +65,7 @@ import type { ModelRateLimitVerdict } from '../src/plugins/rate-limit.ts';
 import type { AppContext } from '../src/trpc/context.ts';
 import { appRouter } from '../src/trpc/router.ts';
 import { contextDeps } from './helpers/context-deps.ts';
+import { usageRows, withoutUsageTable } from './helpers/model-usage.ts';
 import {
   startTestDb,
   stopTestDb,
@@ -1151,6 +1152,54 @@ describe('plan proposal procedures', () => {
         cause: { code: 'MEAL_PLAN_TRY_AGAIN', reason: 'client_closed' },
       });
       expect(await planCount()).toBe(before);
+    });
+  });
+
+  describe('usage rows', () => {
+    it('saves a row for a proposal and for a refusal', async () => {
+      await seedRecipe({ name: 'Grandmas Secret Stew' });
+      await caller().planProposals.propose(input({ brief: 'Secret spinach' }));
+      await expect(
+        caller().planProposals.propose(
+          input({ brief: FAKE_PLANNER_MARKERS.refused }),
+        ),
+      ).rejects.toBeDefined();
+      const rows = await usageRows(db);
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toMatchObject({
+        kind: 'call',
+        feature: 'meal-plan',
+        outcome: 'proposed',
+        details: { slotCount: 6, libraryCount: 1 },
+      });
+      expect(rows[1]?.outcome).toBe('MEAL_PLAN_NOT_PROPOSED');
+      expect(JSON.stringify(rows)).not.toMatch(/secret/i);
+    });
+
+    it('records the model that answered, and names the one asked for', async () => {
+      await seedRecipe({ name: 'Lentil Soup' });
+      const fake = createFakeMealPlanner();
+      const planner: MealPlanner = {
+        ...fake,
+        propose: async (request, signal) => ({
+          ...(await fake.propose(request, signal)),
+          usage: { model: 'fallback-model', inputTokens: 1, outputTokens: 1 },
+        }),
+      };
+      await caller({ planner }).planProposals.propose(input());
+      const [row] = await usageRows(db);
+      expect(row).toMatchObject({
+        model: 'fallback-model',
+        details: { requestedModel: 'fake' },
+      });
+    });
+
+    it('proposes as usual when the row cannot be saved', async () => {
+      await seedRecipe({ name: 'Lentil Soup' });
+      const result = await withoutUsageTable(db, () =>
+        caller().planProposals.propose(input()),
+      );
+      expect(result.slots.length).toBeGreaterThan(0);
     });
   });
 

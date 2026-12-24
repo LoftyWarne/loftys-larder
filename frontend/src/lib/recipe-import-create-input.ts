@@ -21,6 +21,7 @@ export function buildCreateRecipeFromImportInput(
     const quantity = parseQuantityToDecimal(line.quantity);
     if (quantity === null) throw new Error('quantity invalid after validation');
     return {
+      key: line.key,
       ingredient: lineIngredient(line),
       quantity,
       prepTypeId: line.prepTypeId,
@@ -66,6 +67,7 @@ export function buildCreateRecipeFromImportInput(
     steps: sections.method.map((step) => {
       const seen = new Set<string>();
       return {
+        key: step.key,
         instruction: step.instruction.trim(),
         safetyNote: toNote(step.safetyNote),
         tip: toNote(step.tip),

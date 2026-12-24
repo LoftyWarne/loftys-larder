@@ -36,6 +36,7 @@ import type { AppContext } from '../src/trpc/context.ts';
 import { appRouter } from '../src/trpc/router.ts';
 import { contextDeps } from './helpers/context-deps.ts';
 import { ingredientLines } from './helpers/shopping-lines.ts';
+import { usageRows, withoutUsageTable } from './helpers/model-usage.ts';
 import {
   startTestDb,
   stopTestDb,
@@ -603,6 +604,35 @@ describe('plan apply and review procedures', () => {
         ),
       ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
       expect(await planCount()).toBe(0);
+    });
+
+    it('saves one row with the slot count and the review’s counts', async () => {
+      const reviewCounts = {
+        suggested: 4,
+        swapped: 1,
+        discarded: 2,
+        suggestedAgain: 0,
+        anotherGo: 1,
+      };
+      await caller().plans.createWithSlots(input({ reviewCounts }));
+      const rows = await usageRows(db);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        kind: 'event',
+        feature: 'meal-plan',
+        outcome: 'applied',
+        adapter: null,
+        model: null,
+        requestId: 'rid-test',
+      });
+      expect(rows[0]?.details).toEqual({ slotCount: 6, ...reviewCounts });
+    });
+
+    it('creates the plan as usual when the row cannot be saved', async () => {
+      await withoutUsageTable(db, () =>
+        caller().plans.createWithSlots(input()),
+      );
+      expect(await planCount()).toBe(1);
     });
 
     it('logs the review’s counts as metadata only, with the request id', async () => {

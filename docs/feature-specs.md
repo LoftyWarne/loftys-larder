@@ -3703,7 +3703,7 @@ Steps 1 and 2 moved out with the eval runner (kick-off, 2026-10-04), and are now
   - Discarded slots are empty, keeping their attendance. Then the planner opens on the new plan
 - Apply checks the dates and every recipe's pickability again. A conflict since step 1 is refused with plan creation's error, and the review stays open
 - Applied meals carry no AI label. Reasons and the summary aren't stored
-- **Apply's log:** Apply's input carries optional counts from the review: slots suggested, swapped, discarded and suggested again, and how many times "Another go" was used. The server checks they're non-negative integers and logs them through the shared usage logger (feature `meal-plan`, as FEAT-74 shipped it, with `reqId`). It never stores them, acts on them, or logs recipe names. They let DEC-117's first revisit trigger be seen
+- **Apply's log:** Apply's input carries optional counts from the review: slots suggested, swapped, discarded and suggested again, and how many times "Another go" was used. The server checks they're non-negative integers and logs them through the shared usage logger (feature `meal-plan`, as FEAT-74 shipped it, with `reqId`). It never stores them, acts on them, or logs recipe names. They let DEC-117's first revisit trigger be seen. *Amended by DEC-119 (FEAT-85): the counts are also stored, as a `model_usage` row, and swaps and discards count only where a meal was suggested*
 - Leaving the wizard, or reloading, before Apply creates nothing and loses the proposal. Leaving with a proposal on screen asks first
 - The wizard and Plan Review work at phone width in both themes, and pass the axe scan
 
@@ -4336,7 +4336,7 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 
 **Estimate:** about half of FEAT-84, which was scoped and built in one day (2026-12-10). **Depends on:** nothing unbuilt. **Enables:** FEAT-87, whose import inputs can be chosen from what cooks really correct.
 
-**Status:** Not built.
+**Status:** Shipped 2026-12-24.
 
 **Files:**
 - `backend/src/db/schema/model-usage.ts` (new), `backend/src/db/schema/index.ts` and a migration: the `model_usage` table. Kick-off confirms the columns
@@ -4670,7 +4670,7 @@ Every model feature follows the rules in DEC-110 and is built the same way (DEC-
 - **Its own seam.** One narrow, domain-level interface per feature (`RecipeReader`, `RecipeScorer`), never a shared "AI service". It has an adapter per provider and a `fake` adapter for tests and e2e.
 - **Config.** `<FEATURE>_ADAPTER` and `<FEATURE>_MODEL` in `config.ts`, validated by Zod. Config refuses `fake` in production. Where the provider has an effort setting, `<FEATURE>_EFFORT` too, since a level means different things on different models.
 - **Rules outside the seam.** Input preparation happens before the seam, and the feature's normaliser runs after it, on every adapter's output (schema, plain text, household references). Adapters only call the model.
-- **Logging.** Through one shared helper that takes a `feature` field and logs metadata only: `reqId`, feature, adapter, model, tokens, latency, outcome. No prompt or model text in logs or Sentry (DEC-104).
+- **Logging.** Through one shared helper that takes a `feature` field and logs metadata only: `reqId`, feature, adapter, model, tokens, latency, outcome. The same helper saves each line as a `model_usage` row with an estimated cost (DEC-119), so every call to it is awaited, outside any transaction. A new model goes in its price table, `prices.ts`. No prompt or model text in logs, rows or Sentry (DEC-104).
 - **Evals.** One eval runner that takes any feature's inputs and any adapter. Each feature brings its own inputs. The runner arrives with FEAT-82 and the Plan Proposal set. FEAT-86 adds Health Score's, and FEAT-87 Recipe Import's.
 - **Data flow.** The feature's DEC names any new data it sends to a provider.
 - **Shared code is helpers, not seams:** the provider client setup, provider error sorting, the logging helper, plain-text stripping and the structured-output schema helper (all in `backend/src/lib/model-features/`), and the eval runner.

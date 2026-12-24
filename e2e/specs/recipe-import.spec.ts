@@ -32,6 +32,20 @@ async function importPastedRecipe(
   ).toBeVisible();
 }
 
+// The usage rows behind an import: its call, then what the cook did with it.
+async function importUsage(): Promise<
+  { outcome: string; details: Record<string, unknown> }[]
+> {
+  const { rows } = await getPool().query<{
+    outcome: string;
+    details: Record<string, unknown>;
+  }>(
+    `select outcome, details from model_usage
+     where feature = 'recipe-import' order by id`,
+  );
+  return rows;
+}
+
 test.describe('recipe import from pasted text', () => {
   test.beforeEach(async () => {
     await resetHouseholdData();
@@ -87,6 +101,49 @@ test.describe('recipe import from pasted text', () => {
     await expect(
       page.getByRole('region', { name: 'Imports in progress' }),
     ).toHaveCount(0);
+
+    const [read, created] = await importUsage();
+    expect(read?.outcome).toBe('draft');
+    expect(created).toMatchObject({
+      outcome: 'created',
+      details: {
+        draftId: read?.details.draftId,
+        inputKind: 'text',
+        corrections: {
+          fieldsChanged: [],
+          fieldsFilled: [],
+          ingredients: { proposed: 2, changed: 1, changedQuantity: 1 },
+          steps: { proposed: 1, changed: 0 },
+        },
+      },
+    });
+  });
+
+  test('an import created untouched records no corrections', async ({
+    page,
+  }) => {
+    await importPastedRecipe(page);
+    await page.getByRole('button', { name: 'Create recipe' }).click();
+    await expect(page).toHaveURL(/\/recipes\/\d+$/);
+
+    const [, created] = await importUsage();
+    expect(created?.details.corrections).toEqual({
+      fieldsChanged: [],
+      fieldsFilled: [],
+      ingredients: {
+        proposed: 2,
+        added: 0,
+        removed: 0,
+        changed: 0,
+        changedIngredient: 0,
+        changedQuantity: 0,
+        changedPrep: 0,
+        changedOptional: 0,
+      },
+      steps: { proposed: 1, added: 0, removed: 0, changed: 0 },
+      newIngredientsChanged: 0,
+      tags: { added: 0, removed: 0 },
+    });
   });
 
   test('resumes after a reload with corrections kept', async ({ page }) => {
@@ -132,6 +189,10 @@ test.describe('recipe import from pasted text', () => {
          (select count(*) from recipe_drafts where kind = 'import')::int as drafts`,
     );
     expect(rows[0]).toEqual({ recipes: 0, proposed: 0, drafts: 0 });
+    expect((await importUsage()).map((row) => row.outcome)).toEqual([
+      'draft',
+      'discarded',
+    ]);
   });
 
   test('an import in progress stays off the new-recipe form', async ({

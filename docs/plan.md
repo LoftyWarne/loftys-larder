@@ -244,6 +244,8 @@ Standard timestamps (`createdAt`, `updatedAt`) on all domain tables; `updatedAt`
 
 **`shopping_list_items`** — composite PK `(plan_id, ingredient_id)`, `is_checked boolean DEFAULT false`. Created lazily on first GET of a plan's shopping list — most plans never reach the shopping stage (drafts, cancelled trips), so lazy creation avoids polluting the table with rows that will never be read.
 
+**`model_usage`** — `id int PK`, `household_id FK`, `kind enum('call','event')`, `feature text`, `outcome text`, `adapter text NULL`, `model text NULL`, `input_tokens int NULL`, `output_tokens int NULL`, `estimated_usd numeric(10,6) NULL`, `latency_ms int NULL`, `request_id text`, `details jsonb`, `created_at timestamptz NOT NULL DEFAULT now()`. One row per model call, and one for each import saved or discarded and each Plan Proposal applied (DEC-119). CHECKs: the token counts come together and are never negative; a cost needs tokens; a call has an adapter, a model and a latency; an event has no tokens, cost or latency. Metadata only, with no user, so account deletion leaves it alone. Rows never change and are kept for good. `OPERATIONS.md` § Model usage has the queries.
+
 FK columns supporting tombstoning use `ON DELETE SET NULL`. All other FKs use `ON DELETE RESTRICT` unless noted.
 
 ---

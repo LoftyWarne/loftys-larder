@@ -47,8 +47,11 @@ import {
   type ImportUploadDetails,
 } from '../../lib/cloudinary.ts';
 import {
+  logModelFeatureEvent,
   logModelUsage,
+  type ModelFeatureEventDetails,
   type ModelUsageDetails,
+  type UsageLogDeps,
 } from '../../lib/model-features/usage-log.ts';
 import {
   LinkNotAllowedError,
@@ -67,6 +70,7 @@ import {
   readPageText,
 } from '../../lib/recipe-import/page-content.ts';
 import { findPageSourceLink } from '../../lib/recipe-import/page-source-link.ts';
+import { compareReview } from '../../lib/recipe-import/review-changes.ts';
 import {
   RecipeReaderRequestError,
   RecipeReaderTimeoutError,
@@ -148,13 +152,14 @@ export const recipeImportsRouter = router({
           outcome: string,
           usage: RecipeReaderUsage | null,
           details: ModelUsageDetails = {},
-        ) => {
+        ): Promise<void> =>
           logModelUsage(
-            ctx.log,
+            ctx,
             {
               feature: FEATURE,
               adapter: reader.adapter,
               model: usage?.model ?? reader.model,
+              requestedModel: reader.model,
               inputTokens: usage?.inputTokens ?? null,
               outputTokens: usage?.outputTokens ?? null,
               latencyMs: Math.round(performance.now() - startedAt),
@@ -167,7 +172,6 @@ export const recipeImportsRouter = router({
               ...details,
             },
           );
-        };
 
         let readerInput: RecipeReaderInput;
         // What the draft keeps of the input (DEC-108).
@@ -180,7 +184,9 @@ export const recipeImportsRouter = router({
           sourceUrl = input.input.url;
           const link = checkImportLink(input.input.url);
           if (!link.ok) {
-            logUsage('IMPORT_LINK_NOT_ALLOWED', null, { reason: link.reason });
+            await logUsage('IMPORT_LINK_NOT_ALLOWED', null, {
+              reason: link.reason,
+            });
             throw linkNotAllowed();
           }
           // The host only: a link's path and query are the cook's.
@@ -191,17 +197,17 @@ export const recipeImportsRouter = router({
           } catch (error) {
             if (importSignal.aborted) {
               const reason = abortReason();
-              logUsage('IMPORT_TRY_AGAIN', null, { reason });
+              await logUsage('IMPORT_TRY_AGAIN', null, { reason });
               throw tryAgain(reason);
             }
             if (error instanceof LinkNotAllowedError) {
-              logUsage('IMPORT_LINK_NOT_ALLOWED', null, {
+              await logUsage('IMPORT_LINK_NOT_ALLOWED', null, {
                 reason: error.reason,
               });
               throw linkNotAllowed();
             }
             if (error instanceof PageUnreadableError) {
-              logUsage('IMPORT_LINK_UNREADABLE', null, {
+              await logUsage('IMPORT_LINK_UNREADABLE', null, {
                 reason: error.reason,
                 pageStatus: error.status,
               });
@@ -261,7 +267,10 @@ export const recipeImportsRouter = router({
             upload = await lookUpPdf(publicId, lookupSignal);
           } catch {
             const reason = lookupSignal.aborted ? abortReason() : 'unavailable';
-            logUsage('IMPORT_TRY_AGAIN', null, { reason, pdfLookup: true });
+            await logUsage('IMPORT_TRY_AGAIN', null, {
+              reason,
+              pdfLookup: true,
+            });
             throw tryAgain(reason);
           }
           inputDetails = {
@@ -269,7 +278,7 @@ export const recipeImportsRouter = router({
           };
           const refusal = refusePdf(upload);
           if (upload === null || refusal !== null) {
-            logUsage('upload_refused', null, {
+            await logUsage('upload_refused', null, {
               reason: refusal,
               ...(upload === null ? {} : { pdfBytes: upload.bytes }),
             });
@@ -279,7 +288,7 @@ export const recipeImportsRouter = router({
             });
           }
           if (upload.pages === null) {
-            logUsage('IMPORT_TRY_AGAIN', null, {
+            await logUsage('IMPORT_TRY_AGAIN', null, {
               reason: 'unavailable',
               pdfLookup: true,
             });
@@ -292,7 +301,7 @@ export const recipeImportsRouter = router({
             pdfBytes: upload.bytes,
           };
           if (pageCount > RECIPE_IMPORT_PDF_PAGES_MAX) {
-            logUsage('IMPORT_DOCUMENT_TOO_LONG', null);
+            await logUsage('IMPORT_DOCUMENT_TOO_LONG', null);
             throw domainError(
               'BAD_REQUEST',
               'IMPORT_DOCUMENT_TOO_LONG',
@@ -322,11 +331,11 @@ export const recipeImportsRouter = router({
         } catch (error) {
           if (error instanceof RecipeReaderTimeoutError) {
             const reason = abortReason();
-            logUsage('IMPORT_TRY_AGAIN', null, { reason });
+            await logUsage('IMPORT_TRY_AGAIN', null, { reason });
             throw tryAgain(reason);
           }
           if (error instanceof RecipeReaderUnavailableError) {
-            logUsage('IMPORT_TRY_AGAIN', null, {
+            await logUsage('IMPORT_TRY_AGAIN', null, {
               reason: 'unavailable',
               providerStatus: error.status,
             });
@@ -336,7 +345,7 @@ export const recipeImportsRouter = router({
           // the provider's reason is kept for whoever fixes it. It reaches
           // Sentry with the domain code only.
           if (error instanceof RecipeReaderRequestError) {
-            logUsage('IMPORT_REQUEST_REJECTED', null, {
+            await logUsage('IMPORT_REQUEST_REJECTED', null, {
               providerStatus: error.status,
               providerErrorType: error.providerErrorType,
               providerMessage: error.providerMessage,
@@ -353,7 +362,7 @@ export const recipeImportsRouter = router({
 
         const { outcome, usage } = reading;
         if (outcome.kind === 'not_a_recipe') {
-          logUsage('IMPORT_NOT_A_RECIPE', usage);
+          await logUsage('IMPORT_NOT_A_RECIPE', usage);
           throw new TRPCError({
             code: 'UNPROCESSABLE_CONTENT',
             message: 'That doesn’t look like a recipe',
@@ -366,16 +375,18 @@ export const recipeImportsRouter = router({
           // A second "several" after a pick, or fewer than two usable names,
           // leaves nothing to choose from.
           if (pick !== null || names.length < 2) {
-            logUsage('IMPORT_TRY_AGAIN', usage, { reason: 'invalid_proposal' });
+            await logUsage('IMPORT_TRY_AGAIN', usage, {
+              reason: 'invalid_proposal',
+            });
             throw tryAgain('invalid_proposal');
           }
-          logUsage('several', usage, { severalCount: names.length });
+          await logUsage('several', usage, { severalCount: names.length });
           return { kind: 'several', names };
         }
 
         const normalised = normaliseProposal(outcome.candidate, household);
         if (!normalised.ok) {
-          logUsage('IMPORT_TRY_AGAIN', usage, {
+          await logUsage('IMPORT_TRY_AGAIN', usage, {
             reason: 'invalid_proposal',
             invalidPaths: normalised.issues.join(','),
           });
@@ -410,7 +421,8 @@ export const recipeImportsRouter = router({
             message: 'Insert returned no row',
           });
         }
-        logUsage('draft', usage);
+        // The draft's id ties a saved or discarded import to this call.
+        await logUsage('draft', usage, { draftId: row.id });
         return { kind: 'draft', draftId: row.id };
       },
     ),
@@ -481,6 +493,15 @@ export const recipeImportsRouter = router({
           and(eq(recipeDrafts.id, input.draftId), ownImportDrafts(ctx.user.id)),
         )
         .returning({ draftData: recipeDrafts.draftData });
+      const discarded = deleted[0];
+      if (discarded) {
+        await logImportEvent(
+          ctx,
+          'discarded',
+          input.draftId,
+          discarded.draftData,
+        );
+      }
       await destroyImportUploads(
         ctx,
         deleted.flatMap((row) =>
@@ -491,8 +512,10 @@ export const recipeImportsRouter = router({
     }),
 
   // Writes the reviewed recipe and everything new it needs in one
-  // transaction, then the import is gone (DEC-108). The server never reads
-  // the draft's fields: the client sends what the cook reviewed.
+  // transaction, then the import is gone (DEC-108). The client sends
+  // what the cook reviewed. From the draft's fields the server reads only its
+  // own proposal, to keep Originals and count corrections, never the ones the
+  // editor owns.
   createRecipe: protectedProcedure
     .input(createRecipeFromImportInputSchema)
     .output(createRecipeFromImportResultSchema)
@@ -542,7 +565,7 @@ export const recipeImportsRouter = router({
       );
 
       const withTransaction = makeWithTransaction(ctx.db);
-      const recipeId = await withTransaction(async (tx) => {
+      const { recipeId, draftData } = await withTransaction(async (tx) => {
         // Claimed first: a second "Create recipe" for the same import
         // waits on this row, finds it gone and rolls back.
         const claimed = await tx
@@ -615,12 +638,38 @@ export const recipeImportsRouter = router({
             })),
           );
         }
-        return id;
+        return { recipeId: id, draftData: claimedDraft.draftData };
       });
 
+      const proposal = readProposal(draftData);
+      await logImportEvent(ctx, 'created', input.draftId, draftData, {
+        recipeId,
+        ...(proposal && { corrections: compareReview(proposal, input) }),
+      });
       return { recipeId };
     }),
 });
+
+// What the cook did with an import, once it's committed: only the request
+// that deleted the draft gets here, so each import has one event at most.
+function logImportEvent(
+  deps: UsageLogDeps,
+  event: 'created' | 'discarded',
+  draftId: number,
+  draftData: unknown,
+  details: ModelFeatureEventDetails = {},
+): Promise<void> {
+  const reader = readProposal(draftData)?.reader;
+  return logModelFeatureEvent(
+    deps,
+    { feature: FEATURE, event, ...reader },
+    {
+      draftId,
+      inputKind: importStoredInput(draftData)?.kind ?? null,
+      ...details,
+    },
+  );
+}
 
 function ownImportDrafts(userId: string) {
   return and(eq(recipeDrafts.userId, userId), eq(recipeDrafts.kind, 'import'));

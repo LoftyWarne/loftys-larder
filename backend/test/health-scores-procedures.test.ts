@@ -47,6 +47,7 @@ import type { AppContext } from '../src/trpc/context.ts';
 import { HEALTH_SCORE_TIMEOUT_MS } from '../src/trpc/procedures/health-scores.ts';
 import { appRouter } from '../src/trpc/router.ts';
 import { contextDeps } from './helpers/context-deps.ts';
+import { usageRows, withoutUsageTable } from './helpers/model-usage.ts';
 import {
   startTestDb,
   stopTestDb,
@@ -542,6 +543,11 @@ describe('health score procedures', () => {
         }),
       }).healthScores.score({ recipeId: id, rescore: false });
       expect((await scoreRow(id))?.model).toBe('fallback-model');
+      const [row] = await usageRows(db);
+      expect(row).toMatchObject({
+        model: 'fallback-model',
+        details: { requestedModel: 'stub' },
+      });
     });
 
     it('strips markdown before writing', async () => {
@@ -908,6 +914,38 @@ describe('health score procedures', () => {
           rescore: false,
         }),
       ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    });
+
+    it('saves a row for a score and for a refusal', async () => {
+      const id = await seedRecipe({ name: 'Lentil Soup' });
+      const refusedId = await seedRecipe({
+        name: `Secret Soup ${FAKE_SCORER_MARKERS.refused}`,
+      });
+      await caller().healthScores.score({ recipeId: id, rescore: false });
+      await expect(
+        caller().healthScores.score({ recipeId: refusedId, rescore: false }),
+      ).rejects.toBeDefined();
+
+      const rows = await usageRows(db);
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toMatchObject({
+        kind: 'call',
+        feature: 'health-score',
+        outcome: 'scored',
+        adapter: 'fake',
+        details: { recipeId: id, recipeKind: 'standalone' },
+      });
+      expect(rows[1]?.outcome).toBe('HEALTH_SCORE_NOT_SCORED');
+      expect(JSON.stringify(rows)).not.toMatch(/Secret|Lentil/);
+    });
+
+    it('scores as usual when the row cannot be saved', async () => {
+      const id = await seedRecipe({ name: 'Lentil Soup' });
+      const result = await withoutUsageTable(db, () =>
+        caller().healthScores.score({ recipeId: id, rescore: false }),
+      );
+      expect(result.outcome).toBe('scored');
+      expect(await usageRows(db)).toHaveLength(0);
     });
 
     it('logs metadata only, with the request id', async () => {

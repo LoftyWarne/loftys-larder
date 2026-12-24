@@ -139,10 +139,10 @@ export const planProposalsRouter = router({
         baseOf,
       });
       if (!proposal) {
-        logUsage('MEAL_PLAN_TRY_AGAIN', { reason: 'invalid_result' });
+        await logUsage('MEAL_PLAN_TRY_AGAIN', { reason: 'invalid_result' });
         throw tryAgain('invalid_result');
       }
-      logUsage('proposed', { dropped: proposal.dropped });
+      await logUsage('proposed', { dropped: proposal.dropped });
       return await withDishDetails(ctx.db, proposal);
     }),
 
@@ -207,10 +207,10 @@ export const planProposalsRouter = router({
         taken: storageTakenExcept(target, input.current, baseOf),
       });
       if (!slot) {
-        logUsage('MEAL_PLAN_TRY_AGAIN', { reason: 'invalid_result' });
+        await logUsage('MEAL_PLAN_TRY_AGAIN', { reason: 'invalid_result' });
         throw tryAgain('invalid_result');
       }
-      logUsage('proposed');
+      await logUsage('proposed');
       const detailed = await withDishDetails(ctx.db, {
         slots: [slot],
         summary: '',
@@ -335,7 +335,7 @@ function inputDetails(
   };
 }
 
-type LogUsage = (outcome: string, details?: ModelUsageDetails) => void;
+type LogUsage = (outcome: string, details?: ModelUsageDetails) => Promise<void>;
 
 // Calls the planner under the time limit, logging and mapping its failures.
 // Returns the candidate, and a logger for the caller's own outcome.
@@ -353,13 +353,14 @@ async function callPlanner(
   const planSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const startedAt = performance.now();
   let usage: MealPlannerUsage | null = null;
-  const logUsage: LogUsage = (outcome, details = {}) => {
+  const logUsage: LogUsage = (outcome, details = {}) =>
     logModelUsage(
-      ctx.log,
+      ctx,
       {
         feature: MEAL_PLAN_FEATURE,
         adapter: planner.adapter,
         model: usage?.model ?? planner.model,
+        requestedModel: planner.model,
         inputTokens: usage?.inputTokens ?? null,
         outputTokens: usage?.outputTokens ?? null,
         latencyMs: Math.round(performance.now() - startedAt),
@@ -367,7 +368,6 @@ async function callPlanner(
       },
       { ...baseDetails, ...details },
     );
-  };
 
   let planning: MealPlanning;
   try {
@@ -377,11 +377,11 @@ async function callPlanner(
       // The cook's connection closing aborts the same signal as the time
       // limit, and isn't a server fault.
       const reason = signal?.aborted ? 'client_closed' : 'timeout';
-      logUsage('MEAL_PLAN_TRY_AGAIN', { reason });
+      await logUsage('MEAL_PLAN_TRY_AGAIN', { reason });
       throw tryAgain(reason);
     }
     if (error instanceof MealPlannerUnavailableError) {
-      logUsage('MEAL_PLAN_TRY_AGAIN', {
+      await logUsage('MEAL_PLAN_TRY_AGAIN', {
         reason: 'unavailable',
         providerStatus: error.status,
       });
@@ -390,7 +390,7 @@ async function callPlanner(
     // Our request was wrong, so the provider's reason is kept for whoever
     // fixes it. It reaches Sentry with the domain code only.
     if (error instanceof MealPlannerRequestError) {
-      logUsage('MEAL_PLAN_REQUEST_REJECTED', {
+      await logUsage('MEAL_PLAN_REQUEST_REJECTED', {
         providerStatus: error.status,
         providerErrorType: error.providerErrorType,
         providerMessage: error.providerMessage,
@@ -408,7 +408,7 @@ async function callPlanner(
   usage = planning.usage;
   const { outcome } = planning;
   if (outcome.kind === 'refused') {
-    logUsage('MEAL_PLAN_NOT_PROPOSED');
+    await logUsage('MEAL_PLAN_NOT_PROPOSED');
     throw domainError(
       'UNPROCESSABLE_CONTENT',
       'MEAL_PLAN_NOT_PROPOSED',

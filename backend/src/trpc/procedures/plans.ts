@@ -229,10 +229,10 @@ export const plansRouter = router({
         return created.plan;
       });
 
-      // Metadata only, never stored or acted on: lets DEC-117's first
-      // revisit trigger ("cooks discard most of a proposal") be seen.
-      logModelFeatureEvent(
-        ctx.log,
+      // Metadata only: lets DEC-117's first revisit trigger ("cooks discard
+      // most of a proposal") be seen.
+      await logModelFeatureEvent(
+        ctx,
         { feature: MEAL_PLAN_FEATURE, event: 'applied' },
         { slotCount: input.slots.length, ...input.reviewCounts },
       );

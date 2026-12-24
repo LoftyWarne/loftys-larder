@@ -18,23 +18,24 @@ Where the next session picks up, and the notes that work in flight needs across 
 
 ## Pick up here
 
-- **Last done:** recipe previews in the plan wizard (2026-12-13). The last FEAT shipped was FEAT-84, the Storage Review.
+- **Last done:** FEAT-85, usage data for the model features (2026-12-24). Its steps after the deploy are on **Waiting on you**, with a deadline.
 - **In flight:** nothing.
-- **Next:** FEAT-85, usage data for the model features. Start with `/feat-kickoff 85`.
-  - **Deadline:** deploy before 2027-01-19, when Axiom starts to delete the records made since the 2026-12-20 export. If it slips, export them again first.
-  - **After that,** in this order. These are the only other FEATs not built:
+- **Next:** FEAT-82. Start with `/feat-kickoff 82`. The FEATs not built, in this order:
     1. FEAT-82, the eval runner and the Plan Proposal set. It times a 14-day plan against the household's library, the biggest unknown.
     2. FEAT-86, the Health Score set, before FEAT-67 scores existing recipes in bulk: a new scoring model puts every earlier score out of date.
     3. FEAT-67 to FEAT-70, the rest of health scoring.
-    4. FEAT-87, the Recipe Import set, once FEAT-85 has a few weeks of real corrections to choose inputs from.
+    4. FEAT-87, the Recipe Import set, once the `model_usage` table has a few weeks of real corrections to choose inputs from.
 - **Waiting on you.** Most of these come from the 152 entries cleared on 2026-11-22, so "since 2026-11-22 or earlier" means git history has the older entry.
+  - **Before 2027-01-19,** when Axiom starts to delete the records made since the 2026-12-20 export. All for FEAT-85, since 2026-12-24, blocks nothing:
+    - After the deploy, import one real recipe and check that its `model_usage` row has a cost close to the Anthropic console's (manual step 4).
+    - Export the Axiom records from 2026-12-20 up to the table's first row. Then load both exports with a one-off SQL file kept outside this repo, a write to production. It takes only records older than the first live row, and its count and token totals must match the exports. FEAT-85's implementation notes have the rules. An agent can write the SQL from the exports.
+    - Run the queries in `OPERATIONS.md` § Model usage. November and December should both appear (manual step 5).
   - **Decide:**
     - **With no signal, reloading or opening the app shows "Something went wrong!", not the saved shopping list.** Found on 2026-12-23 with a browser probe. The list is cached, but `authedBeforeLoad` calls `getSession`, which throws offline, so FEAT-42's "reload still shows the last-fetched list" doesn't hold. The fix has to choose what a signed-in screen may show when the session can't be checked. Investigate and fix? Since 2026-12-23, blocks nothing.
   - **Try, with the real model:**
     - FEAT-74, reading 1: a 14-day Plan Proposal call has been timed only against the 14-recipe dev library, not the household's. If it doesn't fit one request, concern #22's background-work trigger fires and DEC-117 is amended. Since 2026-11-22 or earlier, blocks nothing.
     - FEAT-66, gate steps 1–3, with the real `anthropic` adapter. Step 2 is the three-recipe consistency check that FEAT-86 compares its numbers with. Since 2026-11-22 or earlier, blocks FEAT-86.
-    - The real `anthropic` adapter hasn't been called for FEAT-63, FEAT-64, FEAT-65 (including an 8-page PDF against the 75 s limit), FEAT-75 to FEAT-77, or FEAT-81 (step 3). The rule is one real call before a feature's first deploy, and these are all deployed. Since 2026-11-22 or earlier, blocks nothing.
-    - FEAT-60 to FEAT-62 had one real image import after the 2026-10-04 schema fix. A run in production is still owed. Since 2026-11-22 or earlier, blocks nothing.
+    - The real `anthropic` adapter hasn't been called for FEAT-63, FEAT-64, FEAT-65 (including an 8-page PDF against the 75 s limit), or FEAT-81 (step 3). The rule is one real call before a feature's first deploy, and these are all deployed. Since 2026-11-22 or earlier, blocks nothing.
   - **Check by hand.** This list is the only record that these checks are owed:
     - Gate checks: FEAT-78 to FEAT-81, and FEAT-83 steps 1 and 3 (an in-stock Staple inline with its amount and muted chip; the printed list. Step 2 is covered by e2e). Since 2026-11-22 or earlier, FEAT-83 since 2026-12-10, blocks nothing.
     - Manual verification: FEAT-59 (1–2), FEAT-61 (5, phone layout), FEAT-62 (1–5), FEAT-64 (1–4, including choosing a `.md` in iOS Files), FEAT-65 (1–6), FEAT-66 (1–6), FEAT-71 (1), FEAT-72, FEAT-73 (1–3, including Wake Lock in the iOS home-screen PWA), FEAT-75 (1–2), FEAT-76 (1), FEAT-77 (1). Since 2026-11-22 or earlier, blocks nothing.

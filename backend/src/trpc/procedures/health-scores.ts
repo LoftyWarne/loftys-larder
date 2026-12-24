@@ -122,13 +122,14 @@ export const healthScoresRouter = router({
           outcome: string,
           usage: RecipeScorerUsage | null,
           details: ModelUsageDetails = {},
-        ) => {
+        ): Promise<void> =>
           logModelUsage(
-            ctx.log,
+            ctx,
             {
               feature: FEATURE,
               adapter: scorer.adapter,
               model: usage?.model ?? scorer.model,
+              requestedModel: scorer.model,
               inputTokens: usage?.inputTokens ?? null,
               outputTokens: usage?.outputTokens ?? null,
               latencyMs: Math.round(performance.now() - startedAt),
@@ -142,7 +143,6 @@ export const healthScoresRouter = router({
               ...details,
             },
           );
-        };
 
         let scoring: RecipeScoring;
         try {
@@ -152,11 +152,11 @@ export const healthScoresRouter = router({
             // The cook's connection closing aborts the same signal as the
             // time limit, and isn't a server fault.
             const reason = signal?.aborted ? 'client_closed' : 'timeout';
-            logUsage('HEALTH_SCORE_TRY_AGAIN', null, { reason });
+            await logUsage('HEALTH_SCORE_TRY_AGAIN', null, { reason });
             throw tryAgain(reason);
           }
           if (error instanceof RecipeScorerUnavailableError) {
-            logUsage('HEALTH_SCORE_TRY_AGAIN', null, {
+            await logUsage('HEALTH_SCORE_TRY_AGAIN', null, {
               reason: 'unavailable',
               providerStatus: error.status,
             });
@@ -165,7 +165,7 @@ export const healthScoresRouter = router({
           // Our request was wrong, so the provider's reason is kept for
           // whoever fixes it. It reaches Sentry with the domain code only.
           if (error instanceof RecipeScorerRequestError) {
-            logUsage('HEALTH_SCORE_REQUEST_REJECTED', null, {
+            await logUsage('HEALTH_SCORE_REQUEST_REJECTED', null, {
               providerStatus: error.status,
               providerErrorType: error.providerErrorType,
               providerMessage: error.providerMessage,
@@ -182,7 +182,7 @@ export const healthScoresRouter = router({
 
         const { outcome, usage } = scoring;
         if (outcome.kind === 'refused') {
-          logUsage('HEALTH_SCORE_NOT_SCORED', usage);
+          await logUsage('HEALTH_SCORE_NOT_SCORED', usage);
           throw domainError(
             'UNPROCESSABLE_CONTENT',
             'HEALTH_SCORE_NOT_SCORED',
@@ -191,7 +191,7 @@ export const healthScoresRouter = router({
         }
         const result = normaliseHealthScore(outcome.candidate);
         if (!result) {
-          logUsage('HEALTH_SCORE_TRY_AGAIN', usage, {
+          await logUsage('HEALTH_SCORE_TRY_AGAIN', usage, {
             reason: 'invalid_result',
           });
           throw tryAgain('invalid_result');
@@ -229,11 +229,11 @@ export const healthScoresRouter = router({
           return row ?? null;
         });
         if (!written) {
-          logUsage('changed', usage);
+          await logUsage('changed', usage);
           const kept = await loadHealthScore(ctx.db, recipeId);
           return { outcome: 'changed', healthScore: kept && toDetail(kept) };
         }
-        logUsage('scored', usage, { score: written.score });
+        await logUsage('scored', usage, { score: written.score });
         return { outcome: 'scored', healthScore: toDetail(written) };
       },
     ),

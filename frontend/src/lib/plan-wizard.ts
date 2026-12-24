@@ -658,16 +658,19 @@ export function figuresInput(
   };
 }
 
+// Swaps and discards count only where there was a suggested meal, so what's
+// left of `suggested` is what the cook kept.
 export function reviewCounts(review: ReviewState): PlanReviewCounts {
   let suggested = 0;
   let swapped = 0;
   let discarded = 0;
   let suggestedAgain = 0;
   for (const slot of review.slots.values()) {
-    if (hasDish(slot.suggestion)) suggested += 1;
+    if (slot.suggestedAgain) suggestedAgain += 1;
+    if (!hasDish(slot.suggestion)) continue;
+    suggested += 1;
     if (slot.status.kind === 'swapped') swapped += 1;
     if (slot.status.kind === 'discarded') discarded += 1;
-    if (slot.suggestedAgain) suggestedAgain += 1;
   }
   return {
     suggested,

@@ -530,6 +530,11 @@ const createNewIngredientSchema = createIngredientInputSchema.extend({
   key: importKeySchema,
 });
 
+// Matches a row or step to the proposal's, only to count what the cook
+// corrected (DEC-119). Optional, because an installed app on an old bundle
+// doesn't send it.
+const rowKeySchema = importKeySchema.optional();
+
 function refKey(ref: { id: number } | { newKey: string }): string {
   return 'id' in ref ? `id:${String(ref.id)}` : `new:${ref.newKey}`;
 }
@@ -545,6 +550,7 @@ export const createRecipeFromImportInputSchema = z
     lines: z
       .array(
         z.object({
+          key: rowKeySchema,
           ingredient: createLineIngredientSchema,
           quantity: recipeQuantitySchema,
           prepTypeId: idSchema.nullable(),
@@ -555,6 +561,7 @@ export const createRecipeFromImportInputSchema = z
     steps: z
       .array(
         z.object({
+          key: rowKeySchema,
           instruction: recipeInstructionSchema,
           safetyNote: recipeStepNoteSchema.nullable(),
           tip: recipeStepNoteSchema.nullable(),

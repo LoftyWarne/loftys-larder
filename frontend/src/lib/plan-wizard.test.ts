@@ -545,6 +545,21 @@ describe('suggesting again for one slot', () => {
     expect(review.dropped).toBe(0);
   });
 
+  it('counts no swap or discard on a slot left without a suggestion', () => {
+    const tueDinner = slotKey(TUE, DINNER.id);
+    const review = startReview(first);
+    const counts = reviewCounts(review);
+    expect(counts).toMatchObject({ suggested: 2, swapped: 0, discarded: 0 });
+    expect(
+      reviewCounts(
+        setReviewStatus(review, tueDinner, { kind: 'swapped', recipe: PASTA }),
+      ),
+    ).toEqual(counts);
+    expect(
+      reviewCounts(setReviewStatus(review, tueDinner, { kind: 'discarded' })),
+    ).toEqual(counts);
+  });
+
   it('counts each slot suggested again once', () => {
     let review = applySlotSuggestion(
       startReview(first),

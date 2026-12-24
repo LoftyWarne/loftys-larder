@@ -69,6 +69,7 @@ async function truncateHouseholdData(): Promise<void> {
   try {
     await client.query(`
       truncate table
+        model_usage,
         stock_reservations,
         stock_items,
         shopping_list_items,

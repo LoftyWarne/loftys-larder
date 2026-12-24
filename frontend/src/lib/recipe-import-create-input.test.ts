@@ -39,12 +39,14 @@ describe('buildCreateRecipeFromImportInput', () => {
     const input = buildCreateRecipeFromImportInput(41, sections());
     expect(input.lines).toEqual([
       {
+        key: 'i1',
         ingredient: { id: 7, unitId: 2 },
         quantity: '30',
         prepTypeId: null,
         isOptional: false,
       },
       {
+        key: 'i2',
         ingredient: { newKey: 'n1' },
         quantity: '2',
         prepTypeId: null,
@@ -76,6 +78,7 @@ describe('buildCreateRecipeFromImportInput', () => {
     expect(input.header.name).toBe('  Pasta for two  ');
     expect(input.lines).toEqual([
       {
+        key: 'i1',
         ingredient: { id: 7, unitId: 2 },
         quantity: '0.5',
         prepTypeId: null,
@@ -101,6 +104,7 @@ describe('buildCreateRecipeFromImportInput', () => {
     const input = buildCreateRecipeFromImportInput(41, sections());
     expect(input.steps).toEqual([
       {
+        key: 's1',
         instruction: 'Warm the oil and season with pepper.',
         safetyNote: null,
         tip: 'Don’t let the oil smoke.',

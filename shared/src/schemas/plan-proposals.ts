@@ -364,8 +364,8 @@ export const applyPlanSlotSchema = withSlotContentRules(
 
 export type ApplyPlanSlot = z.infer<typeof applyPlanSlotSchema>;
 
-// Counts from the review, logged as metadata only and never stored, so
-// "cooks discard most of a proposal" can be seen (DEC-117's revisit trigger).
+// Counts from the review, kept as metadata only (DEC-119), so "cooks discard
+// most of a proposal" can be seen (DEC-117's revisit trigger).
 export const planReviewCountsSchema = z.object({
   suggested: z.number().int().nonnegative(),
   swapped: z.number().int().nonnegative(),

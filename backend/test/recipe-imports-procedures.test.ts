@@ -74,6 +74,7 @@ import {
   RECIPE_IMPORT_TIMEOUT_MS,
 } from '../src/trpc/procedures/recipe-imports.ts';
 import { appRouter } from '../src/trpc/router.ts';
+import { usageRows, withoutUsageTable } from './helpers/model-usage.ts';
 import {
   startTestDb,
   stopTestDb,
@@ -724,6 +725,68 @@ describe('recipe imports procedures', () => {
       expect(output).not.toContain('Secret Stew');
       expect(output).not.toContain('Secret list');
       expect(output).not.toContain('Fake Pepper');
+    });
+
+    it('saves a row for each way a call can end', async () => {
+      const { fetchPage } = failingFetcher(new LinkNotAllowedError('address'));
+      const caller = createCaller(makeContext({ fetchPage }));
+      const draftId = await startImport();
+      const text = (marker: string) => ({
+        input: { kind: 'text' as const, text: marker },
+      });
+      for (const input of [
+        text(FAKE_READER_MARKERS.notARecipe),
+        text(FAKE_READER_MARKERS.timeout),
+        text(FAKE_READER_MARKERS.rejected),
+        { input: { kind: 'link' as const, url: LINK } },
+      ]) {
+        await expect(caller.recipeImports.start(input)).rejects.toBeDefined();
+      }
+
+      const rows = await usageRows(db);
+      expect(
+        rows.map((row) => [row.kind, row.outcome, row.inputTokens]),
+      ).toEqual([
+        ['call', 'draft', 0],
+        ['call', 'IMPORT_NOT_A_RECIPE', 0],
+        ['call', 'IMPORT_TRY_AGAIN', null],
+        ['call', 'IMPORT_REQUEST_REJECTED', null],
+        // Stopped before the model was asked.
+        ['call', 'IMPORT_LINK_NOT_ALLOWED', null],
+      ]);
+      expect(rows[0]?.details).toMatchObject({ draftId, inputKind: 'text' });
+      expect(rows[3]?.details).not.toHaveProperty('providerMessage');
+      expect(rows.every((row) => row.requestId === 'rid-test')).toBe(true);
+    });
+
+    it('records the model that answered, and names the one asked for', async () => {
+      const fake = createFakeRecipeReader();
+      const reader: RecipeReader = {
+        ...fake,
+        read: async (request, signal) => ({
+          ...(await fake.read(request, signal)),
+          usage: { model: 'fallback-model', inputTokens: 1, outputTokens: 1 },
+        }),
+      };
+      await startImport(RECIPE_TEXT, { reader });
+      const [row] = await usageRows(db);
+      expect(row).toMatchObject({
+        model: 'fallback-model',
+        details: { requestedModel: 'fake' },
+      });
+    });
+
+    it('saves no recipe text, link path or file name', async () => {
+      await startImport('Grandmas Secret Stew');
+      const { fetchPage } = pageFetcher(JSON_LD_PAGE);
+      const caller = createCaller(makeContext({ fetchPage }));
+      await caller.recipeImports.start({ input: { kind: 'link', url: LINK } });
+      await caller.recipeImports.start({ input: savedPage() });
+      const rows = await usageRows(db);
+      expect(rows).toHaveLength(3);
+      expect(JSON.stringify(rows)).not.toMatch(
+        /Secret|shakshuka|utm_source|Olive|Pepper/i,
+      );
     });
 
     it('logs why the provider refused a request, and tells the client only the code', async () => {
@@ -1647,6 +1710,24 @@ describe('recipe imports procedures', () => {
       ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     });
 
+    it('records one discard, and none for an import already gone', async () => {
+      const draftId = await startImageImport();
+      const caller = createCaller(makeContext());
+      await caller.recipeImports.discard({ draftId });
+      await caller.recipeImports.discard({ draftId }).catch(() => undefined);
+      const events = (await usageRows(db)).filter(
+        (row) => row.kind === 'event',
+      );
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        feature: 'recipe-import',
+        outcome: 'discarded',
+        adapter: 'fake',
+        model: 'fake',
+        details: { draftId, inputKind: 'images' },
+      });
+    });
+
     it('discards only its own imports, leaving manual drafts alone', async () => {
       const mine = await startImport();
       const theirs = await startImport(RECIPE_TEXT, { userId: OTHER_USER_ID });
@@ -2134,6 +2215,206 @@ describe('recipe imports procedures', () => {
       const rejected = results.find((result) => result.status === 'rejected');
       expect(rejected?.reason).toMatchObject({ code: 'NOT_FOUND' });
       expect(await db.select().from(recipes)).toHaveLength(1);
+    });
+
+    // What the editor sends for a draft nobody touched.
+    async function untouchedInput(
+      draftId: number,
+    ): Promise<CreateRecipeFromImportInput> {
+      const proposal = await storedProposal(draftId);
+      return {
+        draftId,
+        header: { ...proposal.header, nutritionIsEstimated: true },
+        source: proposal.source,
+        newIngredients: proposal.newIngredients.map((ingredient) => ({
+          ...ingredient,
+          categoryId: ingredient.categoryId ?? categoryId,
+          defaultUnitId: ingredient.defaultUnitId ?? unitG,
+        })),
+        lines: proposal.ingredients.map((row) => ({
+          key: row.key,
+          ingredient:
+            'id' in row.ingredient
+              ? { id: row.ingredient.id, unitId: unitMl }
+              : row.ingredient,
+          quantity: String(Number(row.quantity)),
+          prepTypeId: row.prepTypeId,
+          isOptional: row.isOptional,
+        })),
+        steps: proposal.method.map((step) => ({ ...step })),
+        tagNames: proposal.tags,
+      };
+    }
+
+    const NO_CORRECTIONS = {
+      fieldsChanged: [],
+      fieldsFilled: [],
+      ingredients: {
+        proposed: 2,
+        added: 0,
+        removed: 0,
+        changed: 0,
+        changedIngredient: 0,
+        changedQuantity: 0,
+        changedPrep: 0,
+        changedOptional: 0,
+      },
+      steps: { proposed: 1, added: 0, removed: 0, changed: 0 },
+      newIngredientsChanged: 0,
+      tags: { added: 0, removed: 0 },
+    };
+
+    async function eventRows() {
+      return (await usageRows(db)).filter((row) => row.kind === 'event');
+    }
+
+    it('records no corrections for untouched text and link imports', async () => {
+      const textDraft = await startImport();
+      const { fetchPage } = pageFetcher(JSON_LD_PAGE);
+      const linked = await createCaller(
+        makeContext({ fetchPage }),
+      ).recipeImports.start({ input: { kind: 'link', url: LINK } });
+      if (linked.kind !== 'draft') throw new Error('expected a draft');
+
+      const caller = createCaller(makeContext());
+      const ids: number[] = [];
+      for (const draftId of [textDraft, linked.draftId]) {
+        const input = await untouchedInput(draftId);
+        // The second import proposes the ingredient the first one created.
+        if (ids.length > 0) {
+          input.header.name = 'Linked Recipe';
+          await db.execute(
+            sql`update ingredients set name = 'Renamed' where name = 'Fake Pepper'`,
+          );
+        }
+        ids.push((await caller.recipeImports.createRecipe(input)).recipeId);
+      }
+
+      const rows = await eventRows();
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toMatchObject({
+        feature: 'recipe-import',
+        outcome: 'created',
+        adapter: 'fake',
+        model: 'fake',
+        latencyMs: null,
+        requestId: 'rid-test',
+        details: {
+          recipeId: ids[0],
+          draftId: textDraft,
+          inputKind: 'text',
+          corrections: NO_CORRECTIONS,
+        },
+      });
+      expect(rows[1]?.details).toEqual({
+        recipeId: ids[1],
+        draftId: linked.draftId,
+        inputKind: 'link',
+        corrections: NO_CORRECTIONS,
+      });
+    });
+
+    it('records and logs what the cook corrected, as names and counts only', async () => {
+      const lines: string[] = [];
+      const log = pino(
+        { level: 'info' },
+        { write: (line) => lines.push(line) },
+      );
+      const draftId = await startImport('Grandmas Secret Stew');
+      const input = await untouchedInput(draftId);
+      const [oil] = input.lines;
+      if (!oil) throw new Error('expected a row');
+      await createCaller(makeContext({ log })).recipeImports.createRecipe({
+        ...input,
+        header: { ...input.header, name: 'Hidden Broth' },
+        lines: [{ ...oil, quantity: '45' }],
+      });
+
+      const [row] = await eventRows();
+      expect(row?.details).toMatchObject({
+        corrections: {
+          fieldsChanged: ['name'],
+          fieldsFilled: [],
+          ingredients: { changed: 1, changedQuantity: 1, removed: 1 },
+        },
+      });
+      const entry = lines
+        .map((line) => JSON.parse(line) as Record<string, unknown>)
+        .find((logged) => 'modelFeatureEvent' in logged);
+      expect(entry?.modelFeatureEvent).toMatchObject({
+        event: 'created',
+        draftId,
+        corrections: { fieldsChanged: ['name'] },
+      });
+      const saved = JSON.stringify(await usageRows(db)) + lines.join('');
+      expect(saved).not.toMatch(/Secret|Hidden|Pepper|Olive/i);
+    });
+
+    it('leaves row and step counts out when an old app sends no keys', async () => {
+      const draftId = await startImport();
+      await createCaller(makeContext()).recipeImports.createRecipe(
+        createInput(draftId),
+      );
+      const [row] = await eventRows();
+      const { corrections } = row?.details as { corrections: object };
+      expect(corrections).toHaveProperty('fieldsChanged');
+      expect(corrections).not.toHaveProperty('ingredients');
+      expect(corrections).not.toHaveProperty('steps');
+    });
+
+    it('saves no corrections when the proposal cannot be read', async () => {
+      const draftId = await startImport();
+      const input = await untouchedInput(draftId);
+      await db.execute(
+        sql`update recipe_drafts set draft_data = jsonb_set(draft_data, '{fields,proposal,header}', '"gone"') where id = ${draftId}`,
+      );
+      const { recipeId } =
+        await createCaller(makeContext()).recipeImports.createRecipe(input);
+      const [row] = await eventRows();
+      expect(row).toMatchObject({ outcome: 'created', adapter: null });
+      expect(row?.details).toEqual({ recipeId, draftId, inputKind: 'text' });
+    });
+
+    it('records one saved import when sent twice at the same time', async () => {
+      const draftId = await startImport();
+      const input = await untouchedInput(draftId);
+      const caller = createCaller(makeContext());
+      await Promise.allSettled([
+        caller.recipeImports.createRecipe(input),
+        caller.recipeImports.createRecipe(input),
+      ]);
+      await caller.recipeImports.discard({ draftId }).catch(() => undefined);
+      expect((await eventRows()).map((row) => row.outcome)).toEqual([
+        'created',
+      ]);
+    });
+
+    it('records nothing when the recipe is rolled back', async () => {
+      const draftId = await startImport();
+      const input = await untouchedInput(draftId);
+      await expect(
+        createCaller(makeContext()).recipeImports.createRecipe({
+          ...input,
+          newIngredients: input.newIngredients.map((ingredient) => ({
+            ...ingredient,
+            name: 'Onion',
+          })),
+        }),
+      ).rejects.toBeDefined();
+      expect(await eventRows()).toHaveLength(0);
+    });
+
+    it('imports, creates and discards as usual when no row can be saved', async () => {
+      await withoutUsageTable(db, async () => {
+        const draftId = await startImport();
+        const other = await startImport();
+        const caller = createCaller(makeContext());
+        await caller.recipeImports.createRecipe(await untouchedInput(draftId));
+        await caller.recipeImports.discard({ draftId: other });
+      });
+      expect(await db.select().from(recipes)).toHaveLength(1);
+      expect(await draftRows()).toHaveLength(0);
+      expect(await usageRows(db)).toHaveLength(0);
     });
 
     it("refuses another user's import and a manual draft", async () => {

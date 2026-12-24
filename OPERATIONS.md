@@ -13,6 +13,7 @@ The document is the artefact; the [rehearsal log](#rehearsal-log) at the bottom 
 - [Releases and rollback](#releases-and-rollback)
 - [Restore A — Fly Postgres snapshot to a fork cluster](#restore-a--fly-postgres-snapshot-to-a-fork-cluster)
 - [Restore B — R2 dump to a fresh local Postgres](#restore-b--r2-dump-to-a-fresh-local-postgres)
+- [Model usage](#model-usage)
 - [Rate limits](#rate-limits)
 - [Cloudinary account settings](#cloudinary-account-settings)
 - [Accessibility — documented axe-core exceptions](#accessibility--documented-axe-core-exceptions)
@@ -252,6 +253,115 @@ rm -f /tmp/restore.dump
 - `pg_restore` major version must match (or exceed) the source server's major. The backup workflow installs `postgresql-client-17` to match the current cluster; if the cluster's Postgres major changes, bump both in lockstep.
 - `--exit-on-error` is deliberate — a restore that prints errors but exits zero is the failure mode that gives false confidence (FEAT-50's < 1 KiB-floor exists for the same reason). If you see errors, stop and investigate before declaring the dump good.
 - Port `55432` avoids colliding with the dev Postgres on `5433` and a host-Postgres on `5432`.
+
+---
+
+## Model usage
+
+What the model features cost, and what cooks did with their results, is in the `model_usage` table (DEC-119). These queries only read. Months are London months.
+
+```bash
+flyctl postgres connect --app loftys-larder-prod-db --database loftys_larder_prod
+```
+
+**Calls and cost, by month and feature.** `no_cost` counts the calls missing from `usd`: cut off, stopped before the model was asked, or answered by a model that isn't in `backend/src/lib/model-features/prices.ts`. `no_price` is that last group alone, and anything above 0 means the model needs adding.
+
+```sql
+SELECT to_char(created_at AT TIME ZONE 'Europe/London', 'YYYY-MM') AS month,
+       feature,
+       count(*) AS calls,
+       round(sum(estimated_usd), 2) AS usd,
+       count(*) FILTER (WHERE estimated_usd IS NULL) AS no_cost,
+       count(*) FILTER (WHERE estimated_usd IS NULL AND input_tokens IS NOT NULL) AS no_price
+FROM model_usage
+WHERE kind = 'call'
+GROUP BY 1, 2
+ORDER BY 1, 2;
+```
+
+The cost is an estimate, worked out when the call was made. The Anthropic console has the real bill.
+
+- It reads low when a call is cut off, because no tokens come back, and when one model declines and another answers, because only the second one's tokens are counted.
+- It can read high when every model declines, because some refusals are free.
+
+**What became of each import, by the month it was read.** `not_known` was read before the table recorded draft ids, its draft went with a deleted account, or it was saved or discarded but that row couldn't be saved (Sentry has the error).
+
+```sql
+SELECT to_char(c.created_at AT TIME ZONE 'Europe/London', 'YYYY-MM') AS month,
+       count(*) AS read,
+       count(*) FILTER (WHERE e.outcome = 'created') AS saved,
+       count(*) FILTER (WHERE e.outcome = 'discarded') AS discarded,
+       count(*) FILTER (WHERE e.id IS NULL AND d.id IS NOT NULL) AS still_open,
+       count(*) FILTER (WHERE e.id IS NULL AND d.id IS NULL) AS not_known
+FROM model_usage c
+LEFT JOIN model_usage e
+  ON e.kind = 'event' AND e.feature = c.feature
+ AND e.details->>'draftId' = c.details->>'draftId'
+LEFT JOIN recipe_drafts d ON d.id = (c.details->>'draftId')::int
+WHERE c.kind = 'call' AND c.feature = 'recipe-import' AND c.outcome = 'draft'
+GROUP BY 1
+ORDER BY 1;
+```
+
+**What cooks correct in Import Review.** First the fields, most often corrected first. `changed` had a value from the reader, and `filled` was left empty.
+
+```sql
+SELECT to_char(m.created_at AT TIME ZONE 'Europe/London', 'YYYY-MM') AS month,
+       f.field,
+       count(*) FILTER (WHERE f.how = 'fieldsChanged') AS changed,
+       count(*) FILTER (WHERE f.how = 'fieldsFilled') AS filled
+FROM model_usage m
+CROSS JOIN LATERAL (
+  SELECT how, jsonb_array_elements_text(m.details->'corrections'->how) AS field
+  FROM unnest(ARRAY['fieldsChanged', 'fieldsFilled']) AS how
+) f
+WHERE m.kind = 'event' AND m.feature = 'recipe-import' AND m.outcome = 'created'
+GROUP BY 1, 2
+ORDER BY 1, count(*) DESC, 2;
+```
+
+Then the ingredient rows, as shares of the rows the reader proposed. An import saved by an old copy of the app has no row counts, so it's left out.
+
+```sql
+SELECT month,
+       count(*) AS imports,
+       sum(proposed) AS proposed,
+       round(100.0 * sum(changed) / nullif(sum(proposed), 0)) AS changed_pct,
+       round(100.0 * sum(added) / nullif(sum(proposed), 0)) AS added_pct,
+       round(100.0 * sum(removed) / nullif(sum(proposed), 0)) AS removed_pct
+FROM (
+  SELECT to_char(created_at AT TIME ZONE 'Europe/London', 'YYYY-MM') AS month, r.*
+  FROM model_usage
+  CROSS JOIN LATERAL jsonb_to_record(details->'corrections'->'ingredients')
+    AS r(proposed int, changed int, added int, removed int)
+  WHERE kind = 'event' AND feature = 'recipe-import' AND outcome = 'created'
+) rows
+WHERE proposed IS NOT NULL
+GROUP BY 1
+ORDER BY 1;
+```
+
+**How much of a Plan Proposal is kept,** as shares of the meals suggested. Records from before the table, or from an old copy of the app, can read low: they also counted a swap where the model had suggested nothing.
+
+```sql
+SELECT month,
+       count(*) AS plans,
+       sum(suggested) AS suggested,
+       round(100.0 * sum(suggested - swapped - discarded) / nullif(sum(suggested), 0)) AS kept_pct,
+       round(100.0 * sum(swapped) / nullif(sum(suggested), 0)) AS swapped_pct,
+       round(100.0 * sum(discarded) / nullif(sum(suggested), 0)) AS discarded_pct
+FROM (
+  SELECT to_char(created_at AT TIME ZONE 'Europe/London', 'YYYY-MM') AS month, r.*
+  FROM model_usage
+  CROSS JOIN LATERAL jsonb_to_record(details)
+    AS r(suggested int, swapped int, discarded int)
+  WHERE kind = 'event' AND feature = 'meal-plan' AND outcome = 'applied'
+) rows
+GROUP BY 1
+ORDER BY 1;
+```
+
+A row that couldn't be saved is in Sentry, tagged `source: model-usage`, and its log line is in Axiom for 30 days.
 
 ---
 

@@ -401,7 +401,7 @@ and a `Retry-After` header. The body is an HTTP-level envelope, not a tRPC one โ
 **Operational notes:**
 
 - The general limits are in memory, per machine, and reset when a machine wakes from auto-stop (DEC-63 / DEC-64). Accepted: they guard against floods, not guessing. The sign-in limits are in Postgres for exactly that reason.
-- **A household member locked out of signing in** (someone used up their code entries or sends): clear their counters. At the `flyctl postgres connect --app loftys-larder-prod-db` prompt (lowercase the email):
+- **A household member locked out of signing in** (someone used up their code entries or sends): clear their counters. At the `flyctl postgres connect --app loftys-larder-prod-db --database loftys_larder_prod` prompt (lowercase the email):
 
   ```sql
   DELETE FROM rate_limit_hits
@@ -469,10 +469,10 @@ Generic rotation procedure for both stores is in `docs/secrets-checklist.md` ยง 
 There is no in-app "sign out everywhere". To cut off someone removed from `MAGIC_LINK_ALLOWED_EMAILS`, delete their session rows by hand. Session validation reads the database on every request (no cookie cache), so each device loses access on its next request.
 
 ```bash
-flyctl postgres connect --app loftys-larder-prod-db
+flyctl postgres connect --app loftys-larder-prod-db --database loftys_larder_prod
 ```
 
-Then at the `postgres=#` prompt:
+Then at the `loftys_larder_prod=#` prompt:
 
 ```sql
 DELETE FROM sessions

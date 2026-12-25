@@ -8,8 +8,7 @@ argument-hint: "<journey: plan, shop, put-away, cook, change, use-up, find-recip
 Review this journey: $ARGUMENTS. If that's empty or names no journey below, ask which one. If the user describes a job the table lacks, agree its start, end and situation with them, add a row, and review it.
 
 - **`<journey>`** alone: steps 1 to 8.
-- **`<journey> retest`**: §Retest.
-- **`<journey> notes`**: §Notes from real use.
+- **`<journey> retest`** or **`<journey> notes`**: follow `.claude/skills/ux-review/follow-up.md`, which says which steps below it uses.
 
 **Draft:** the method is on trial until the user has judged a `shop` review. Delete this line when they have.
 
@@ -42,7 +41,10 @@ Then set up as `.claude/skills/ux-review/walkthrough.md` says. Read all of it fi
 
 Start at `/` and get everywhere by tapping what's on screen. A `page.goto()` part-way hides the joins this review is for.
 
-Go one screen at a time, at phone width. Look at the screenshot, then **write down what a cook would tap next and why, before you look up how to do it**. If the guess is wrong, that's a wrong turn: record it, and what misled you. Once the path is known, run it at desktop width too.
+Go one screen at a time, at phone width. Look at the screenshot, then **write down what a cook would tap next and why, before you look up how to do it**. If the guess is wrong, that's a wrong turn: record it, and what misled you. Once the path is known, look at desktop width:
+
+- **`plan`, `find-recipe`, `add-recipe` and `upkeep`:** walk the whole path again, with its own counts.
+- **The rest,** which happen on a phone: one screenshot a screen, no counts. Report only what is broken or badly laid out.
 
 Open and look at every screenshot. A passing spec says nothing about UX. At each step ask:
 
@@ -53,7 +55,7 @@ Open and look at every screenshot. A passing spec says nothing about UX. At each
 - Did it ask for something it already knew?
 - Does it use the same words and patterns as the last screen, and `CONTEXT.md`'s terms?
 
-Count, at each width, the taps, the fields typed into, the screens visited and the wrong turns, from `/` to done. A tap, a drag or a tick is one tap each. Scrolling isn't counted.
+Count, at each width you walk, the taps, the fields typed into, the screens visited and the wrong turns, from `/` to done. A tap, a drag or a tick is one tap each. Scrolling isn't counted.
 
 ## 3. Try the awkward states
 
@@ -72,7 +74,7 @@ Accessibility rules are covered by `e2e/specs/a11y.spec.ts`. Report here only wh
 Steps 2 and 3 find what's wrong. This asks what could be better when nothing is. For the whole journey:
 
 - Which step could disappear, be done in advance, or be filled in from what the app already knows?
-- What does the cook still do outside the app: on paper, in their head, or by messaging the other cook?
+- What does the cook still do outside the app: on paper, in their head, or by messaging the other cook? You can't see this, so mark each answer as a guess and put it to the user as a question.
 - What would halve the tap count?
 - What should the journey before have handed over, and what could this one hand to the next?
 
@@ -86,7 +88,7 @@ Now read the components, DECs, FEATs and non-goals the journey touches. For each
 
 1. **Reproduce it**, if it's a problem. Rule out a fault in the seed data or the spec.
 2. **Is it deliberate?** Search `docs/design-decisions.md`, `docs/non-goals.md` and the FEAT. If so, close it with the reference. If the evidence meets the "Revisit when" clause, put that to the user as a question.
-3. **Is it known?** Look in `docs/ux-findings.md`, **Waiting on you** and the FEATs not built. If so, still report and score it, link the existing item, and don't open a second one. If it waits on a decision, put that question to the user in the report.
+3. **Is it known?** Look in `docs/ux-findings.md`, **Waiting on you** and the FEATs not built. If so, still report and score it, link the existing item, and record it as `tracked`: that item owns the fix. If it waits on a decision, put that question to the user in the report.
 4. **Score it**, 1 to 3 on each part. The score is your estimate until real use backs it.
    - How often a cook would meet it: 1 rarely, 2 some weeks, 3 most weeks.
    - For a problem, how much it hurts: 1 a moment's irritation, 2 slows or misleads them, 3 stops them or loses their work.
@@ -109,9 +111,12 @@ Show the user, in this order:
 2. The problems, numbered: step, problem, evidence (a screenshot or a measurement), score, route and recommendation.
 3. The opportunities, numbered on from the problems, in the same form.
 4. The shared causes.
-5. The counts at each width.
+5. The counts, at each width you walked.
 6. What wasn't covered, and why.
-7. What only the user can do, as §Notes from real use lists.
+7. What only the user can do. This is the strongest evidence, so offer all three:
+   - **Notes for a fortnight:** each time the app annoys either cook, or they work around it, one line on what they were trying to do and what got in the way. They hand them in with `/ux-review <journey> notes`.
+   - **Watching the other cook** do the journey without helping, noting where they pause, go back or ask.
+   - **A real phone with the deployed app:** the installed app, one-handed reach, lost signal, and any check in **Waiting on you** that this journey covers.
 
 Send the screenshots behind the top findings if you have a tool for it. Otherwise give their paths.
 
@@ -124,6 +129,7 @@ Once the user has decided, write to `docs/ux-findings.md`. If it doesn't exist, 
 - what the states mean, as below
 - that numbers run on across journeys and are never reused
 - how small fixes are done: a fresh session is told "fix UX findings 3, 5 and 8", makes them, runs the **check command** and **screen check** (`AGENTS.md` §Workflow inputs), offers a review by a fresh subagent, and sets each to `fixed <date>` in the same commit
+- that whoever closes the last `open` finding deletes the line about them from **Next** in `docs/session-notes.md`
 
 It has a section per journey, holding:
 
@@ -132,13 +138,14 @@ It has a section per journey, holding:
 - **the steps**: the normal path as a numbered list, one tap or entry a line, so that a retest can follow it
 - the findings: number, problem or opportunity, evidence, score, route, state
 
-| State | Means | Set by |
-|---|---|---|
-| `open` | accepted, not fixed | this step |
-| `fixed <date>` | the fix has landed | the commit that lands a small fix, or a retest |
-| `checked <date>` | a retest saw it fixed | a retest |
-| `declined: <reason>` | the user said no, in their words | this step |
-| `deliberate: <reference>` | a DEC, FEAT or non-goal settles it | this step |
+| State | Means |
+|---|---|
+| `open` | accepted, not fixed |
+| `fixed <date>` | the fix has landed; set by the commit that lands a small fix, or by a retest |
+| `checked <date>` | a retest saw it fixed |
+| `tracked: <where>` | already recorded elsewhere, which owns the fix; here for its score |
+| `declined: <reason>` | the user said no, in their words |
+| `deliberate: <reference>` | a DEC, FEAT or non-goal settles it |
 
 In `docs/session-notes.md`'s **Pick up here**, add each check the user took on to **Waiting on you**, with `since <date>` and what it blocks. If findings are open, add one line under **Next** that points to them, without moving the FEATs already there.
 
@@ -146,22 +153,6 @@ The repo is public. Describe screenshots instead of committing them, and rewrite
 
 ## 8. Commit
 
-Delete the throwaway spec. Check in `git status` that this review's changes are only docs, and leave any other session's edits alone.
+Delete the throwaway spec. Check in `git status` that this review changed only `docs/`, `AGENTS.md`'s docs table and this file's journey table or **Draft** line. Leave any other session's edits alone.
 
 Propose one commit, `docs: record the <journey> UX review`, and ask with the AskUserQuestion tool, or in the message if it isn't available: **Commit**, **Commit and push** (say in the option if a push deploys), or **Not yet**. Fixes start in their own sessions, by their routes.
-
-## Notes from real use
-
-This is the strongest evidence, and only the user can gather it. Every report offers:
-
-- **Notes for a fortnight:** each time the app annoys either cook, or they work around it, one line on what they were trying to do and what got in the way.
-- **Watching the other cook** do the journey without helping, noting where they pause, go back or ask.
-- **A real phone with the deployed app:** the installed app, one-handed reach, lost signal, and any check in **Waiting on you** that this journey covers.
-
-With `notes`, skip steps 1 to 4. Load `docs/ux-findings.md` and ask for the notes if they weren't given. Match each to a finding and rescore it, marking the score as seen in real use. A note that matches nothing becomes a new finding through step 5. Notes about another journey go in that journey's section. Report what changed, then do steps 7 and 8. If the notes complete an item in **Waiting on you**, ask before removing it.
-
-## Retest
-
-With `retest`, load the journey's section. For each `open` or `fixed` finding, find out whether its fix has landed: look in `git log`, and ask about any you can't tell. If none has, say so and stop.
-
-Set up as in step 1, with the recorded seed. Follow the recorded steps, taking the new path wherever a fix changed it, and repeat the awkward state behind each landed finding. Set what is fixed to `checked <date>`, and what isn't back to `open`. Compare the counts with those recorded, and report anything the fixes made worse as a new finding. Then do steps 7 and 8, replacing the recorded counts and steps with the new ones and keeping the old counts beside them.

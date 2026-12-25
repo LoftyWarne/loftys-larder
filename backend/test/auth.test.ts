@@ -297,6 +297,58 @@ describe('auth', () => {
       }
     });
 
+    it('opens one session when a code is sent twice at once', async () => {
+      const app = await build();
+      try {
+        // The race needs an existing user: signing up twice at once already
+        // fails on the unique email.
+        await signIn(app);
+        await db.delete(sessions);
+        const code = await requestCode(app, ALLOWED_EMAIL);
+        if (!code) throw new Error('expected a sign-in code send');
+        // Opens a second pooled connection, or the two requests take turns.
+        await Promise.all(
+          [1, 2].map(() => db.execute(sql`select pg_sleep(0.05)`)),
+        );
+
+        await Promise.all([
+          submitCode(app, ALLOWED_EMAIL, code),
+          submitCode(app, ALLOWED_EMAIL, code),
+        ]);
+        expect(await db.select().from(sessions)).toHaveLength(1);
+      } finally {
+        await app.close();
+      }
+    });
+
+    it('ends sessions opened before the email was first verified', async () => {
+      const app = await build();
+      try {
+        await signIn(app);
+        const [before] = await db.select().from(sessions);
+        await db.update(users).set({ emailVerified: false });
+
+        const response = await signIn(app);
+        expect(response.statusCode).toBe(200);
+        const after = await db.select().from(sessions);
+        expect(after).toHaveLength(1);
+        expect(after[0]?.id).not.toBe(before?.id);
+      } finally {
+        await app.close();
+      }
+    });
+
+    it('keeps other sessions when a verified user signs in again', async () => {
+      const app = await build();
+      try {
+        await signIn(app);
+        await signIn(app);
+        expect(await db.select().from(sessions)).toHaveLength(2);
+      } finally {
+        await app.close();
+      }
+    });
+
     it('only accepts the latest code after a resend', async () => {
       const app = await build();
       try {

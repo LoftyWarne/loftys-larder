@@ -37,8 +37,16 @@ export function initSentry(
     dsn: config.SENTRY_DSN,
     environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV,
     tracesSampleRate: config.SENTRY_TRACES_SAMPLE_RATE,
+    // Keeps Sentry's trace headers off requests to other people's sites, such
+    // as the recipe pages an import fetches.
+    tracePropagationTargets: [],
     // Session replay isn't a Node SDK feature; the disable is structurally
     // true server-side. Re-asserted in the frontend init (DEC-76).
+    //
+    // RequestData would attach each request's cookies (the session token), body
+    // and URL. The reqId tag leads to the request in Axiom instead.
+    integrations: (defaults) =>
+      defaults.filter((integration) => integration.name !== 'RequestData'),
     beforeSend: (event) => scrubPii(event),
     beforeBreadcrumb: (breadcrumb) => scrubPii(breadcrumb),
   });

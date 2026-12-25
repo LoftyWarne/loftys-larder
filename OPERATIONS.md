@@ -72,7 +72,7 @@ There are five channels worth watching. None of them page a phone today — at h
 
 - **Rule:** >5 errors per 5 minutes per project (absolute threshold, DEC-78). One rule each on the backend and frontend projects.
 - **Where you see it:** Sentry Issues view; email to the project's notification list.
-- **Response:** open the most recent issue. The `reqId` tag is on backend events (`backend/src/plugins/sentry.ts:67`); cross-reference into Axiom (see below). PII is scrubbed in `beforeSend` (`shared/src/index.ts → scrubPii`); if a stack trace reveals user-identifying content, that's a `scrubPii` regression — log it and fix the redactor, don't manually purge the event.
+- **Response:** open the most recent issue. The `reqId` tag is on backend events (`registerSentryHooks` in `backend/src/plugins/sentry.ts`); cross-reference into Axiom (see below). PII is scrubbed in `beforeSend` (`shared/src/index.ts → scrubPii`); if a stack trace reveals user-identifying content, that's a `scrubPii` regression — log it and fix the redactor, don't manually purge the event.
 - **False-positive shape to expect:** a single user hitting a transient browser network condition can fire 5 events from one tab. Look at distinct `reqId`s before declaring an incident.
 
 ### Axiom — manual investigation only, no alerts wired

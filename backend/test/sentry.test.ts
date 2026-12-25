@@ -5,7 +5,7 @@ import Fastify, {
   type FastifyRequest,
 } from 'fastify';
 import { TRPCError } from '@trpc/server';
-import type * as Sentry from '@sentry/node';
+import * as Sentry from '@sentry/node';
 import {
   currentSentryReqId,
   initSentry,
@@ -118,6 +118,25 @@ describe('initSentry', () => {
     // email and confirming it's redacted in the returned event.
     const scrubbed = options.beforeSend({ extra: { email: 'a@b.com' } });
     expect(scrubbed.extra.email).toBe('[redacted]');
+  });
+
+  it('leaves request details out of events and off outgoing requests', () => {
+    const init = vi.fn<typeof Sentry.init>();
+    initSentry(makeConfig({ SENTRY_DSN: 'https://public@sentry.example/1' }), {
+      init,
+    });
+    const options = init.mock.calls[0]?.[0];
+    if (typeof options?.integrations !== 'function') {
+      throw new Error('expected an integrations filter');
+    }
+    const defaults = Sentry.getDefaultIntegrations({});
+    const names = defaults.map((integration) => integration.name);
+    // Fails if Sentry renames it, which would let the filter miss it.
+    expect(names).toContain('RequestData');
+    expect(
+      options.integrations(defaults).map((integration) => integration.name),
+    ).toEqual(names.filter((name) => name !== 'RequestData'));
+    expect(options.tracePropagationTargets).toEqual([]);
   });
 
   it('defaults the environment to NODE_ENV when SENTRY_ENVIRONMENT is unset', () => {

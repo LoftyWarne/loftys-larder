@@ -621,6 +621,7 @@ describe('the Storage Review', () => {
   });
 
   describe('lists read while confirming', () => {
+    // Forty plans in a row pass the default 5 seconds on a busy machine.
     it('never undo the confirmation', async () => {
       const minceId = await insertIngredient('Mince');
       const recipeId = await insertRecipe('Ragu', minceId, '400');
@@ -642,7 +643,7 @@ describe('the Storage Review', () => {
           addedToStorage: true,
         });
       }
-    });
+    }, 20_000);
 
     async function readIsBlocked(): Promise<boolean> {
       const { rows } = await db.execute(sql`

@@ -37,6 +37,9 @@ export function initSentry(
     dsn: config.SENTRY_DSN,
     environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV,
     tracesSampleRate: config.SENTRY_TRACES_SAMPLE_RATE,
+    // The rate alone gives way to a caller's `sentry-trace` header. A sampler
+    // doesn't, so only the config decides what is traced.
+    tracesSampler: () => config.SENTRY_TRACES_SAMPLE_RATE,
     // Keeps Sentry's trace headers off requests to other people's sites, such
     // as the recipe pages an import fetches.
     tracePropagationTargets: [],

@@ -139,6 +139,38 @@ describe('initSentry', () => {
     expect(options.tracePropagationTargets).toEqual([]);
   });
 
+  it('sends no trace when a caller’s header asks for one', async () => {
+    const sent: string[] = [];
+    const init = vi.fn<typeof Sentry.init>();
+    initSentry(makeConfig({ SENTRY_DSN: 'https://public@sentry.example/1' }), {
+      init,
+    });
+    const client = Sentry.init({
+      ...init.mock.calls[0]?.[0],
+      transport: (options) =>
+        Sentry.createTransport(options, () => Promise.resolve({})),
+      beforeSendTransaction: (event) => {
+        sent.push(event.transaction ?? '');
+        return null;
+      },
+    });
+    try {
+      Sentry.continueTrace(
+        {
+          sentryTrace: `${'a'.repeat(32)}-${'b'.repeat(16)}-1`,
+          baggage: undefined,
+        },
+        () => {
+          Sentry.startSpan({ name: 'forged' }, () => undefined);
+        },
+      );
+      await Sentry.flush(1000);
+      expect(sent).toEqual([]);
+    } finally {
+      await client?.close();
+    }
+  });
+
   it('defaults the environment to NODE_ENV when SENTRY_ENVIRONMENT is unset', () => {
     const init = vi.fn();
     initSentry(

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PassThrough } from 'node:stream';
+import { TRPCError } from '@trpc/server';
+import { DrizzleQueryError } from 'drizzle-orm';
 import Fastify from 'fastify';
 import { createAxiomDestination } from '../src/plugins/axiom-destination.ts';
 import { buildLoggerBundle } from '../src/plugins/logger.ts';
@@ -106,6 +108,60 @@ describe('buildLoggerBundle', () => {
       remoteAddress: '127.0.0.1',
       userAgent: 'PreviewBot/1.0',
     });
+  });
+
+  it('logs a failed query without its values, wrapped or not', () => {
+    const { stream, lines } = collectStream();
+    const { logger } = buildLoggerBundle(makeConfig({ NODE_ENV: 'test' }), {
+      stdout: stream,
+    });
+    const failed = new DrizzleQueryError(
+      'select "id" from "sessions" where "token" = $1',
+      ['secret-token'],
+      new Error('relation "sessions" does not exist'),
+    );
+    logger.error({ err: failed }, 'direct');
+    logger.error(
+      { err: new TRPCError({ code: 'INTERNAL_SERVER_ERROR', cause: failed }) },
+      'wrapped',
+    );
+    // As Better Auth throws it.
+    logger.error(
+      {
+        err: Object.assign(
+          new Error('Failed to get session', { cause: failed }),
+          {
+            body: {
+              message: 'Failed to get session',
+              stack: '',
+              cause: failed,
+            },
+          },
+        ),
+      },
+      'nested',
+    );
+
+    const logged = lines();
+    expect(logged).toHaveLength(3);
+    for (const line of logged) {
+      expect(line).not.toContain('secret-token');
+      const { err } = JSON.parse(line) as {
+        err: { type: string; message: string; stack: string };
+      };
+      expect(err.message).toContain('from "sessions" where "token" = $1');
+      expect(err.stack).toContain('logger.test.ts:');
+      expect(err.stack).toContain('relation "sessions" does not exist');
+    }
+  });
+
+  it('logs an err that isn’t an Error as it is', () => {
+    const { stream, lines } = collectStream();
+    const { logger } = buildLoggerBundle(makeConfig({ NODE_ENV: 'test' }), {
+      stdout: stream,
+    });
+    logger.error({ err: 'plain text' }, 'odd');
+    expect(JSON.parse(lines()[0] ?? '')).toMatchObject({ err: 'plain text' });
   });
 
   it('wires an Axiom destination in production and posts NDJSON to the ingest endpoint', async () => {

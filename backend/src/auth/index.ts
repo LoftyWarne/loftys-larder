@@ -2,6 +2,7 @@ import { betterAuth } from 'better-auth';
 import { APIError } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { emailOTP } from 'better-auth/plugins';
+import type { FastifyBaseLogger } from 'fastify';
 import type { Config } from '../config.ts';
 import type { Db } from '../db/index.ts';
 import * as schema from '../db/schema/index.ts';
@@ -15,6 +16,8 @@ export interface CreateAuthOptions {
   config: Config;
   db: Db;
   sendSignInCode: SignInCodeSender;
+  // Better Auth prints to the console without it.
+  log?: FastifyBaseLogger;
 }
 
 // Multi-user households are a non-goal in v1 (DEC-17): every authenticated user
@@ -25,12 +28,28 @@ export type Auth = ReturnType<typeof createAuth>;
 // Set by `plugins/auth.ts` from Fastify's proxy-aware `req.ip`.
 export const CLIENT_IP_HEADER = 'x-lofty-client-ip';
 
-export function createAuth({ config, db, sendSignInCode }: CreateAuthOptions) {
+export function createAuth({
+  config,
+  db,
+  sendSignInCode,
+  log,
+}: CreateAuthOptions) {
   const allowedEmails = new Set(config.MAGIC_LINK_ALLOWED_EMAILS);
   return betterAuth({
     baseURL: config.BETTER_AUTH_URL,
     secret: config.BETTER_AUTH_SECRET,
     trustedOrigins: [config.MAGIC_LINK_TRUSTED_ORIGIN],
+    ...(log && {
+      logger: {
+        // Only errors go along: other details can hold request data. Better
+        // Auth sometimes passes the error as the message.
+        log: (level, message: unknown, ...details: unknown[]) => {
+          const err = [message, ...details].find((d) => d instanceof Error);
+          const text = typeof message === 'string' ? message : 'error';
+          log[level]({ err }, `Better Auth: ${text}`);
+        },
+      },
+    }),
     // Routes the email-OTP plugin mounts that aren't part of sign-in. The
     // Fastify route blocks them too (`plugins/auth.ts`); this check runs on
     // Better Auth's own normalised path.

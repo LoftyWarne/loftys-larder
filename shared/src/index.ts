@@ -483,6 +483,7 @@ export {
 } from './lib/sign-in-code.ts';
 export {
   scrubPii,
+  scrubQueryParams,
   type ScrubbableEvent,
   type ScrubbableRequest,
   type ScrubbableHeaders,

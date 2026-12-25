@@ -5,7 +5,16 @@ import { eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { initTRPC, TRPCError } from '@trpc/server';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import pino from 'pino';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import type { Config } from '../src/config.ts';
 import * as schema from '../src/db/schema/index.ts';
@@ -398,6 +407,31 @@ describe('auth', () => {
         expect(await db.select().from(sessions)).toHaveLength(0);
       } finally {
         await app.close();
+      }
+    });
+
+    it('sends Better Auth’s own messages to our logger, not the console', async () => {
+      const log = pino({ level: 'silent' });
+      const logError = vi.spyOn(log, 'error');
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      try {
+        const auth = createAuth({
+          config: makeConfig(),
+          db,
+          sendSignInCode: spySender,
+          log,
+        });
+        const { logger } = await auth.$context;
+        const failure = new Error('no connection');
+        logger.error('INTERNAL_SERVER_ERROR', failure, { email: 'a@b.com' });
+        expect(logError.mock.calls).toEqual([
+          [{ err: failure }, 'Better Auth: INTERNAL_SERVER_ERROR'],
+        ]);
+        expect(consoleError).not.toHaveBeenCalled();
+      } finally {
+        consoleError.mockRestore();
       }
     });
 

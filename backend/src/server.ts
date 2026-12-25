@@ -171,7 +171,12 @@ export async function buildAppWithLogger(
     app.log,
   );
 
-  const auth: Auth = createAuth({ config, db, sendSignInCode });
+  const auth: Auth = createAuth({
+    config,
+    db,
+    sendSignInCode,
+    log: app.log,
+  });
   registerAuth(app, { auth, config });
 
   await registerRateLimit(

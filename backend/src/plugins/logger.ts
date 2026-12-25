@@ -1,6 +1,7 @@
 import type { FastifyRequest } from 'fastify';
 import pino, { type Logger, type LoggerOptions } from 'pino';
 import pretty from 'pino-pretty';
+import { scrubQueryParams } from '../../../shared/src/index.ts';
 import type { Config } from '../config.ts';
 import {
   createAxiomDestination,
@@ -40,6 +41,35 @@ function serializeRequest(req: FastifyRequest): Record<string, unknown> {
   };
 }
 
+// Pino's own `err` serializer, minus the values of a failed query, which can be
+// a session token or an email. The query and the database's reason stay.
+function serializeError(err: unknown): unknown {
+  return err instanceof Error
+    ? withoutQueryParams(pino.stdSerializers.err(err))
+    : err;
+}
+
+// Follows what Pino serializes as errors inside an error: Better Auth's errors
+// carry the failed query again in their `body`.
+function withoutQueryParams(serialized: object): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...serialized };
+  for (const [key, value] of Object.entries(out)) {
+    if (key === 'params' && 'query' in out) out[key] = '[redacted]';
+    else if (typeof value === 'string') out[key] = scrubQueryParams(value);
+    else if (isSerializedError(value)) out[key] = withoutQueryParams(value);
+  }
+  return out;
+}
+
+function isSerializedError(value: unknown): value is object {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'message' in value &&
+    'stack' in value
+  );
+}
+
 export function buildLoggerBundle(
   config: Config,
   options: BuildLoggerOptions = {},
@@ -47,7 +77,7 @@ export function buildLoggerBundle(
   const baseOptions: LoggerOptions = {
     level: config.LOG_LEVEL,
     base: { env: config.NODE_ENV },
-    serializers: { req: serializeRequest },
+    serializers: { req: serializeRequest, err: serializeError },
   };
   const stdout = options.stdout ?? process.stdout;
 

@@ -1,14 +1,6 @@
 import type { PlanSlot } from '@loftys-larder/shared';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@tanstack/react-router', () => ({
   Link: (props: { children: React.ReactNode }): React.ReactElement => (
@@ -47,28 +39,6 @@ function isLifted(): boolean {
   const card = document.querySelector('[data-slot-id="1"]');
   return card?.classList.contains('opacity-40') ?? false;
 }
-
-// jsdom has no PointerEvent, and without one fireEvent drops pointerType and
-// isPrimary, so a touch's pointerdown would never reach a sensor the way a
-// phone's does.
-class TestPointerEvent extends MouseEvent {
-  readonly pointerType: string;
-  readonly isPrimary: boolean;
-  constructor(type: string, init: PointerEventInit = {}) {
-    super(type, init);
-    this.pointerType = init.pointerType ?? 'mouse';
-    this.isPrimary = init.isPrimary ?? false;
-  }
-}
-const originalPointerEvent = window.PointerEvent;
-
-beforeAll(() => {
-  window.PointerEvent = TestPointerEvent as typeof PointerEvent;
-});
-
-afterAll(() => {
-  window.PointerEvent = originalPointerEvent;
-});
 
 afterEach(() => {
   vi.useRealTimers();

@@ -2941,7 +2941,6 @@ Steps 1 and 2 moved out with the eval runner (kick-off, 2026-10-04), and are now
 - Amended at kick-off (2026-10-05):
   - The browser checks both caps: at most 750,000 characters and 900,000 bytes as JSON. A page the server's schema would refuse gets the "too big" message, not "try again".
   - `html` joins the input kinds, but the in-progress list shows no kind label, as it shows none today.
-  - jsdom has no `File.arrayBuffer()`, so the frontend test setup adds one. The page reads files with it as above.
   - Document mode keeps its own file and text; switching modes carries nothing across, and picking or dropping another Document replaces the one loaded.
   - Drops are ignored, though still kept from the browser, while offline, while an import runs and while the several-recipes pick shows.
   - Sorting a drop: one Document goes to Document mode. A Document with any other file gives "Drop one document, or up to 8 photos." Images, with anything else among them, go to Photos through the picker's checks, which name each file they refuse. One file that's neither gives the Document refusal, and several give the drop refusal. The page stays in its mode for a refusal.

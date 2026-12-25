@@ -190,7 +190,7 @@ Symptoms whose cause sits somewhere you wouldn't look, and lookups that need a c
 ### Touch-and-hold never lifts a slot on a real phone; the page scrolls instead
 
 - **Cause:** a finger fires `pointerdown` before `touchstart`. A dnd-kit `PointerSensor` accepts touch pointers, claims the gesture, and dnd-kit then ignores the `TouchSensor`, so its 200 ms hold never runs. The browser starts scrolling and cancels the pointer.
-- **Guard:** the planner pairs `MouseSensor` with `TouchSensor`. `dnd-provider.test.tsx` replays a phone's event order, with a stand-in `PointerEvent` because jsdom has none.
+- **Guard:** the planner pairs `MouseSensor` with `TouchSensor`. `dnd-provider.test.tsx` replays a phone's event order.
 - **Confirm:** on a phone, a hold that is released opens the slot editor, but a hold that then moves scrolls the page.
 - **Source:** 2026-12-13.
 

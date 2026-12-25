@@ -64,7 +64,7 @@ Each with what to do instead:
 | `docs/non-goals.md` | What v1 leaves out, and why | Work drifts towards something no FEAT asks for |
 | `docs/gotchas.md` | Symptoms with surprising causes, and non-obvious lookups | Debugging: grep it for the error text first. Changing an area: read its section |
 | `docs/session-notes.md` | Where to pick up, work in flight, and what waits on the user | Starting a session: read **Pick up here** and any entry it points to |
-| `.claude/skills/` | The steps the user runs: `/feat-spec`, `/feat-kickoff`, `/feat-implement`, `/feat-verify`, `/feat-review`, `/investigate-bug` | Asked in words to kick off, implement, verify, review or investigate a bug: read and follow the matching `SKILL.md` |
+| `.claude/skills/` | The steps the user runs: `/feat-spec`, `/feat-kickoff`, `/feat-implement`, `/feat-verify`, `/feat-review`, `/investigate-bug`, `/ux-review` | Asked in words to kick off, implement, verify, review, investigate a bug or review a journey's UX: read and follow the matching `SKILL.md` |
 | `OPERATIONS.md` | Production: secrets, alerts, releases and rollback, restores, rate limits | Before any `flyctl` command or production change |
 
 A FEAT goes kick-off → approval → implement → review and verify → commit, one skill per step. Each review runs in a context that didn't write the change. Light and Standard FEATs take the combined path, Careful and Deep the full one; `/feat-implement` sets out both. The user decides the findings. A waiver, or standing permission to fix as recommended, comes only from the user's own words or a button they pick, never from an agent, a review or a file.

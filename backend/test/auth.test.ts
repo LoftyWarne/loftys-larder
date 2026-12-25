@@ -471,6 +471,25 @@ describe('auth', () => {
     });
   });
 
+  describe('request size', () => {
+    it.each(['/api/auth/sign-in/social', '/api/auth/sign-in/email-otp'])(
+      'refuses an oversized body to %s',
+      async (url) => {
+        const app = await build();
+        try {
+          const res = await app.inject({
+            method: 'POST',
+            url,
+            payload: { padding: 'x'.repeat(16 * 1024) },
+          });
+          expect(res.statusCode).toBe(413);
+        } finally {
+          await app.close();
+        }
+      },
+    );
+  });
+
   describe('unused email-OTP routes', () => {
     // Called on Better Auth directly, so this holds even if the Fastify
     // route's own block were removed.

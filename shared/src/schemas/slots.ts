@@ -13,6 +13,9 @@ const recipeIdSchema = z.number().int().positive();
 const quantitySchema = z.number().int().nonnegative();
 
 export const SLOT_COMMENT_MAX_LENGTH = 2000;
+// Far above real use: they bound the work one request can ask for.
+export const SLOT_ITEMS_MAX = 50;
+export const SLOT_DINERS_MAX = 50;
 
 const slotCommentSchema = z
   .string()
@@ -164,13 +167,13 @@ export const updateSlotInputSchema = withSlotContentRules(
     leftoversSource: leftoversSourceSchema.nullable(),
     chefUserId: z.string().min(1).nullable(),
     comment: slotCommentSchema.nullable(),
-    items: z.array(slotItemInputSchema),
+    items: z.array(slotItemInputSchema).max(SLOT_ITEMS_MAX),
     // Who's eating: named household members + a guest count for accountless
     // diners. Attendance is orthogonal to the meal: it persists on every slot
     // type, including `empty` (you can know who's eating before deciding what).
     // Full-replace, like `items`: the caller always declares the complete set.
     // The procedure checks each user id exists in the household.
-    dinerUserIds: z.array(z.string().min(1)),
+    dinerUserIds: z.array(z.string().min(1)).max(SLOT_DINERS_MAX),
     guestCount: z.number().int().nonnegative(),
   }),
 );

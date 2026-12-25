@@ -97,7 +97,6 @@ export async function buildAppWithLogger(
   const app = Fastify({
     loggerInstance: baseLogger,
     genReqId: () => randomUUID(),
-    disableRequestLogging: false,
     // Rate limits bucket per real client, not per CDN edge, without letting a
     // client pick its own address: `*.fly.dev` is reachable around
     // Cloudflare, so only Fly's proxy and Cloudflare's edges are trusted.

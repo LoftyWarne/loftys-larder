@@ -5,7 +5,12 @@ import {
   healthScoreRecipeKindSchema,
 } from './health-scores.ts';
 import { leftoversSourceSchema, planSchema, slotTypeSchema } from './plans.ts';
-import { slotItemInputSchema, withSlotContentRules } from './slots.ts';
+import {
+  SLOT_DINERS_MAX,
+  SLOT_ITEMS_MAX,
+  slotItemInputSchema,
+  withSlotContentRules,
+} from './slots.ts';
 import { storageLocationSchema } from './storage.ts';
 
 // AI meal planning (DEC-117): a model proposes meals for a new plan's slots
@@ -21,6 +26,10 @@ export const MEAL_PLAN_REASON_MAX_LENGTH = 120;
 export const MEAL_PLAN_SUMMARY_MAX_LENGTH = 300;
 // The most portions one Batch may cook, fixed or proposed.
 export const MEAL_PLAN_BATCH_MAX_PORTIONS = 50;
+// Far above real use (at most PLAN_MAX_RANGE_DAYS of a few occasions each):
+// they bound the work one request can ask for.
+export const MEAL_PLAN_SLOTS_MAX = 200;
+export const MEAL_PLAN_AVOID_RECIPES_MAX = 500;
 
 // A Fixed meal: the model plans around it and never changes it. `empty` is
 // sent only on "Another go", for a slot the cook discarded in review. A
@@ -58,7 +67,7 @@ export const planProposalSlotSchema = z.object({
   occasionId: occasionIdSchema,
   slotType: slotTypeSchema,
   leftoversSource: leftoversSourceSchema.nullable(),
-  items: z.array(planProposalItemSchema),
+  items: z.array(planProposalItemSchema).max(SLOT_ITEMS_MAX),
   reason: z.string().min(1).max(MEAL_PLAN_REASON_MAX_LENGTH).nullable(),
 });
 
@@ -67,7 +76,7 @@ export type PlanProposalSlot = z.infer<typeof planProposalSlotSchema>;
 // `dropped` counts the slots the normaliser emptied because it couldn't use
 // what the model returned for them.
 export const planProposalSchema = z.object({
-  slots: z.array(planProposalSlotSchema),
+  slots: z.array(planProposalSlotSchema).max(MEAL_PLAN_SLOTS_MAX),
   summary: z.string().max(MEAL_PLAN_SUMMARY_MAX_LENGTH),
   dropped: z.number().int().nonnegative(),
 });
@@ -102,7 +111,7 @@ export type ProposePlanResult = z.infer<typeof proposePlanResultSchema>;
 export const proposePlanSlotSchema = z.object({
   date: civilDateSchema,
   occasionId: occasionIdSchema,
-  dinerUserIds: z.array(z.string().min(1)),
+  dinerUserIds: z.array(z.string().min(1)).max(SLOT_DINERS_MAX),
   guestCount: z.number().int().nonnegative(),
   fixed: fixedMealSchema.nullable(),
 });
@@ -115,7 +124,7 @@ export const proposePlanInputSchema = z
   .object({
     startDate: civilDateSchema,
     endDate: civilDateSchema,
-    slots: z.array(proposePlanSlotSchema),
+    slots: z.array(proposePlanSlotSchema).max(MEAL_PLAN_SLOTS_MAX),
     brief: z.string().trim().max(MEAL_PLAN_BRIEF_MAX_LENGTH).nullable(),
     note: z.string().trim().max(MEAL_PLAN_NOTE_MAX_LENGTH).nullable(),
     previous: planProposalSchema.nullable(),
@@ -135,11 +144,13 @@ export const proposeSlotInputSchema = z
   .object({
     startDate: civilDateSchema,
     endDate: civilDateSchema,
-    slots: z.array(proposePlanSlotSchema),
+    slots: z.array(proposePlanSlotSchema).max(MEAL_PLAN_SLOTS_MAX),
     brief: z.string().trim().max(MEAL_PLAN_BRIEF_MAX_LENGTH).nullable(),
-    current: z.array(planProposalSlotSchema.omit({ reason: true })),
+    current: z
+      .array(planProposalSlotSchema.omit({ reason: true }))
+      .max(MEAL_PLAN_SLOTS_MAX),
     target: z.object({ date: civilDateSchema, occasionId: occasionIdSchema }),
-    avoidRecipeIds: z.array(recipeIdSchema),
+    avoidRecipeIds: z.array(recipeIdSchema).max(MEAL_PLAN_AVOID_RECIPES_MAX),
   })
   .refine((value) => value.startDate <= value.endDate, {
     path: ['endDate'],
@@ -356,8 +367,8 @@ export const applyPlanSlotSchema = withSlotContentRules(
     occasionId: occasionIdSchema,
     slotType: slotTypeSchema,
     leftoversSource: leftoversSourceSchema.nullable(),
-    items: z.array(slotItemInputSchema),
-    dinerUserIds: z.array(z.string().min(1)),
+    items: z.array(slotItemInputSchema).max(SLOT_ITEMS_MAX),
+    dinerUserIds: z.array(z.string().min(1)).max(SLOT_DINERS_MAX),
     guestCount: z.number().int().nonnegative(),
   }),
 );
@@ -380,7 +391,7 @@ export const createPlanWithSlotsInputSchema = z
   .object({
     startDate: civilDateSchema,
     endDate: civilDateSchema,
-    slots: z.array(applyPlanSlotSchema),
+    slots: z.array(applyPlanSlotSchema).max(MEAL_PLAN_SLOTS_MAX),
     reviewCounts: planReviewCountsSchema.nullable(),
   })
   .refine((value) => value.startDate <= value.endDate, {

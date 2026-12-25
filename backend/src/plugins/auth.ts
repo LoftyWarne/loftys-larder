@@ -44,6 +44,10 @@ const SIGN_IN_CODE_ROUTES = new Set([SEND_CODE_PATH, ENTER_CODE_PATH]);
 // path and let it through.
 const PLAIN_AUTH_PATH = /^\/api\/auth(?:\/[A-Za-z0-9_-]+)+$/;
 
+// Better Auth's bodies are an email and a code. The cap keeps a large body from
+// reaching its parsing, which runs before anyone has signed in.
+const AUTH_BODY_LIMIT_BYTES = 16 * 1024;
+
 function isBlockedAuthRoute(path: string): boolean {
   if (!PLAIN_AUTH_PATH.test(path)) return true;
   if (SIGN_IN_CODE_ROUTES.has(path)) return false;
@@ -116,6 +120,7 @@ export function registerAuth(
   app.route({
     method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     url: '/api/auth/*',
+    bodyLimit: AUTH_BODY_LIMIT_BYTES,
     async handler(req, reply) {
       const path = req.url.split('?', 1)[0] ?? '';
       if (isBlockedAuthRoute(path)) {

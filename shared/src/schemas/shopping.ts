@@ -219,7 +219,8 @@ export const lineReservationChoiceSchema = z.discriminatedUnion('kind', [
           amount: stockQuantitySchema,
         }),
       )
-      .min(1),
+      .min(1)
+      .max(100),
   }),
 ]);
 export type LineReservationChoice = z.infer<typeof lineReservationChoiceSchema>;

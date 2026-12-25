@@ -9,30 +9,29 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as WelcomeRouteImport } from './routes/welcome'
-import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AuthedRouteImport } from './routes/_authed'
+import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
-import { Route as AuthedStorageRouteImport } from './routes/_authed/storage'
-import { Route as AuthedShoppingRouteImport } from './routes/_authed/shopping'
-import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
 import { Route as AuthedIngredientsRouteImport } from './routes/_authed/ingredients'
-import { Route as AuthedRecipesIndexRouteImport } from './routes/_authed/recipes/index'
+import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
+import { Route as AuthedShoppingRouteImport } from './routes/_authed/shopping'
+import { Route as AuthedStorageRouteImport } from './routes/_authed/storage'
 import { Route as AuthedPlansIndexRouteImport } from './routes/_authed/plans/index'
-import { Route as AuthedRecipesNewRouteImport } from './routes/_authed/recipes/new'
-import { Route as AuthedPlansProposeRouteImport } from './routes/_authed/plans/propose'
 import { Route as AuthedPlansPlanIdRouteImport } from './routes/_authed/plans/$planId'
-import { Route as AuthedRecipesImportIndexRouteImport } from './routes/_authed/recipes/import.index'
-import { Route as AuthedRecipesRecipeIdIndexRouteImport } from './routes/_authed/recipes/$recipeId.index'
-import { Route as AuthedRecipesImportDraftIdRouteImport } from './routes/_authed/recipes/import.$draftId'
-import { Route as AuthedRecipesRecipeIdEditRouteImport } from './routes/_authed/recipes/$recipeId.edit'
-import { Route as AuthedRecipesRecipeIdCookRouteImport } from './routes/_authed/recipes/$recipeId.cook'
-import { Route as AuthedPlansPlanIdStorageReviewRouteImport } from './routes/_authed/plans/$planId_.storage-review'
+import { Route as AuthedPlansProposeRouteImport } from './routes/_authed/plans/propose'
+import { Route as AuthedRecipesIndexRouteImport } from './routes/_authed/recipes/index'
+import { Route as AuthedRecipesNewRouteImport } from './routes/_authed/recipes/new'
 import { Route as AuthedPlansPlanIdShoppingRouteImport } from './routes/_authed/plans/$planId_.shopping'
+import { Route as AuthedPlansPlanIdStorageReviewRouteImport } from './routes/_authed/plans/$planId_.storage-review'
+import { Route as AuthedRecipesRecipeIdIndexRouteImport } from './routes/_authed/recipes/$recipeId.index'
+import { Route as AuthedRecipesRecipeIdCookRouteImport } from './routes/_authed/recipes/$recipeId.cook'
+import { Route as AuthedRecipesRecipeIdEditRouteImport } from './routes/_authed/recipes/$recipeId.edit'
+import { Route as AuthedRecipesImportIndexRouteImport } from './routes/_authed/recipes/import.index'
+import { Route as AuthedRecipesImportDraftIdRouteImport } from './routes/_authed/recipes/import.$draftId'
 
-const WelcomeRoute = WelcomeRouteImport.update({
-  id: '/welcome',
-  path: '/welcome',
+const AuthedRoute = AuthedRouteImport.update({
+  id: '/_authed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInRoute = SignInRouteImport.update({
@@ -40,8 +39,9 @@ const SignInRoute = SignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthedRoute = AuthedRouteImport.update({
-  id: '/_authed',
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthedIndexRoute = AuthedIndexRouteImport.update({
@@ -49,14 +49,9 @@ const AuthedIndexRoute = AuthedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedStorageRoute = AuthedStorageRouteImport.update({
-  id: '/storage',
-  path: '/storage',
-  getParentRoute: () => AuthedRoute,
-} as any)
-const AuthedShoppingRoute = AuthedShoppingRouteImport.update({
-  id: '/shopping',
-  path: '/shopping',
+const AuthedIngredientsRoute = AuthedIngredientsRouteImport.update({
+  id: '/ingredients',
+  path: '/ingredients',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedSettingsRoute = AuthedSettingsRouteImport.update({
@@ -64,14 +59,14 @@ const AuthedSettingsRoute = AuthedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedIngredientsRoute = AuthedIngredientsRouteImport.update({
-  id: '/ingredients',
-  path: '/ingredients',
+const AuthedShoppingRoute = AuthedShoppingRouteImport.update({
+  id: '/shopping',
+  path: '/shopping',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedRecipesIndexRoute = AuthedRecipesIndexRouteImport.update({
-  id: '/recipes/',
-  path: '/recipes/',
+const AuthedStorageRoute = AuthedStorageRouteImport.update({
+  id: '/storage',
+  path: '/storage',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedPlansIndexRoute = AuthedPlansIndexRouteImport.update({
@@ -79,9 +74,9 @@ const AuthedPlansIndexRoute = AuthedPlansIndexRouteImport.update({
   path: '/plans/',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedRecipesNewRoute = AuthedRecipesNewRouteImport.update({
-  id: '/recipes/new',
-  path: '/recipes/new',
+const AuthedPlansPlanIdRoute = AuthedPlansPlanIdRouteImport.update({
+  id: '/plans/$planId',
+  path: '/plans/$planId',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedPlansProposeRoute = AuthedPlansProposeRouteImport.update({
@@ -89,39 +84,20 @@ const AuthedPlansProposeRoute = AuthedPlansProposeRouteImport.update({
   path: '/plans/propose',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedPlansPlanIdRoute = AuthedPlansPlanIdRouteImport.update({
-  id: '/plans/$planId',
-  path: '/plans/$planId',
+const AuthedRecipesIndexRoute = AuthedRecipesIndexRouteImport.update({
+  id: '/recipes/',
+  path: '/recipes/',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedRecipesImportIndexRoute =
-  AuthedRecipesImportIndexRouteImport.update({
-    id: '/recipes/import/',
-    path: '/recipes/import/',
-    getParentRoute: () => AuthedRoute,
-  } as any)
-const AuthedRecipesRecipeIdIndexRoute =
-  AuthedRecipesRecipeIdIndexRouteImport.update({
-    id: '/recipes/$recipeId/',
-    path: '/recipes/$recipeId/',
-    getParentRoute: () => AuthedRoute,
-  } as any)
-const AuthedRecipesImportDraftIdRoute =
-  AuthedRecipesImportDraftIdRouteImport.update({
-    id: '/recipes/import/$draftId',
-    path: '/recipes/import/$draftId',
-    getParentRoute: () => AuthedRoute,
-  } as any)
-const AuthedRecipesRecipeIdEditRoute =
-  AuthedRecipesRecipeIdEditRouteImport.update({
-    id: '/recipes/$recipeId/edit',
-    path: '/recipes/$recipeId/edit',
-    getParentRoute: () => AuthedRoute,
-  } as any)
-const AuthedRecipesRecipeIdCookRoute =
-  AuthedRecipesRecipeIdCookRouteImport.update({
-    id: '/recipes/$recipeId/cook',
-    path: '/recipes/$recipeId/cook',
+const AuthedRecipesNewRoute = AuthedRecipesNewRouteImport.update({
+  id: '/recipes/new',
+  path: '/recipes/new',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedPlansPlanIdShoppingRoute =
+  AuthedPlansPlanIdShoppingRouteImport.update({
+    id: '/plans/$planId_/shopping',
+    path: '/plans/$planId/shopping',
     getParentRoute: () => AuthedRoute,
   } as any)
 const AuthedPlansPlanIdStorageReviewRoute =
@@ -130,10 +106,34 @@ const AuthedPlansPlanIdStorageReviewRoute =
     path: '/plans/$planId/storage-review',
     getParentRoute: () => AuthedRoute,
   } as any)
-const AuthedPlansPlanIdShoppingRoute =
-  AuthedPlansPlanIdShoppingRouteImport.update({
-    id: '/plans/$planId_/shopping',
-    path: '/plans/$planId/shopping',
+const AuthedRecipesRecipeIdIndexRoute =
+  AuthedRecipesRecipeIdIndexRouteImport.update({
+    id: '/recipes/$recipeId/',
+    path: '/recipes/$recipeId/',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedRecipesRecipeIdCookRoute =
+  AuthedRecipesRecipeIdCookRouteImport.update({
+    id: '/recipes/$recipeId/cook',
+    path: '/recipes/$recipeId/cook',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedRecipesRecipeIdEditRoute =
+  AuthedRecipesRecipeIdEditRouteImport.update({
+    id: '/recipes/$recipeId/edit',
+    path: '/recipes/$recipeId/edit',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedRecipesImportIndexRoute =
+  AuthedRecipesImportIndexRouteImport.update({
+    id: '/recipes/import/',
+    path: '/recipes/import/',
+    getParentRoute: () => AuthedRoute,
+  } as any)
+const AuthedRecipesImportDraftIdRoute =
+  AuthedRecipesImportDraftIdRouteImport.update({
+    id: '/recipes/import/$draftId',
+    path: '/recipes/import/$draftId',
     getParentRoute: () => AuthedRoute,
   } as any)
 
@@ -277,11 +277,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/welcome': {
-      id: '/welcome'
-      path: '/welcome'
-      fullPath: '/welcome'
-      preLoaderRoute: typeof WelcomeRouteImport
+    '/_authed': {
+      id: '/_authed'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-in': {
@@ -291,11 +291,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authed': {
-      id: '/_authed'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthedRouteImport
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authed/': {
@@ -305,18 +305,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/storage': {
-      id: '/_authed/storage'
-      path: '/storage'
-      fullPath: '/storage'
-      preLoaderRoute: typeof AuthedStorageRouteImport
-      parentRoute: typeof AuthedRoute
-    }
-    '/_authed/shopping': {
-      id: '/_authed/shopping'
-      path: '/shopping'
-      fullPath: '/shopping'
-      preLoaderRoute: typeof AuthedShoppingRouteImport
+    '/_authed/ingredients': {
+      id: '/_authed/ingredients'
+      path: '/ingredients'
+      fullPath: '/ingredients'
+      preLoaderRoute: typeof AuthedIngredientsRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/settings': {
@@ -326,18 +319,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedSettingsRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/ingredients': {
-      id: '/_authed/ingredients'
-      path: '/ingredients'
-      fullPath: '/ingredients'
-      preLoaderRoute: typeof AuthedIngredientsRouteImport
+    '/_authed/shopping': {
+      id: '/_authed/shopping'
+      path: '/shopping'
+      fullPath: '/shopping'
+      preLoaderRoute: typeof AuthedShoppingRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/recipes/': {
-      id: '/_authed/recipes/'
-      path: '/recipes'
-      fullPath: '/recipes/'
-      preLoaderRoute: typeof AuthedRecipesIndexRouteImport
+    '/_authed/storage': {
+      id: '/_authed/storage'
+      path: '/storage'
+      fullPath: '/storage'
+      preLoaderRoute: typeof AuthedStorageRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/plans/': {
@@ -347,11 +340,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedPlansIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/recipes/new': {
-      id: '/_authed/recipes/new'
-      path: '/recipes/new'
-      fullPath: '/recipes/new'
-      preLoaderRoute: typeof AuthedRecipesNewRouteImport
+    '/_authed/plans/$planId': {
+      id: '/_authed/plans/$planId'
+      path: '/plans/$planId'
+      fullPath: '/plans/$planId'
+      preLoaderRoute: typeof AuthedPlansPlanIdRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/plans/propose': {
@@ -361,46 +354,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedPlansProposeRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/plans/$planId': {
-      id: '/_authed/plans/$planId'
-      path: '/plans/$planId'
-      fullPath: '/plans/$planId'
-      preLoaderRoute: typeof AuthedPlansPlanIdRouteImport
+    '/_authed/recipes/': {
+      id: '/_authed/recipes/'
+      path: '/recipes'
+      fullPath: '/recipes/'
+      preLoaderRoute: typeof AuthedRecipesIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/recipes/import/': {
-      id: '/_authed/recipes/import/'
-      path: '/recipes/import'
-      fullPath: '/recipes/import/'
-      preLoaderRoute: typeof AuthedRecipesImportIndexRouteImport
+    '/_authed/recipes/new': {
+      id: '/_authed/recipes/new'
+      path: '/recipes/new'
+      fullPath: '/recipes/new'
+      preLoaderRoute: typeof AuthedRecipesNewRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/recipes/$recipeId/': {
-      id: '/_authed/recipes/$recipeId/'
-      path: '/recipes/$recipeId'
-      fullPath: '/recipes/$recipeId/'
-      preLoaderRoute: typeof AuthedRecipesRecipeIdIndexRouteImport
-      parentRoute: typeof AuthedRoute
-    }
-    '/_authed/recipes/import/$draftId': {
-      id: '/_authed/recipes/import/$draftId'
-      path: '/recipes/import/$draftId'
-      fullPath: '/recipes/import/$draftId'
-      preLoaderRoute: typeof AuthedRecipesImportDraftIdRouteImport
-      parentRoute: typeof AuthedRoute
-    }
-    '/_authed/recipes/$recipeId/edit': {
-      id: '/_authed/recipes/$recipeId/edit'
-      path: '/recipes/$recipeId/edit'
-      fullPath: '/recipes/$recipeId/edit'
-      preLoaderRoute: typeof AuthedRecipesRecipeIdEditRouteImport
-      parentRoute: typeof AuthedRoute
-    }
-    '/_authed/recipes/$recipeId/cook': {
-      id: '/_authed/recipes/$recipeId/cook'
-      path: '/recipes/$recipeId/cook'
-      fullPath: '/recipes/$recipeId/cook'
-      preLoaderRoute: typeof AuthedRecipesRecipeIdCookRouteImport
+    '/_authed/plans/$planId_/shopping': {
+      id: '/_authed/plans/$planId_/shopping'
+      path: '/plans/$planId/shopping'
+      fullPath: '/plans/$planId/shopping'
+      preLoaderRoute: typeof AuthedPlansPlanIdShoppingRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/plans/$planId_/storage-review': {
@@ -410,11 +382,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedPlansPlanIdStorageReviewRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/plans/$planId_/shopping': {
-      id: '/_authed/plans/$planId_/shopping'
-      path: '/plans/$planId/shopping'
-      fullPath: '/plans/$planId/shopping'
-      preLoaderRoute: typeof AuthedPlansPlanIdShoppingRouteImport
+    '/_authed/recipes/$recipeId/': {
+      id: '/_authed/recipes/$recipeId/'
+      path: '/recipes/$recipeId'
+      fullPath: '/recipes/$recipeId/'
+      preLoaderRoute: typeof AuthedRecipesRecipeIdIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/recipes/$recipeId/cook': {
+      id: '/_authed/recipes/$recipeId/cook'
+      path: '/recipes/$recipeId/cook'
+      fullPath: '/recipes/$recipeId/cook'
+      preLoaderRoute: typeof AuthedRecipesRecipeIdCookRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/recipes/$recipeId/edit': {
+      id: '/_authed/recipes/$recipeId/edit'
+      path: '/recipes/$recipeId/edit'
+      fullPath: '/recipes/$recipeId/edit'
+      preLoaderRoute: typeof AuthedRecipesRecipeIdEditRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/recipes/import/': {
+      id: '/_authed/recipes/import/'
+      path: '/recipes/import'
+      fullPath: '/recipes/import/'
+      preLoaderRoute: typeof AuthedRecipesImportIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/recipes/import/$draftId': {
+      id: '/_authed/recipes/import/$draftId'
+      path: '/recipes/import/$draftId'
+      fullPath: '/recipes/import/$draftId'
+      preLoaderRoute: typeof AuthedRecipesImportDraftIdRouteImport
       parentRoute: typeof AuthedRoute
     }
   }

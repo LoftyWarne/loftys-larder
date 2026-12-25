@@ -17,13 +17,13 @@
     "prepare-db": "tsx --env-file-if-exists=.env scripts/prepare-db.ts"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.11.3",
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.49.1",
-    "axe-core": "^4.11.4",
     "@types/node": "^22.10.7",
     "@types/pg": "^8.20.0",
+    "axe-core": "^4.14.1",
     "pg": "^8.21.0",
-    "tsx": "^4.19.2",
-    "typescript": "*"
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3"
   }
 }

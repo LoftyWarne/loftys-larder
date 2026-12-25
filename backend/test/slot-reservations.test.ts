@@ -902,13 +902,17 @@ describe('eating from storage in the planner', () => {
       });
       await deleting.isReady;
       const saving = caller().slots.update(fromStorage(slotId, lasagneId, 2));
+      // Listening before the delete commits, which can reject it straight away.
+      const refused = expect(saving).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      });
       await pause();
       deleting.release(async (tx) => {
         await tx.execute(sql`delete from meal_plans where id = ${planId}`);
       });
 
       await deleting.done;
-      await expect(saving).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await refused;
       expect(await reservations()).toEqual([]);
     });
   });

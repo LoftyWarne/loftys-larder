@@ -1575,13 +1575,17 @@ describe('shopping against storage, and Staples', () => {
         ingredientId: codId,
         choice: { kind: 'amount', amount: '100' },
       });
+      // Listening before the delete commits, which can reject it straight away.
+      const refused = expect(reserving).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      });
       await pause();
       deleting.release(async (tx) => {
         await tx.execute(sql`delete from meal_plans where id = ${planId}`);
       });
 
       await deleting.done;
-      await expect(reserving).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await refused;
       expect(await lineReservations(planId, codId)).toEqual([]);
     });
   });

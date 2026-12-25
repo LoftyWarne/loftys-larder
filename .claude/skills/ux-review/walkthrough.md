@@ -1,0 +1,55 @@
+# Running the walkthrough
+
+How `/ux-review` drives the app. It uses the e2e server and its own `lofty_e2e` database, never the dev database or production. Every e2e run wipes `lofty_e2e`. `pnpm dev` won't do: it has no service worker, so it can't show offline behaviour.
+
+## Set up
+
+1. Docker must be running, with this repo's Postgres up (`docker compose up -d postgres`) and `e2e/.env` in place, copied from `e2e/.env.example`.
+2. Stop a server already on port 3100 only if you started it. Otherwise ask.
+3. Run `pnpm --filter e2e prepare-db`, then `pnpm --filter backend build && pnpm --filter frontend build`.
+4. Write the walkthrough as a throwaway spec, `e2e/specs/ux-<journey>.spec.ts`. Never commit it.
+5. Run it with `pnpm e2e --config screens.config.ts --output <folder> specs/ux-<journey>.spec.ts`. Add `--project phone` while finding the path. **Use a new folder outside the repo for every run**, because Playwright empties the folder first.
+
+## Write the spec
+
+- **Seed** with the helpers in `e2e/fixtures/`, with made-up names and a library like a real household's: about 30 recipes, a full week planned, some stock. Write down the seed's shape for the record.
+- **Separate tests** for the normal path and each awkward state. Each calls `resetHouseholdData()` and seeds first, and sets `test.setTimeout(180_000)`: the default is 30 seconds.
+- **At each step**, wait for the screen's content, then save to `testInfo.outputPath()`, numbered in order:
+  - a screenshot of the viewport, which shows what a cook sees and can reach
+  - a full-page one too, if the screen scrolls
+  - `await page.locator('body').ariaSnapshot()`, which gives the names to tap without reading the components
+- **Go one screen at a time:** run, look, decide the next tap, add it, run again.
+
+## Connection states
+
+The service worker sits between the page and the network for the shopping list, so the obvious checks pass without testing anything.
+
+- **Before any connection check,** wait until `navigator.serviceWorker.controller` is set, then reload the shopping list once so that it's cached. An installed app is in that state.
+- **Slow or failing requests:** use `context.route()`. `page.route()` and DevTools throttling don't reach requests the worker makes. Count the hits, and discard the check if there were none. The worker shows the cached list once a reply takes over 3 seconds.
+- **No connection:** `context.setOffline(true)`.
+- **Opening with no connection:** go offline, then open a new page in the same context.
+
+## AI calls
+
+The model features use `fake` adapters here. Judge the screens around a result, not how good it is.
+
+- **Failures** come from a marker in the text: the Brief for planning, the pasted text for an import, the recipe's name for a health score. All three know `[fake:timeout]`, `[fake:unavailable]`, `[fake:invalid]` and `[fake:rejected]`. The rest are in `backend/src/lib/*/fake.ts`.
+- **Waiting:** the fakes answer at once, and the real ones can take over a minute. Hold the request open with a route, look at the waiting screen, leave and come back, then release it. `e2e/specs/a11y.spec.ts` does this for the plan proposal.
+
+## Two cooks
+
+- **Both changing one thing:** two browser contexts. They're the same signed-in user, which is fine for shared data.
+- **Screens that list the cooks,** such as who's eating: insert a second, made-up `users` row (`id`, `name`, an `example.com` `email`) through `getPool()`. `resetHouseholdData()` leaves users alone, so in `afterAll` reset the household data, then delete the row.
+- **Signed in as the second cook** isn't possible: e2e allows one email.
+
+## First run
+
+Specs start signed in and named. For `first-run`, blank the name with `setUserName(email, '')`, then open a context with `storageState: { cookies: [], origins: [] }`. Don't use `test.use` for that: it has leaked into other tests. The sign-in code is `SIGN_IN_CODE_FIXED` in `e2e/playwright.config.ts`. The next run puts the name back.
+
+## Can't be covered here
+
+Say so in the report where the journey meets one:
+
+- image and PDF uploads, since e2e's Cloudinary details are fake
+- the quality of an AI result
+- a real email, the installed iOS app, keeping the screen awake, and how the app feels in one hand

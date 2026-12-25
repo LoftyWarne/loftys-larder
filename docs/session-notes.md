@@ -27,7 +27,6 @@ Where the next session picks up, and the notes that work in flight needs across 
     4. FEAT-87, the Recipe Import set, once the `model_usage` table has a few weeks of real corrections to choose inputs from.
 - **Waiting on you.** Most of these come from the 152 entries cleared on 2026-11-22, so "since 2026-11-22 or earlier" means git history has the older entry.
   - **Before 2027-01-19,** when Axiom starts to delete the records made since the 2026-12-20 export. All for FEAT-85, since 2026-12-24, blocks nothing:
-    - After the deploy, import one real recipe and check that its `model_usage` row has a cost close to the Anthropic console's (manual step 4).
     - Export the Axiom records from 2026-12-20 up to the table's first row. Then load both exports with a one-off SQL file kept outside this repo, a write to production. It takes only records older than the first live row, and its count and token totals must match the exports. FEAT-85's implementation notes have the rules. An agent can write the SQL from the exports.
     - Run the queries in `OPERATIONS.md` § Model usage. November and December should both appear (manual step 5).
   - **Decide:**

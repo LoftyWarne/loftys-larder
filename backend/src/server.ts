@@ -18,6 +18,7 @@ import type { RecipeScorer } from './lib/recipe-scorer/types.ts';
 import { buildLoggerBundle } from './plugins/logger.ts';
 import type { AxiomDestination } from './plugins/axiom-destination.ts';
 import { randomUUID } from 'node:crypto';
+import { UNEXPECTED_ERROR_MESSAGE } from './lib/unexpected-error.ts';
 import { registerAuth } from './plugins/auth.ts';
 import { registerRateLimit } from './plugins/rate-limit.ts';
 import { registerSecurity } from './plugins/security.ts';
@@ -29,6 +30,7 @@ import {
   currentSentryReqId,
   initSentry,
   registerSentryHooks,
+  shouldReportFastifyError,
   reportPostgresConnectionError,
   shouldReportToSentry,
 } from './plugins/sentry.ts';
@@ -111,6 +113,18 @@ export async function buildAppWithLogger(
   });
 
   if (sentryEnabled) registerSentryHooks(app);
+
+  // Fastify's own handler puts the error's message in the reply and the log
+  // line. That's right for a 4xx, but a server fault can hold query values.
+  app.setErrorHandler((error: Error, req, reply) => {
+    if (!shouldReportFastifyError(error)) return reply.send(error);
+    req.log.error({ err: error }, 'request failed');
+    return reply.code(500).send({
+      statusCode: 500,
+      error: 'Internal Server Error',
+      message: UNEXPECTED_ERROR_MESSAGE,
+    });
+  });
 
   await registerSecurity(app, config);
 

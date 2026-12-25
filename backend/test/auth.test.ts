@@ -435,6 +435,40 @@ describe('auth', () => {
       }
     });
 
+    it('hands an unexpected error on instead of printing it', async () => {
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      const failure = new Error('no connection');
+      try {
+        const auth = createAuth({
+          config: makeConfig(),
+          db,
+          sendSignInCode: () => Promise.reject(failure),
+        });
+        const context = await auth.$context;
+        vi.spyOn(
+          context.internalAdapter,
+          'createVerificationValue',
+        ).mockRejectedValue(failure);
+        await expect(
+          auth.handler(
+            new Request(
+              'http://localhost:3000/api/auth/email-otp/send-verification-otp',
+              {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ email: ALLOWED_EMAIL, type: 'sign-in' }),
+              },
+            ),
+          ),
+        ).rejects.toBe(failure);
+        expect(consoleError).not.toHaveBeenCalled();
+      } finally {
+        consoleError.mockRestore();
+      }
+    });
+
     it('refuses to create a non-allow-listed user even past the Fastify gate', async () => {
       const auth = createAuth({
         config: makeConfig({ SIGN_IN_CODE_FIXED: '42424242' }),

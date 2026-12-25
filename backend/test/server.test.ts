@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import { TRPCError } from '@trpc/server';
+import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { PassThrough } from 'node:stream';
@@ -9,6 +12,8 @@ import {
   type BuildAppOptions,
 } from '../src/server.ts';
 import type { Config } from '../src/config.ts';
+import type { AppContext } from '../src/trpc/context.ts';
+import { publicProcedure, router } from '../src/trpc/init.ts';
 import * as schema from '../src/db/schema/index.ts';
 
 const fakeDbPool = new pg.Pool({
@@ -223,6 +228,84 @@ describe('static + tRPC coexistence', () => {
       url: '/api/static/does-not-exist.txt',
     });
     expect(staticResponse.statusCode).toBe(401);
+  });
+});
+
+describe('unexpected errors', () => {
+  const failed = new DrizzleQueryError(
+    'select "id" from "sessions" where "token" = $1',
+    ['secret-token'],
+    new Error('relation "sessions" does not exist'),
+  );
+
+  it('tells a procedure’s caller nothing about a failed query', async () => {
+    const testRouter = router({
+      broken: publicProcedure.query(() => {
+        throw failed;
+      }),
+      refused: publicProcedure.query(() => {
+        throw new TRPCError({ code: 'CONFLICT', message: 'Name taken' });
+      }),
+    });
+    const messageFrom = async (path: string) => {
+      const response = await fetchRequestHandler({
+        endpoint: '/api/trpc',
+        req: new Request(`http://localhost/api/trpc/${path}`),
+        router: testRouter,
+        createContext: () => ({}) as AppContext,
+      });
+      const body = (await response.json()) as { error: { message: string } };
+      return body.error.message;
+    };
+    expect(await messageFrom('broken')).toBe(
+      'Something went wrong. Try again.',
+    );
+    expect(await messageFrom('refused')).toBe('Name taken');
+  });
+
+  it('answers a failed query outside tRPC the same way, and logs it without its values', async () => {
+    const stdout = new PassThrough();
+    const chunks: Buffer[] = [];
+    stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
+    // `fakeDb` points at a closed port, so the sign-in limits can't be read.
+    const app = await buildApp(
+      { ...devConfig, NODE_ENV: 'test', LOG_LEVEL: 'info' },
+      { ...buildOptions, stdout },
+    );
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/auth/email-otp/send-verification-otp',
+        payload: { email: 'allowed@example.com', type: 'sign-in' },
+      });
+      expect(response.statusCode).toBe(500);
+      expect(response.json()).toEqual({
+        statusCode: 500,
+        error: 'Internal Server Error',
+        message: 'Something went wrong. Try again.',
+      });
+    } finally {
+      await app.close();
+    }
+    const logged = Buffer.concat(chunks).toString('utf8');
+    expect(logged).toContain('Failed query');
+    expect(logged).not.toContain('allowed@example.com');
+  });
+
+  it('still explains a 4xx', async () => {
+    const app = await buildApp(devConfig, buildOptions);
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/auth/sign-in/email-otp',
+        headers: { 'content-type': 'application/json' },
+        payload: '{nope',
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json<{ message: string }>().message).toMatch(/JSON/);
+    } finally {
+      await app.close();
+    }
   });
 });
 

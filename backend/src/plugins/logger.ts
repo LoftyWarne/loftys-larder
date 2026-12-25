@@ -78,6 +78,15 @@ export function buildLoggerBundle(
     level: config.LOG_LEVEL,
     base: { env: config.NODE_ENV },
     serializers: { req: serializeRequest, err: serializeError },
+    hooks: {
+      // Libraries sometimes log an error's message as the line's own text.
+      logMethod(args, method) {
+        const scrubbed = args.map((arg: unknown) =>
+          typeof arg === 'string' ? scrubQueryParams(arg) : arg,
+        ) as typeof args;
+        method.apply(this, scrubbed);
+      },
+    },
   };
   const stdout = options.stdout ?? process.stdout;
 

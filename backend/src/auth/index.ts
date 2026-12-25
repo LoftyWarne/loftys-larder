@@ -50,6 +50,9 @@ export function createAuth({
         },
       },
     }),
+    // Hands an unexpected error to Fastify's handler. Better Auth would print it
+    // to the console whole, and Sentry would never see it.
+    onAPIError: { throw: true },
     // Routes the email-OTP plugin mounts that aren't part of sign-in. The
     // Fastify route blocks them too (`plugins/auth.ts`); this check runs on
     // Better Auth's own normalised path.

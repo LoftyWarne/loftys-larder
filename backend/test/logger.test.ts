@@ -142,7 +142,10 @@ describe('buildLoggerBundle', () => {
       'nested',
     );
 
+    logger.error(failed.message);
+
     const logged = lines();
+    expect(logged.pop()).not.toContain('secret-token');
     expect(logged).toHaveLength(3);
     for (const line of logged) {
       expect(line).not.toContain('secret-token');

@@ -103,8 +103,7 @@ function OriginalLink({ url }: { url: string }): React.ReactElement {
       rel="noopener noreferrer"
       className="break-all text-sm underline underline-offset-2 hover:text-primary"
     >
-      {url}
-      <span className="sr-only"> (opens in a new tab)</span>
+      {url} <span className="sr-only">(opens in a new tab)</span>
     </a>
   );
 }

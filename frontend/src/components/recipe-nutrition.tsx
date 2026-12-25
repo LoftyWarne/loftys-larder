@@ -22,12 +22,9 @@ export function RecipeNutrition({
   return (
     <section className="space-y-2" aria-labelledby="nutrition-heading">
       <h2 id="nutrition-heading" className="text-xl font-semibold">
-        Nutrition per serving
+        Nutrition per serving{' '}
         {estimated && (
-          <span className="font-normal text-muted-foreground">
-            {' '}
-            · estimated
-          </span>
+          <span className="font-normal text-muted-foreground">· estimated</span>
         )}
       </h2>
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">

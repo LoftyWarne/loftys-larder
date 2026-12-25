@@ -156,8 +156,8 @@ export function ViewOriginalButton({
     return (
       <Button asChild variant="outline" size="sm">
         <a href={pdf.url} target="_blank" rel="noopener noreferrer">
-          View original
-          <span className="sr-only"> (PDF, opens in a new tab)</span>
+          View original{' '}
+          <span className="sr-only">(PDF, opens in a new tab)</span>
         </a>
       </Button>
     );

@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import {
   ServingVariationFields,
@@ -8,26 +8,28 @@ import {
   type RecipePickerOption,
 } from './serving-variation-fields.tsx';
 
+type FieldsProps = Parameters<typeof ServingVariationFields>[0];
+
 interface RenderOptions {
   initial?: Partial<ServingVariationFieldsValues>;
   baseRecipePartner?: Parameters<
     typeof ServingVariationFields
   >[0]['baseRecipePartner'];
-  searchBases?: ReturnType<typeof vi.fn>;
-  onSubmit?: ReturnType<typeof vi.fn>;
+  searchBases?: Mock<FieldsProps['searchBases']>;
+  onSubmit?: Mock<FieldsProps['onSubmit']>;
   errorMessage?: string | null;
 }
 
 function renderServingVariationFields(options: RenderOptions = {}): {
-  onSubmit: ReturnType<typeof vi.fn>;
-  searchBases: ReturnType<typeof vi.fn>;
+  onSubmit: Mock<FieldsProps['onSubmit']>;
+  searchBases: Mock<FieldsProps['searchBases']>;
 } {
   const initial: ServingVariationFieldsValues = {
     isBase: false,
     baseRecipeId: null,
     ...options.initial,
   };
-  const onSubmit = options.onSubmit ?? vi.fn(() => Promise.resolve());
+  const onSubmit = options.onSubmit ?? vi.fn(() => Promise.resolve(true));
   const searchBases =
     options.searchBases ??
     vi.fn((): Promise<RecipePickerOption[]> => Promise.resolve([]));

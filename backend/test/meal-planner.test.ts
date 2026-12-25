@@ -193,7 +193,7 @@ describe('choosing a meal planner', () => {
   it('refuses the anthropic adapter without a key', () => {
     expect(() =>
       createMealPlanner({ ...anthropicConfig, ANTHROPIC_API_KEY: undefined }),
-    ).toThrowError(/ANTHROPIC_API_KEY/);
+    ).toThrow(/ANTHROPIC_API_KEY/);
   });
 });
 

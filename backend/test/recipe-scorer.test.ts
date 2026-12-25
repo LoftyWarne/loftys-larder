@@ -150,7 +150,7 @@ describe('choosing a recipe scorer', () => {
   it('refuses the anthropic adapter without a key', () => {
     expect(() =>
       createRecipeScorer({ ...anthropicConfig, ANTHROPIC_API_KEY: undefined }),
-    ).toThrowError(/ANTHROPIC_API_KEY/);
+    ).toThrow(/ANTHROPIC_API_KEY/);
   });
 });
 

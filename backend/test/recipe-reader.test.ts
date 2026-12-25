@@ -117,7 +117,7 @@ describe('choosing a recipe reader', () => {
   it('refuses the anthropic adapter without a key', () => {
     expect(() =>
       createRecipeReader({ ...anthropicConfig, ANTHROPIC_API_KEY: undefined }),
-    ).toThrowError(/ANTHROPIC_API_KEY/);
+    ).toThrow(/ANTHROPIC_API_KEY/);
   });
 });
 

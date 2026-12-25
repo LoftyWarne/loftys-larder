@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 const {
   getSessionMock,
@@ -45,11 +45,11 @@ vi.mock('@tanstack/react-router', async () => {
 import { WelcomePage, welcomeBeforeLoad } from './welcome-page.tsx';
 
 interface SetupOptions {
-  mutateAsync?: ReturnType<typeof vi.fn>;
+  mutateAsync?: Mock<(input: unknown) => Promise<unknown>>;
 }
 
 function setup(options: SetupOptions = {}): {
-  mutateAsync: ReturnType<typeof vi.fn>;
+  mutateAsync: Mock<(input: unknown) => Promise<unknown>>;
 } {
   const invalidate = vi.fn().mockResolvedValue(undefined);
   useUtilsMock.mockReturnValue({ user: { getMe: { invalidate } } });

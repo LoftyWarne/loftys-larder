@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TRPCClientError } from '@trpc/client';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 const {
   getMeMock,
@@ -89,16 +89,16 @@ function makeTrpcError(cause: { code: string }): TRPCClientError<never> {
 const SUMMARY = { commentCount: 2, recipeCount: 3, planCount: 1 };
 
 interface SetupOptions {
-  mutateAsync?: ReturnType<typeof vi.fn>;
-  deleteMutateAsync?: ReturnType<typeof vi.fn>;
+  mutateAsync?: Mock<(input: unknown) => Promise<unknown>>;
+  deleteMutateAsync?: Mock<(input: unknown) => Promise<unknown>>;
   deletePending?: boolean;
   summary?: typeof SUMMARY | undefined;
   summaryLoading?: boolean;
 }
 
 function setup(options: SetupOptions = {}): {
-  mutateAsync: ReturnType<typeof vi.fn>;
-  deleteMutateAsync: ReturnType<typeof vi.fn>;
+  mutateAsync: Mock<(input: unknown) => Promise<unknown>>;
+  deleteMutateAsync: Mock<(input: unknown) => Promise<unknown>>;
 } {
   getMeMock.mockReturnValue({
     data: ME,

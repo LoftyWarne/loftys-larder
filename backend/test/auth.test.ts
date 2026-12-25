@@ -759,7 +759,7 @@ describe('auth', () => {
         user: null,
       });
 
-      await expect(caller.whoami()).rejects.toThrowError(TRPCError);
+      await expect(caller.whoami()).rejects.toThrow(TRPCError);
       await expect(caller.whoami()).rejects.toMatchObject({
         code: 'UNAUTHORIZED',
       });

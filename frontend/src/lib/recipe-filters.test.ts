@@ -1,3 +1,4 @@
+import { recipeListSearchSchema } from '@loftys-larder/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -19,6 +20,7 @@ describe('listInputFromSearch', () => {
           ingredients: [4],
           maxTotal: 60,
           maxActive: 15,
+          minHealthScore: 7,
         },
         30,
       ),
@@ -29,6 +31,7 @@ describe('listInputFromSearch', () => {
       ingredientIds: [4],
       maxTotalTimeMins: 60,
       maxActiveTimeMins: 15,
+      minHealthScore: 7,
       limit: 30,
     });
   });
@@ -41,8 +44,23 @@ describe('listInputFromSearch', () => {
       ingredientIds: undefined,
       maxTotalTimeMins: undefined,
       maxActiveTimeMins: undefined,
+      minHealthScore: undefined,
       limit: 30,
     });
+  });
+});
+
+describe('recipeListSearchSchema minHealthScore', () => {
+  it('keeps an offered minimum', () => {
+    expect(recipeListSearchSchema.parse({ minHealthScore: 7 })).toEqual({
+      minHealthScore: 7,
+    });
+  });
+
+  it.each([5, 10, 7.5, '7'])('drops %j and keeps the search', (value) => {
+    expect(
+      recipeListSearchSchema.parse({ q: 'pie', minHealthScore: value }),
+    ).toEqual({ q: 'pie', minHealthScore: undefined });
   });
 });
 
@@ -62,6 +80,7 @@ describe('hasRecipeFilters', () => {
     expect(hasRecipeFilters({ ingredients: [1] })).toBe(true);
     expect(hasRecipeFilters({ maxTotal: 30 })).toBe(true);
     expect(hasRecipeFilters({ maxActive: 30 })).toBe(true);
+    expect(hasRecipeFilters({ minHealthScore: 6 })).toBe(true);
   });
 });
 

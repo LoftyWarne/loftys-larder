@@ -213,6 +213,10 @@ export const RECIPE_FILTER_INGREDIENTS_MAX = 10;
 
 export const recipeTimeLimitSchema = z.number().int().min(1).max(SMALLINT_MAX);
 
+// The recipes page's minimum Health Score (DEC-112).
+export const MIN_HEALTH_SCORES = [6, 7, 8, 9] as const;
+export const minHealthScoreSchema = z.literal(MIN_HEALTH_SCORES);
+
 // `includePickerHidden` now excludes serving variations whose base is
 // soft-deleted (the three-way model's "new picker" rule); `isBase` lets the
 // base picker filter to bases only. Both forward to `pickableRecipesWhere`.
@@ -238,6 +242,9 @@ export const listRecipesInputSchema = z
     // Inclusive upper bounds; a recipe with no time recorded never matches.
     maxActiveTimeMins: recipeTimeLimitSchema.optional(),
     maxTotalTimeMins: recipeTimeLimitSchema.optional(),
+    // Inclusive lower bound; an unscored recipe never matches, and an
+    // out-of-date score counts.
+    minHealthScore: minHealthScoreSchema.optional(),
     cursor: listRecipesCursorSchema.optional(),
     limit: z.number().int().min(1).max(60).optional(),
   })

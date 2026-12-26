@@ -9,10 +9,12 @@ const {
   listTagsUseQueryMock,
   listSourcesUseQueryMock,
   listIngredientsUseQueryMock,
+  hasHealthScoresUseQueryMock,
 } = vi.hoisted(() => ({
   listTagsUseQueryMock: vi.fn(),
   listSourcesUseQueryMock: vi.fn(),
   listIngredientsUseQueryMock: vi.fn(),
+  hasHealthScoresUseQueryMock: vi.fn(),
 }));
 
 vi.mock('@/lib/trpc.ts', () => ({
@@ -21,6 +23,7 @@ vi.mock('@/lib/trpc.ts', () => ({
       listTags: { useQuery: listTagsUseQueryMock },
       listSources: { useQuery: listSourcesUseQueryMock },
       listIngredients: { useQuery: listIngredientsUseQueryMock },
+      hasHealthScores: { useQuery: hasHealthScoresUseQueryMock },
     },
   },
 }));
@@ -67,6 +70,7 @@ beforeEach(() => {
   listIngredientsUseQueryMock
     .mockReset()
     .mockReturnValue({ data: INGREDIENTS });
+  hasHealthScoresUseQueryMock.mockReset().mockReturnValue({ data: true });
 });
 
 describe('RecipeFilterBar', () => {
@@ -77,10 +81,18 @@ describe('RecipeFilterBar', () => {
       within(bar)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Tags', 'Source', 'Total time', 'Active time', 'Ingredients']);
+    ).toEqual([
+      'Tags',
+      'Source',
+      'Total time',
+      'Active time',
+      'Ingredients',
+      'Health score',
+    ]);
   });
 
-  it('hides tags, source and ingredients when there is nothing to pick', () => {
+  it('hides tags, source, ingredients and health score when there is nothing to pick', () => {
+    hasHealthScoresUseQueryMock.mockReturnValue({ data: false });
     listTagsUseQueryMock.mockReturnValue({ data: [] });
     listSourcesUseQueryMock.mockReturnValue({ data: undefined });
     listIngredientsUseQueryMock.mockReturnValue({ data: [] });
@@ -165,6 +177,41 @@ describe('RecipeFilterBar', () => {
 
     await user.click(within(panel).getByRole('radio', { name: 'Any' }));
     expect(onChange).toHaveBeenLastCalledWith({ maxActive: undefined });
+  });
+
+  it('sets a minimum health score, names it, and clears it from the panel', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+
+    await user.click(screen.getByRole('button', { name: 'Health score' }));
+    const panel = screen.getByRole('dialog', { name: 'Health score' });
+    expect(
+      within(panel)
+        .getAllByRole('radio')
+        .map((radio) => radio.parentElement?.textContent),
+    ).toEqual(['Any', '6+', '7+', '8+', '9+']);
+    expect(within(panel).getByRole('radio', { name: 'Any' })).toBeChecked();
+
+    await user.click(within(panel).getByRole('radio', { name: '7+' }));
+    expect(onChange).toHaveBeenLastCalledWith({ minHealthScore: 7 });
+    expect(
+      screen.getByRole('button', { name: 'Health score: 7+' }),
+    ).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: 'Clear' }));
+    expect(onChange).toHaveBeenLastCalledWith({ minHealthScore: undefined });
+    expect(within(panel).getByRole('radio', { name: 'Any' })).toBeChecked();
+  });
+
+  // An old link can set the filter after the last score has gone.
+  it('keeps the health score button while it is set, even with no scores', () => {
+    hasHealthScoresUseQueryMock.mockReturnValue({ data: false });
+    render(<Harness initial={{ minHealthScore: 8 }} onChange={vi.fn()} />);
+
+    expect(
+      screen.getByRole('button', { name: 'Health score: 8+' }),
+    ).toBeInTheDocument();
   });
 
   it('adds ingredients by search, then removes them', async () => {
@@ -263,7 +310,13 @@ describe('RecipeFilterBar', () => {
     const onChange = vi.fn();
     render(
       <Harness
-        initial={{ tags: [1], sources: [10], ingredients: [20], maxTotal: 60 }}
+        initial={{
+          tags: [1],
+          sources: [10],
+          ingredients: [20],
+          maxTotal: 60,
+          minHealthScore: 7,
+        }}
         onChange={onChange}
       />,
     );
@@ -276,6 +329,7 @@ describe('RecipeFilterBar', () => {
       ingredients: undefined,
       maxTotal: undefined,
       maxActive: undefined,
+      minHealthScore: undefined,
     });
     expect(
       screen.queryByRole('button', { name: 'Clear filters' }),

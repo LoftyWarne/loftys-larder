@@ -12,6 +12,7 @@ const {
   dueFetchMock,
   getInvalidateMock,
   listInvalidateMock,
+  hasScoresInvalidateMock,
   forDayInvalidateMock,
   forPlanInvalidateMock,
   dueInvalidateMock,
@@ -20,6 +21,7 @@ const {
   dueFetchMock: vi.fn(),
   getInvalidateMock: vi.fn().mockResolvedValue(undefined),
   listInvalidateMock: vi.fn().mockResolvedValue(undefined),
+  hasScoresInvalidateMock: vi.fn().mockResolvedValue(undefined),
   forDayInvalidateMock: vi.fn().mockResolvedValue(undefined),
   forPlanInvalidateMock: vi.fn().mockResolvedValue(undefined),
   dueInvalidateMock: vi.fn().mockResolvedValue(undefined),
@@ -34,6 +36,7 @@ const utils = {
   recipes: {
     get: { invalidate: getInvalidateMock },
     list: { invalidate: listInvalidateMock },
+    hasHealthScores: { invalidate: hasScoresInvalidateMock },
   },
 };
 
@@ -113,6 +116,7 @@ beforeEach(() => {
   dueFetchMock.mockReset();
   getInvalidateMock.mockClear();
   listInvalidateMock.mockClear();
+  hasScoresInvalidateMock.mockClear();
 });
 
 afterEach(() => {
@@ -150,6 +154,7 @@ describe('useHealthScoringQueue', () => {
     expect([...result.current.scoringIds]).toEqual([6]);
     expect(getInvalidateMock).toHaveBeenCalledWith({ id: 5 });
     expect(listInvalidateMock).toHaveBeenCalled();
+    expect(hasScoresInvalidateMock).toHaveBeenCalled();
     expect(forDayInvalidateMock).toHaveBeenCalled();
     expect(forPlanInvalidateMock).toHaveBeenCalled();
     // Settings' count of what's due.

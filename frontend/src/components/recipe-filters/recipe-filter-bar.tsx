@@ -8,6 +8,7 @@ import {
 import { trpc } from '@/lib/trpc.ts';
 
 import { ChecklistFilter } from './checklist-filter.tsx';
+import { HealthScoreFilter } from './health-score-filter.tsx';
 import { IngredientFilter } from './ingredient-filter.tsx';
 import { TimeFilter } from './time-filter.tsx';
 
@@ -25,6 +26,7 @@ export function RecipeFilterBar({
   const tagsQuery = trpc.recipes.listTags.useQuery();
   const sourcesQuery = trpc.recipes.listSources.useQuery();
   const ingredientsQuery = trpc.recipes.listIngredients.useQuery();
+  const hasScoresQuery = trpc.recipes.hasHealthScores.useQuery();
 
   return (
     <div
@@ -67,6 +69,13 @@ export function RecipeFilterBar({
         selectedIds={filters.ingredients ?? []}
         onChange={(ids) => {
           onChange({ ingredients: idsOrUndefined(ids) });
+        }}
+      />
+      <HealthScoreFilter
+        value={filters.minHealthScore}
+        hasScores={hasScoresQuery.data ?? false}
+        onChange={(minHealthScore) => {
+          onChange({ minHealthScore });
         }}
       />
       {hasRecipeFilters(filters) && (

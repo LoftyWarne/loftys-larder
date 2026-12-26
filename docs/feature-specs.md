@@ -3333,7 +3333,7 @@ Steps 1 and 2 moved out with the eval runner (kick-off, 2026-10-04), and are now
 
 **Estimate:** 0.5 day. **Depends on:** FEAT-56, FEAT-66. **Enables:** none specifically.
 
-**Status:** Not built.
+**Status:** Shipped 2026-12-26.
 
 **Files:**
 - `shared/src/schemas/recipe-search.ts` (`minHealthScore`)
@@ -3344,14 +3344,16 @@ Steps 1 and 2 moved out with the eval runner (kick-off, 2026-10-04), and are now
 **Acceptance criteria:**
 - A "Health score" filter button in the filter row offers Any, 6+, 7+, 8+ or 9+, each including the value itself
 - While it's set, only recipes scoring at or above the value show. Unscored recipes are hidden, and out-of-date scores count
-- The button fills in and names its value ("Health 7+"). Its panel has Clear, and "Clear filters" resets it
+- The button fills in and names its value ("Health score: 7+"). Its panel has Clear, and "Clear filters" resets it
 - It's hidden when no listed recipe has a score, as Tags, Source and Ingredients are when there's nothing to pick
 - It combines with the other filters and the name search, and infinite scroll works under it
 - It lives in the URL like the other filters, and a malformed value is dropped
 - No sort control is added, and the Recipe Bank and slot-editor picker are unchanged
 
 **Implementation notes:**
-- One `EXISTS` on `recipe_health_scores` with `score >= n`, scoped through the recipe (DEC-17). A serving variation filters on its own score.
+- One `score >= n` condition on the `recipe_health_scores` row `list` already joins, scoped through the recipe (DEC-17). A serving variation filters on its own score.
+- `recipes.hasHealthScores` says whether any listed recipe has a score, and hides the button when none does.
+- The URL and the input take 6, 7, 8 or 9 only.
 
 **Manual verification:**
 1. Pick 7+, open a recipe, then press Back. The filter and its results are restored.

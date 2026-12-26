@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  minHealthScoreSchema,
   RECIPE_FILTER_INGREDIENTS_MAX,
   RECIPE_FILTER_SOURCES_MAX,
   RECIPE_TAGS_MAX,
@@ -51,5 +52,6 @@ export const recipeListSearchSchema = z.object({
   ingredients: idListParam(RECIPE_FILTER_INGREDIENTS_MAX),
   maxTotal: recipeTimeLimitSchema.optional().catch(undefined),
   maxActive: recipeTimeLimitSchema.optional().catch(undefined),
+  minHealthScore: minHealthScoreSchema.optional().catch(undefined),
 });
 export type RecipeListSearch = z.infer<typeof recipeListSearchSchema>;

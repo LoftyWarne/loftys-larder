@@ -127,6 +127,8 @@ export {
   type RecipeReferences,
   RECIPE_FILTER_SOURCES_MAX,
   RECIPE_FILTER_INGREDIENTS_MAX,
+  MIN_HEALTH_SCORES,
+  minHealthScoreSchema,
   listRecipeSourcesResultSchema,
   type ListRecipeSourcesResult,
   listRecipeIngredientsResultSchema,

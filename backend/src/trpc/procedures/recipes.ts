@@ -1,6 +1,18 @@
 import { TRPCError } from '@trpc/server';
-import { and, asc, avg, desc, eq, inArray, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  avg,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
 
 import {
   addRecipeCommentInputSchema,
@@ -222,6 +234,12 @@ export const recipesRouter = router({
       }
       if (input?.maxTotalTimeMins !== undefined) {
         conditions.push(lte(recipes.totalTimeMins, input.maxTotalTimeMins));
+      }
+
+      // Reads the score row joined below, so an unscored recipe's null never
+      // matches. A serving variation filters on its own score.
+      if (input?.minHealthScore !== undefined) {
+        conditions.push(gte(recipeHealthScores.score, input.minHealthScore));
       }
 
       // AND semantics, like tags: one EXISTS per ingredient (DEC-100). A
@@ -757,6 +775,19 @@ export const recipesRouter = router({
         )
         .orderBy(sql`lower(${ingredients.name})`, asc(ingredients.id))
         .then((rows) => rows.map(({ id, name }) => ({ id, name })));
+    }),
+
+  // Whether the recipes page has anything its Health Score filter could find.
+  hasHealthScores: protectedProcedure
+    .output(z.boolean())
+    .query(async ({ ctx }): Promise<boolean> => {
+      const rows = await ctx.db
+        .select({ recipeId: recipeHealthScores.recipeId })
+        .from(recipeHealthScores)
+        .innerJoin(recipes, eq(recipes.id, recipeHealthScores.recipeId))
+        .where(pickableRecipesWhere())
+        .limit(1);
+      return rows.length > 0;
     }),
 
   softDelete: protectedProcedure

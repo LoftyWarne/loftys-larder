@@ -18,12 +18,12 @@ Where the next session picks up, and the notes that work in flight needs across 
 
 ## Pick up here
 
-- **Last done:** FEAT-68, ingredient renames and unit changes put health scores out of date (2026-12-26).
+- **Last done:** FEAT-69, the health score filter on the recipes page (2026-12-26), after FEAT-68, ingredient renames and unit changes putting health scores out of date (the same day). FEAT-69's gate check is on **Waiting on you**.
 - **In flight:** nothing.
 - **Next:** FEAT-82. Start with `/feat-kickoff 82`. The FEATs not built, in this order:
     1. FEAT-82, the eval runner and the Plan Proposal set. It times a 14-day plan against the household's library, the biggest unknown.
     2. FEAT-86, the Health Score set, before "Score them" scores existing recipes in bulk: a new scoring model puts every earlier score out of date.
-    3. FEAT-69 and FEAT-70, the rest of health scoring.
+    3. FEAT-70, the rest of health scoring.
     4. FEAT-87, the Recipe Import set, once the `model_usage` table has a few weeks of real corrections to choose inputs from.
 - **Waiting on you.** Most of these come from the 152 entries cleared on 2026-11-22, so "since 2026-11-22 or earlier" means git history has the older entry.
   - **Load the older model records.** All for FEAT-85, since 2026-12-24, blocks nothing:
@@ -39,5 +39,6 @@ Where the next session picks up, and the notes that work in flight needs across 
   - **Check by hand.** This list is the only record that these checks are owed:
     - Gate checks: FEAT-78 to FEAT-81, and FEAT-83 steps 1 and 3 (an in-stock Staple inline with its amount and muted chip; the printed list. Step 2 is covered by e2e). Since 2026-11-22 or earlier, FEAT-83 since 2026-12-10, blocks nothing.
     - Manual verification: FEAT-59 (1–2), FEAT-61 (5, phone layout), FEAT-62 (1–5), FEAT-64 (1–4, including choosing a `.md` in iOS Files), FEAT-65 (1–6), FEAT-66 (1–6), FEAT-71 (1), FEAT-72, FEAT-73 (1–3, including Wake Lock in the iOS home-screen PWA), FEAT-75 (1–2), FEAT-76 (1), FEAT-77 (1), FEAT-81 (3: whether a proposal uses chicken near its Use-by early in the plan; the real call itself is done). Since 2026-11-22 or earlier, blocks nothing.
+    - FEAT-69 gate check (manual verification step 1): pick 7+ on the recipes page, open a recipe, press Back. Since 2026-12-26, blocks nothing.
     - On a real phone: sign-in by code in the installed iOS PWA with a real Resend email (DEC-114), the code field with iOS and Android autofill, and cook mode swipe. Since 2026-11-22 or earlier, blocks nothing.
     - Rehearse the three drills in `OPERATIONS.md` (restore A from a Fly snapshot, restore B from the R2 dump, and a rollback) and log each in its rehearsal log, which is empty: FEAT-51 shipped without them. First insert the canary row (§Canary row), a write to production. Restore A forks the production cluster. The rollback uses `flyctl releases rollback`, which current flyctl may not have: if so, redeploy an earlier image and fix the runbook. Since 2026-06-22, blocks nothing.

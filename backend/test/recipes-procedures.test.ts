@@ -3240,6 +3240,100 @@ describe('recipes procedures', () => {
       expect(second.nextCursor).toBeNull();
     });
 
+    async function score(
+      recipeId: number,
+      value: number,
+      isStale = false,
+    ): Promise<void> {
+      await db
+        .insert(recipeHealthScores)
+        .values({ recipeId, score: value, isStale, model: 'test-model' });
+    }
+
+    it('filters by minimum health score, inclusive, hiding unscored recipes and counting out-of-date scores', async () => {
+      await score(await insertRecipe({ name: 'Six' }), 6);
+      await score(await insertRecipe({ name: 'Seven' }), 7);
+      await score(await insertRecipe({ name: 'Old nine' }), 9, true);
+      await insertRecipe({ name: 'Unscored' });
+
+      expect(await listNames({ minHealthScore: 7 })).toEqual([
+        'Old nine',
+        'Seven',
+      ]);
+      expect(await listNames({ minHealthScore: 9 })).toEqual(['Old nine']);
+    });
+
+    it('filters a serving variation on its own health score', async () => {
+      const base = await insertRecipe({ name: 'Base', isBase: true });
+      const low = await insertRecipe({ name: 'Low', baseRecipeId: base });
+      const high = await insertRecipe({ name: 'High', baseRecipeId: base });
+      await insertRecipe({ name: 'Unscored', baseRecipeId: base });
+      await score(base, 8);
+      await score(low, 5);
+      await score(high, 9);
+
+      expect(await listNames({ minHealthScore: 8 })).toEqual(['Base', 'High']);
+      expect(await listNames({ minHealthScore: 9 })).toEqual(['High']);
+    });
+
+    it('combines the health score filter with another, search and the keyset cursor', async () => {
+      for (const [name, value, totalTimeMins] of [
+        ['Apple crumble', 8, 30],
+        ['Apple pie', 7, 30],
+        ['Apple slow roast', 9, 120],
+        ['Apple tart', 7, 30],
+        ['Apple turnover', 6, 30],
+        ['Banana bread', 9, 30],
+      ] as const) {
+        await score(await insertRecipe({ name, totalTimeMins }), value);
+      }
+      const caller = createCaller(makeContext());
+      const filters = {
+        search: 'apple',
+        maxTotalTimeMins: 60,
+        minHealthScore: 7 as const,
+        limit: 2,
+      };
+
+      const first = await caller.recipes.list(filters);
+      expect(first.items.map((r) => r.name)).toEqual([
+        'Apple crumble',
+        'Apple pie',
+      ]);
+      const second = await caller.recipes.list({
+        ...filters,
+        cursor: first.nextCursor ?? undefined,
+      });
+      expect(second.items.map((r) => r.name)).toEqual(['Apple tart']);
+      expect(second.nextCursor).toBeNull();
+    });
+
+    it('hasHealthScores is true only when a listed recipe has a score', async () => {
+      const caller = createCaller(makeContext());
+      await insertRecipe({ name: 'Unscored' });
+      await score(await insertRecipe({ name: 'Gone', isDeleted: true }), 8);
+      await score(
+        await insertRecipe({
+          name: 'Theirs',
+          householdId: OTHER_HOUSEHOLD_ID,
+        }),
+        8,
+      );
+      expect(await caller.recipes.hasHealthScores()).toBe(false);
+
+      await score(await insertRecipe({ name: 'Ours' }), 3, true);
+      expect(await caller.recipes.hasHealthScores()).toBe(true);
+    });
+
+    it('rejects a minimum health score that is not offered', async () => {
+      const caller = createCaller(makeContext());
+      for (const minHealthScore of [5, 10, 7.5]) {
+        await expect(
+          caller.recipes.list({ minHealthScore: minHealthScore as 7 }),
+        ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+      }
+    });
+
     it('rejects filter lists over their limits and a time limit below 1', async () => {
       const caller = createCaller(makeContext());
       const ids = (count: number): number[] =>

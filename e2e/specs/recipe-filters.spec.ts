@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-import { createRecipe, resetHouseholdData } from '../fixtures/db.ts';
+import {
+  createRecipe,
+  resetHouseholdData,
+  setHealthScore,
+} from '../fixtures/db.ts';
 
 // The recipes page filters by ingredient, time and source, and keeps them in
 // the URL so they survive opening a recipe and pressing Back (DEC-100).
@@ -83,6 +87,53 @@ test.describe('recipe filters', () => {
     await page.getByRole('button', { name: 'Clear filters' }).click();
     await expect(page.getByText('Leek soup')).toBeVisible();
     await expect(page.getByText('Chicken pie')).toBeVisible();
+  });
+
+  test('the health score filter survives Back', async ({ page }) => {
+    for (const [name, score] of [
+      ['Bean chilli', 8],
+      ['Fish pie', 6],
+    ] as const) {
+      const recipe = await createRecipe({
+        name,
+        baseServings: 4,
+        ingredients: [
+          {
+            name: 'Onion',
+            quantity: '1',
+            unit: 'piece',
+            category: 'Fruit & Veg',
+          },
+        ],
+      });
+      await setHealthScore(recipe.id, {
+        score,
+        summary: 'Fine.',
+        suggestion: null,
+      });
+    }
+
+    await page.goto('/recipes');
+    await page.getByRole('button', { name: 'Health score' }).click();
+    const sevenPlus = page.getByRole('radio', { name: '7+' });
+    await sevenPlus.click();
+    await expect(sevenPlus).toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Fish pie')).toBeHidden();
+    await expect(page.getByText('Leek soup')).toBeHidden();
+    await expect(page).toHaveURL(/minHealthScore=7/);
+
+    await page.getByText('Bean chilli').click();
+    await expect(
+      page.getByRole('heading', { name: 'Bean chilli' }),
+    ).toBeVisible();
+    await page.goBack();
+
+    await expect(
+      page.getByRole('button', { name: 'Health score: 7+' }),
+    ).toBeVisible();
+    await expect(page.getByText('Bean chilli')).toBeVisible();
+    await expect(page.getByText('Fish pie')).toBeHidden();
   });
 
   test('the source filter lists only sources in use', async ({ page }) => {

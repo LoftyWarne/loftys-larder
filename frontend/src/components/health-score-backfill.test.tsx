@@ -42,6 +42,7 @@ const utils = {
   recipes: {
     get: { invalidate: getInvalidateMock },
     list: { invalidate: listInvalidateMock },
+    hasHealthScores: { invalidate: otherInvalidateMock },
   },
 };
 

@@ -220,6 +220,15 @@ test.describe('a11y — authed views', () => {
       await runAxe(page, theme);
     });
 
+    test(`the health score filter passes axe in ${theme} theme`, async ({
+      page,
+    }) => {
+      await page.goto('/recipes?minHealthScore=6');
+      await page.getByRole('button', { name: 'Health score: 6+' }).click();
+      await expect(page.getByRole('radio', { name: '6+' })).toBeChecked();
+      await runAxe(page, theme);
+    });
+
     test(`recipe editor passes axe in ${theme} theme`, async ({ page }) => {
       await page.goto('/recipes/new');
       await expect(

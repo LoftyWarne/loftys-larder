@@ -12,6 +12,7 @@ export const NO_RECIPE_FILTERS = {
   ingredients: undefined,
   maxTotal: undefined,
   maxActive: undefined,
+  minHealthScore: undefined,
 } satisfies Record<keyof RecipeFilters, undefined>;
 
 export interface RecipeFilterOption {
@@ -26,7 +27,8 @@ export function hasRecipeFilters(filters: RecipeFilters): boolean {
     filters.sources !== undefined ||
     filters.ingredients !== undefined ||
     filters.maxTotal !== undefined ||
-    filters.maxActive !== undefined
+    filters.maxActive !== undefined ||
+    filters.minHealthScore !== undefined
   );
 }
 
@@ -55,6 +57,7 @@ export function listInputFromSearch(
     ingredientIds: search.ingredients,
     maxTotalTimeMins: search.maxTotal,
     maxActiveTimeMins: search.maxActive,
+    minHealthScore: search.minHealthScore,
     limit,
   };
 }

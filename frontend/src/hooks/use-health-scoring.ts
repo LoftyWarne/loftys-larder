@@ -86,6 +86,8 @@ async function invalidateScored(utils: Utils, recipeId: number): Promise<void> {
   await Promise.all([
     utils.recipes.get.invalidate({ id: recipeId }),
     utils.recipes.list.invalidate(),
+    // The first score makes the recipes page's Health Score filter appear.
+    utils.recipes.hasHealthScores.invalidate(),
     utils.healthScores.forDay.invalidate(),
     utils.healthScores.forPlan.invalidate(),
   ]);

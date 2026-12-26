@@ -44,6 +44,7 @@ vi.mock('@/lib/trpc.ts', () => ({
       listTags: { useQuery: listTagsUseQueryMock },
       listSources: { useQuery: listSourcesUseQueryMock },
       listIngredients: { useQuery: listIngredientsUseQueryMock },
+      hasHealthScores: { useQuery: () => ({ data: false }) },
     },
   },
 }));

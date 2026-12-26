@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import type { UpdateIngredientInput } from '../../shared/src/index.ts';
 import { CURRENT_HOUSEHOLD_ID } from '../src/config.ts';
 import * as schema from '../src/db/schema/index.ts';
 import {
@@ -23,7 +24,9 @@ import {
   recipeMethodIngredients,
   recipes,
 } from '../src/db/schema/recipes.ts';
+import { recipeHealthScores } from '../src/db/schema/recipe-health.ts';
 import { shoppingListItems } from '../src/db/schema/shopping-list.ts';
+import { stockItems } from '../src/db/schema/storage.ts';
 import type { AppContext } from '../src/trpc/context.ts';
 import { appRouter } from '../src/trpc/router.ts';
 import {
@@ -456,6 +459,260 @@ describe('ingredients procedures', () => {
         caller.ingredients.update({ id: 1, patch: { name: 'X' } }),
       ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     });
+  });
+
+  describe('health scores', () => {
+    async function insertScoredRecipe(
+      ingredientIds: number[],
+      options: {
+        householdId?: string;
+        isDeleted?: boolean;
+        isBase?: boolean;
+        baseRecipeId?: number;
+      } = {},
+    ): Promise<number> {
+      const [recipe] = await db
+        .insert(recipes)
+        .values({
+          householdId: options.householdId ?? CURRENT_HOUSEHOLD_ID,
+          name: 'Test Recipe',
+          baseServings: 2,
+          isDeleted: options.isDeleted ?? false,
+          isBase: options.isBase ?? false,
+          baseRecipeId: options.baseRecipeId ?? null,
+        })
+        .returning({ id: recipes.id });
+      if (!recipe) throw new Error('recipe insert failed');
+      for (const ingredientId of ingredientIds) {
+        await db
+          .insert(recipeIngredients)
+          .values({ recipeId: recipe.id, ingredientId, quantity: '100' });
+      }
+      await db
+        .insert(recipeHealthScores)
+        .values({ recipeId: recipe.id, score: 7, model: 'test-model' });
+      return recipe.id;
+    }
+
+    async function staleRecipeIds(): Promise<number[]> {
+      const rows = await db
+        .select({ recipeId: recipeHealthScores.recipeId })
+        .from(recipeHealthScores)
+        .where(eq(recipeHealthScores.isStale, true))
+        .orderBy(recipeHealthScores.recipeId);
+      return rows.map((row) => row.recipeId);
+    }
+
+    // The patch the edit form sends: every field, changed or not.
+    function formPatch(
+      overrides: Partial<UpdateIngredientInput['patch']> = {},
+    ): UpdateIngredientInput['patch'] {
+      return {
+        name: 'Onion',
+        categoryId,
+        defaultUnitId: unitId,
+        isPlant: false,
+        averageShelfLifeDays: null,
+        stapleLocation: null,
+        ...overrides,
+      };
+    }
+
+    it.each([
+      { change: 'a rename', patch: () => ({ name: 'Red Onion' }) },
+      { change: 'a change of case', patch: () => ({ name: 'ONion' }) },
+      { change: 'a new unit', patch: () => ({ defaultUnitId: otherUnitId }) },
+    ])(
+      'marks every recipe using the ingredient on $change',
+      async ({ patch }) => {
+        const onion = await insertIngredient({ name: 'Onion' });
+        const leek = await insertIngredient({ name: 'Leek' });
+        const soup = await insertScoredRecipe([onion, leek]);
+        const stew = await insertScoredRecipe([onion]);
+        await insertScoredRecipe([leek]);
+
+        await createCaller(makeContext()).ingredients.update({
+          id: onion,
+          patch: formPatch(patch()),
+        });
+
+        expect(await staleRecipeIds()).toEqual([soup, stew]);
+      },
+    );
+
+    it.each([
+      { change: 'nothing', patch: () => ({}) },
+      {
+        change: 'only a name that is tidied back',
+        patch: () => ({ name: 'onion' }),
+      },
+      {
+        change: 'the category',
+        patch: () => ({ categoryId: otherCategoryId }),
+      },
+      { change: 'the plant flag', patch: () => ({ isPlant: true }) },
+      {
+        change: 'the shelf life',
+        patch: () => ({ averageShelfLifeDays: 14 }),
+      },
+    ])('marks nothing on saving $change', async ({ patch }) => {
+      const onion = await insertIngredient({ name: 'Onion' });
+      await insertScoredRecipe([onion]);
+
+      await createCaller(makeContext()).ingredients.update({
+        id: onion,
+        patch: formPatch(patch()),
+      });
+
+      expect(await staleRecipeIds()).toEqual([]);
+    });
+
+    it('marks the serving variations of a base that uses the ingredient', async () => {
+      const onion = await insertIngredient({ name: 'Onion' });
+      const rice = await insertIngredient({ name: 'Rice' });
+      const base = await insertScoredRecipe([onion], { isBase: true });
+      const variation = await insertScoredRecipe([rice], {
+        baseRecipeId: base,
+      });
+
+      await createCaller(makeContext()).ingredients.update({
+        id: onion,
+        patch: { name: 'Red Onion' },
+      });
+
+      expect(await staleRecipeIds()).toEqual([base, variation]);
+    });
+
+    it('marks a variation that uses the ingredient itself, and not its base', async () => {
+      const onion = await insertIngredient({ name: 'Onion' });
+      const rice = await insertIngredient({ name: 'Rice' });
+      const base = await insertScoredRecipe([rice], { isBase: true });
+      const variation = await insertScoredRecipe([onion], {
+        baseRecipeId: base,
+      });
+
+      await createCaller(makeContext()).ingredients.update({
+        id: onion,
+        patch: { name: 'Red Onion' },
+      });
+
+      expect(await staleRecipeIds()).toEqual([variation]);
+    });
+
+    it('marks a soft-deleted recipe', async () => {
+      const onion = await insertIngredient({ name: 'Onion' });
+      const deleted = await insertScoredRecipe([onion], { isDeleted: true });
+
+      await createCaller(makeContext()).ingredients.update({
+        id: onion,
+        patch: { name: 'Red Onion' },
+      });
+
+      expect(await staleRecipeIds()).toEqual([deleted]);
+    });
+
+    it('leaves another household’s recipes alone', async () => {
+      const onion = await insertIngredient({ name: 'Onion' });
+      const theirs = await insertIngredient({
+        name: 'Onion',
+        householdId: OTHER_HOUSEHOLD_ID,
+      });
+      await insertScoredRecipe([onion], { householdId: OTHER_HOUSEHOLD_ID });
+      await insertScoredRecipe([theirs], { householdId: OTHER_HOUSEHOLD_ID });
+      const caller = createCaller(makeContext());
+
+      await caller.ingredients.update({
+        id: onion,
+        patch: { name: 'Red Onion' },
+      });
+      await expect(
+        caller.ingredients.update({
+          id: theirs,
+          patch: { name: 'Red Onion' },
+        }),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+      expect(await staleRecipeIds()).toEqual([]);
+    });
+
+    it('marks nothing when the new name is already taken', async () => {
+      const onion = await insertIngredient({ name: 'Onion' });
+      await insertIngredient({ name: 'Leek' });
+      await insertScoredRecipe([onion]);
+
+      await expect(
+        createCaller(makeContext()).ingredients.update({
+          id: onion,
+          patch: { name: 'Leek' },
+        }),
+      ).rejects.toMatchObject({ cause: { code: 'INGREDIENT_NAME_TAKEN' } });
+
+      expect(await staleRecipeIds()).toEqual([]);
+    });
+
+    it('marks nothing when a unit change is refused because the ingredient is in storage', async () => {
+      const onion = await insertIngredient({ name: 'Onion' });
+      await insertScoredRecipe([onion]);
+      await db.insert(stockItems).values({
+        householdId: CURRENT_HOUSEHOLD_ID,
+        ingredientId: onion,
+        quantity: '100',
+        location: 'pantry',
+        addedOn: new Date('2026-06-01'),
+      });
+
+      await expect(
+        createCaller(makeContext()).ingredients.update({
+          id: onion,
+          patch: { defaultUnitId: otherUnitId },
+        }),
+      ).rejects.toMatchObject({ cause: { code: 'INGREDIENT_UNIT_IN_STOCK' } });
+
+      expect(await staleRecipeIds()).toEqual([]);
+    });
+
+    it('doesn’t deadlock with a recipe save that adds the ingredient', async () => {
+      const onion = await insertIngredient({ name: 'Onion' });
+      const leek = await insertIngredient({ name: 'Leek' });
+      const soup = await insertScoredRecipe([onion]);
+
+      // A recipe save by hand: it marks the score, then adds a line.
+      let update!: Promise<unknown>;
+      await db.transaction(async (tx) => {
+        await tx
+          .update(recipeHealthScores)
+          .set({ isStale: true })
+          .where(eq(recipeHealthScores.recipeId, soup));
+        update = createCaller(makeContext()).ingredients.update({
+          id: onion,
+          patch: formPatch({ name: 'Red Onion' }),
+        });
+        await expect.poll(isBlockedOnLock, { timeout: 5000 }).toBe(true);
+        // Still waiting on the mark, so nothing of the rename is committed: a
+        // mark made in a transaction after the write would show the new name.
+        const [stored] = await db
+          .select({ name: ingredients.name })
+          .from(ingredients)
+          .where(eq(ingredients.id, onion));
+        expect(stored?.name).toBe('Onion');
+        await tx
+          .insert(recipeIngredients)
+          .values({ recipeId: soup, ingredientId: leek, quantity: '1' });
+        await tx
+          .insert(recipeIngredients)
+          .values({ recipeId: soup, ingredientId: onion, quantity: '1' });
+      });
+
+      await expect(update).resolves.toMatchObject({ name: 'Red Onion' });
+    });
+
+    async function isBlockedOnLock(): Promise<boolean> {
+      const { rows } = await db.execute(sql`
+        select 1 from pg_stat_activity
+        where datname = current_database() and wait_event_type = 'Lock'
+      `);
+      return rows.length > 0;
+    }
   });
 
   describe('delete', () => {

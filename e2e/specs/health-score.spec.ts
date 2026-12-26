@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-import { createRecipe, resetHouseholdData } from '../fixtures/db.ts';
+import {
+  createRecipe,
+  resetHouseholdData,
+  setHealthScore,
+} from '../fixtures/db.ts';
 
 // Health scoring on the `fake` scorer (DEC-112), which scores every recipe 7
 // with this summary.
@@ -97,5 +101,33 @@ test.describe('AI health scores', () => {
 
     await page.goto('/recipes');
     await expect(page.getByText('7/10', { exact: true })).toHaveCount(3);
+  });
+
+  test('renaming an ingredient puts the score of a recipe using it out of date', async ({
+    page,
+  }) => {
+    const recipe = await lentilSoup();
+    await setHealthScore(recipe.id, {
+      score: 8,
+      summary: 'Lots of fibre.',
+      suggestion: null,
+    });
+
+    await page.goto('/ingredients');
+    await page.getByRole('button', { name: 'Edit' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit ingredient' });
+    await dialog.getByLabel('Name').fill('Green lentils');
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.goto(`/recipes/${String(recipe.id)}`);
+    await expect(
+      page.getByRole('region', { name: 'AI health score' }),
+    ).toContainText('out of date');
+
+    await page.goto('/settings');
+    await expect(
+      page.getByRole('region', { name: 'Health scores' }),
+    ).toContainText('1 recipe needs a health score');
   });
 });

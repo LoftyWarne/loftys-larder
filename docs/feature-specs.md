@@ -3295,7 +3295,7 @@ Steps 1 and 2 moved out with the eval runner (kick-off, 2026-10-04), and are now
 
 **Estimate:** 0.5 day. **Depends on:** FEAT-57; FEAT-66 for the effect to show. **Enables:** none specifically.
 
-**Status:** Not built.
+**Status:** Shipped 2026-12-26.
 
 **Files:**
 - `backend/src/lib/health-score-staleness.ts`: mark every recipe with a line using an ingredient
@@ -4660,7 +4660,7 @@ Every dependency added must support ESM. Encountering a CJS-only package three m
 
 **Threads through:** FEAT-57 (the helper and the four current write paths), FEAT-66 (the scoring write), FEAT-68 (ingredient renames and unit changes), and any future write that changes a recipe's ingredients, method text, servings, nutrition or base link.
 
-A stored health score (DEC-101) is only trustworthy if it's marked stale when its recipe changes. **Every such write calls `markHealthScoreStale` from `backend/src/lib/health-score-staleness.ts` inside its transaction**, comparing old and new first wherever the client re-sends unchanged data. A missed path leaves an out-of-date score looking current. FEAT-68 adds the one such write outside a recipe: renaming a household ingredient or changing its unit marks every recipe using it. The scoring write itself discards a result whose recipe changed while it was being scored (DEC-112).
+A stored health score (DEC-101) is only trustworthy if it's marked stale when its recipe changes. **Every such write to a recipe calls `markHealthScoreStale` from `backend/src/lib/health-score-staleness.ts` inside its transaction**, comparing old and new first wherever the client re-sends unchanged data. A missed path leaves an out-of-date score looking current. An ingredient edit counts too: renaming a household ingredient or changing its unit calls `markHealthScoresStaleForIngredient` from the same file, which marks every recipe using it. It runs before the transaction locks the ingredient row, because a recipe save locks a score and then its ingredients. The scoring write itself discards a result whose recipe changed while it was being scored (DEC-112).
 
 ### 22. Model features
 

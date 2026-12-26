@@ -87,6 +87,25 @@ export function hourInLondon(now: Date = new Date()): number {
   return hour === 24 ? 0 : hour;
 }
 
+const LONDON_TIME_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/London',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+// The London clock time `seconds` from now, as "15:40". Rounded up to the next
+// minute, so that time has really passed when the clock shows it (DEC-33).
+export function londonClockTimeAfter(
+  seconds: number,
+  now: Date = new Date(),
+): string {
+  const at = now.getTime() + seconds * 1000;
+  return LONDON_TIME_FORMATTER.format(
+    new Date(Math.ceil(at / 60_000) * 60_000),
+  );
+}
+
 // Shifts a civil date by a whole number of days, returning YYYY-MM-DD. Uses
 // UTC arithmetic (like `eachDateInRange`) so DST transitions never nudge the
 // result off by an hour and across a day boundary.

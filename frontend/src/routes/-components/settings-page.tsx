@@ -10,6 +10,7 @@ import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { DangerConfirmDialog } from '@/components/danger-confirm-dialog.tsx';
+import { HealthScoreBackfill } from '@/components/health-score-backfill.tsx';
 import { SignInCodeForm } from '@/components/sign-in-code-form.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { Input } from '@/components/ui/input.tsx';
@@ -273,6 +274,8 @@ export function SettingsPage(): React.ReactElement {
         Ingredients
         <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
       </Link>
+
+      <HealthScoreBackfill />
 
       <DangerZone
         email={me.email}

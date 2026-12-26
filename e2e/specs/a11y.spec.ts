@@ -733,6 +733,10 @@ test.describe('a11y — authed views', () => {
       await expect(
         page.getByRole('heading', { name: /settings/i }),
       ).toBeVisible();
+      // With recipes due, so the scan covers the Health scores section.
+      await expect(
+        page.getByRole('button', { name: 'Score them' }),
+      ).toBeVisible();
       await runAxe(page, theme);
     });
   }

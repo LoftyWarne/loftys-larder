@@ -67,4 +67,35 @@ test.describe('AI health scores', () => {
       section.getByRole('button', { name: 'Rescore' }),
     ).toBeVisible();
   });
+
+  test('Score them on Settings scores every recipe that needs one', async ({
+    page,
+  }) => {
+    await lentilSoup();
+    for (const name of ['Leek soup', 'Pea soup']) {
+      await createRecipe({
+        name,
+        baseServings: 4,
+        ingredients: [
+          {
+            name: `${name} veg`,
+            quantity: '250',
+            unit: 'g',
+            category: 'Pantry',
+          },
+        ],
+      });
+    }
+
+    await page.goto('/settings');
+    const section = page.getByRole('region', { name: 'Health scores' });
+    await expect(section).toContainText('3 recipes need a health score');
+    await section.getByRole('button', { name: 'Score them' }).click();
+
+    await expect(section).toContainText('Scored 3 recipes.');
+    await expect(section).toContainText('Every recipe has a current score.');
+
+    await page.goto('/recipes');
+    await expect(page.getByText('7/10', { exact: true })).toHaveCount(3);
+  });
 });

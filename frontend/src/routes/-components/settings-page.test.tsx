@@ -71,6 +71,11 @@ vi.mock('@tanstack/react-router', () => ({
   ),
 }));
 
+// Tested on its own, in health-score-backfill.test.tsx.
+vi.mock('@/components/health-score-backfill.tsx', () => ({
+  HealthScoreBackfill: () => <section aria-label="Health scores" />,
+}));
+
 import { SettingsPage } from './settings-page.tsx';
 
 const ME = {
@@ -305,6 +310,14 @@ describe('SettingsPage', () => {
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent(/saved/i);
     });
+  });
+
+  it('has the Health scores section', () => {
+    setup();
+    render(<SettingsPage />);
+    expect(
+      screen.getByRole('region', { name: 'Health scores' }),
+    ).toBeInTheDocument();
   });
 
   describe('Danger zone', () => {

@@ -61,16 +61,17 @@ const ALL_NAV: NavItem[] = [
 ];
 
 // Health scoring sits above both shells, so crossing the `lg` breakpoint
-// doesn't drop recipes waiting to be scored. So does the sync of shopping-list
-// ticks, which must run whichever screen is open. Cook mode has no shell: its own
-// Back/Next bar takes the bottom of the screen, and it has its own Exit
-// (DEC-116).
+// doesn't drop recipes waiting to be scored or a "Score them" run. So does the
+// sync of shopping-list ticks, which must run whichever screen is open. Cook
+// mode has no shell: its own Back/Next bar takes the bottom of the screen, and
+// it has its own Exit (DEC-116).
 export function AuthedLayout(): React.ReactElement {
   const isLargeViewport = useIsLargeViewport();
   const matchRoute = useMatchRoute();
   const isCookMode = matchRoute({ to: '/recipes/$recipeId/cook' }) !== false;
+  const isOnSettings = matchRoute({ to: '/settings' }) !== false;
   return (
-    <HealthScoringProvider>
+    <HealthScoringProvider isOnSettings={isOnSettings}>
       <OfflineQueueSyncProvider>
         {isCookMode ? (
           <Outlet />

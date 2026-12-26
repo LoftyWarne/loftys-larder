@@ -8,6 +8,7 @@ import {
   formatDayLabel,
   formatShortDayRangeLabel,
   hourInLondon,
+  londonClockTimeAfter,
   parseCivilDate,
   isPastPlan,
   todayInLondon,
@@ -195,5 +196,25 @@ describe('isPastPlan', () => {
     expect(isPastPlan('2026-06-21', '2026-06-21')).toBe(false);
     expect(isPastPlan('2026-06-21', '2026-06-22')).toBe(true);
     expect(isPastPlan('2026-06-21', '2026-06-20')).toBe(false);
+  });
+});
+
+describe('londonClockTimeAfter', () => {
+  it('gives the London time in summer', () => {
+    expect(
+      londonClockTimeAfter(30 * 60, new Date('2026-06-24T14:10:00Z')),
+    ).toBe('15:40');
+  });
+
+  it('rounds up to the next minute', () => {
+    expect(londonClockTimeAfter(61, new Date('2026-01-14T09:00:00Z'))).toBe(
+      '09:02',
+    );
+  });
+
+  it('wraps past midnight', () => {
+    expect(londonClockTimeAfter(3600, new Date('2026-01-14T23:30:00Z'))).toBe(
+      '00:30',
+    );
   });
 });

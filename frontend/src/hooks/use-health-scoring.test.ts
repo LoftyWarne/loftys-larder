@@ -14,6 +14,7 @@ const {
   listInvalidateMock,
   forDayInvalidateMock,
   forPlanInvalidateMock,
+  dueInvalidateMock,
 } = vi.hoisted(() => ({
   scoreMock: vi.fn(),
   dueFetchMock: vi.fn(),
@@ -21,11 +22,12 @@ const {
   listInvalidateMock: vi.fn().mockResolvedValue(undefined),
   forDayInvalidateMock: vi.fn().mockResolvedValue(undefined),
   forPlanInvalidateMock: vi.fn().mockResolvedValue(undefined),
+  dueInvalidateMock: vi.fn().mockResolvedValue(undefined),
 }));
 
 const utils = {
   healthScores: {
-    due: { fetch: dueFetchMock },
+    due: { fetch: dueFetchMock, invalidate: dueInvalidateMock },
     forDay: { invalidate: forDayInvalidateMock },
     forPlan: { invalidate: forPlanInvalidateMock },
   },
@@ -150,6 +152,8 @@ describe('useHealthScoringQueue', () => {
     expect(listInvalidateMock).toHaveBeenCalled();
     expect(forDayInvalidateMock).toHaveBeenCalled();
     expect(forPlanInvalidateMock).toHaveBeenCalled();
+    // Settings' count of what's due.
+    expect(dueInvalidateMock).toHaveBeenCalled();
 
     await act(async () => {
       held[1]?.resolve(scored());

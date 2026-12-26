@@ -18,12 +18,12 @@ Where the next session picks up, and the notes that work in flight needs across 
 
 ## Pick up here
 
-- **Last done:** FEAT-85, usage data for the model features (2026-12-24). Its steps after the deploy are on **Waiting on you**, with a deadline.
+- **Last done:** FEAT-67, "Score them" on Settings (2026-12-26). Its manual steps are on **Waiting on you**.
 - **In flight:** nothing.
 - **Next:** FEAT-82. Start with `/feat-kickoff 82`. The FEATs not built, in this order:
     1. FEAT-82, the eval runner and the Plan Proposal set. It times a 14-day plan against the household's library, the biggest unknown.
-    2. FEAT-86, the Health Score set, before FEAT-67 scores existing recipes in bulk: a new scoring model puts every earlier score out of date.
-    3. FEAT-67 to FEAT-70, the rest of health scoring.
+    2. FEAT-86, the Health Score set, before "Score them" scores existing recipes in bulk: a new scoring model puts every earlier score out of date.
+    3. FEAT-68 to FEAT-70, the rest of health scoring.
     4. FEAT-87, the Recipe Import set, once the `model_usage` table has a few weeks of real corrections to choose inputs from.
 - **Waiting on you.** Most of these come from the 152 entries cleared on 2026-11-22, so "since 2026-11-22 or earlier" means git history has the older entry.
   - **Before 2027-01-19,** when Axiom starts to delete the records made since the 2026-12-20 export. All for FEAT-85, since 2026-12-24, blocks nothing:
@@ -33,6 +33,7 @@ Where the next session picks up, and the notes that work in flight needs across 
     - **With no signal, reloading or opening the app shows "Something went wrong!", not the saved shopping list.** Found on 2026-12-23 with a browser probe. The list is cached, but `authedBeforeLoad` calls `getSession`, which throws offline, so FEAT-42's "reload still shows the last-fetched list" doesn't hold. The fix has to choose what a signed-in screen may show when the session can't be checked. Look at this with it: on a slow signal, the service worker can answer with a list saved before the ticks synced, so they look lost until the next read (found by reading the code, not reproduced). Put off by the user on 2026-12-23; start with the options for that screen. Blocks nothing.
   - **Try, with the real model:**
     - FEAT-74, reading 1: a 14-day Plan Proposal call has been timed only against the 14-recipe dev library, not the household's. If it doesn't fit one request, concern #22's background-work trigger fires and DEC-117 is amended. Since 2026-11-22 or earlier, blocks nothing.
+    - FEAT-67, manual steps 1–3, with the real `anthropic` adapter (the gate check is steps 1 and 2). Don't run "Score them" over the whole library in production before FEAT-86: a new scoring model would put every score out of date. Since 2026-12-26, blocks nothing.
     - FEAT-66, gate steps 1–3, with the real `anthropic` adapter. Step 2 is the three-recipe consistency check that FEAT-86 compares its numbers with. Since 2026-11-22 or earlier, blocks FEAT-86.
     - The real `anthropic` adapter hasn't been called for FEAT-63, FEAT-64, FEAT-65 (including an 8-page PDF against the 75 s limit), or FEAT-81 (step 3). The rule is one real call before a feature's first deploy, and these are all deployed. Since 2026-11-22 or earlier, blocks nothing.
   - **Check by hand.** This list is the only record that these checks are owed:

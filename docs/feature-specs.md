@@ -3250,7 +3250,7 @@ Steps 1 and 2 moved out with the eval runner (kick-off, 2026-10-04), and are now
 
 **Estimate:** 0.5–1 day. **Depends on:** FEAT-66. Best after FEAT-86: if that changes the scoring model, every score made before it goes out of date. **Enables:** none specifically.
 
-**Status:** Not built.
+**Status:** Shipped 2026-12-26.
 
 **Files:**
 - `frontend/src/routes/-components/settings-page.tsx`, `frontend/src/components/health-score-backfill.tsx` (new)
@@ -3276,7 +3276,7 @@ Steps 1 and 2 moved out with the eval runner (kick-off, 2026-10-04), and are now
 
 **Manual verification:**
 1. With a real key and a few unscored recipes, run "Score them". Afterwards, each of their cards on the recipes page shows a score.
-2. Set `HEALTH_SCORE_SINCE` to today and restart. Settings counts every earlier score as from an older scorer, and their recipe pages don't show them as out of date. Run it, then set the date back.
+2. Set `HEALTH_SCORE_SINCE` to tomorrow's date and restart. Settings counts every earlier score as from an older scorer, and their recipe pages don't show them as out of date. Run it, then set the date back. Until you do, the scores made by the run still count as older, so the count only clears once the date is back.
 3. With more than 30 recipes due, the run stops at the limit with a count left.
 
 **Common gotchas:**
@@ -4151,6 +4151,7 @@ It returns that slot's items and a new reason, normalised by FEAT-74's and FEAT-
 - A Plan Proposal run compares Opus 5.6 and Sonnet 5.6 at two effort levels each, with times against the 75-second limit, recorded in the session notes. `MEAL_PLAN_MODEL` and `MEAL_PLAN_EFFORT` are set from it
 
 **Implementation notes:**
+- After `HEALTH_SCORE_SINCE` moves, the planner is told that a score from an older scorer is out of date because the recipe changed (`plan-proposal/request.ts`, `meal-planner/anthropic-prompt.ts`), which isn't true. Correct it where the eval set can measure the change.
 - Real provider calls cost money: every run is the user's decision, and the runner never runs in CI.
 - Proposals go to the terminal or a gitignored file, never to Axiom or Sentry. No `console.log`: write through Pino or `process.stdout.write`.
 - Plan Proposal inputs (DEC-117, DEC-118): seven, each a whole-plan request exported from real wizard inputs:

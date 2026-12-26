@@ -53,8 +53,19 @@ vi.mock('@/components/offline-queue-sync-provider.tsx', () => ({
 }));
 
 vi.mock('@/components/health-scoring-provider.tsx', () => ({
-  HealthScoringProvider: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="health-scoring-provider">{children}</div>
+  HealthScoringProvider: ({
+    isOnSettings,
+    children,
+  }: {
+    isOnSettings: boolean;
+    children: React.ReactNode;
+  }) => (
+    <div
+      data-testid="health-scoring-provider"
+      data-on-settings={String(isOnSettings)}
+    >
+      {children}
+    </div>
   ),
 }));
 
@@ -130,6 +141,21 @@ describe('AuthedLayout', () => {
       render(<AuthedLayout />);
       expect(screen.getByTestId('health-scoring-provider')).toContainElement(
         screen.getByTestId('outlet'),
+      );
+    },
+  );
+
+  it.each(['/settings', '/recipes'])(
+    'tells health scoring whether this is Settings (%s)',
+    (path) => {
+      mockIsLargeViewport(false);
+      matchRouteMock.mockImplementation(({ to }: { to: string }) =>
+        to === path ? {} : false,
+      );
+      render(<AuthedLayout />);
+      expect(screen.getByTestId('health-scoring-provider')).toHaveAttribute(
+        'data-on-settings',
+        String(path === '/settings'),
       );
     },
   );

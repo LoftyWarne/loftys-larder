@@ -43,6 +43,8 @@ Then ask with the AskUserQuestion tool, or in the message if it isn't available:
 - **Commit and push:** the same, and say in the option if a push deploys.
 - **Not yet:** say that `/feat-verify $ARGUMENTS` in a fresh session verifies again after a user step.
 
+In a cloud session, both commit options also say that closing pushes a row to the private `brain` repo.
+
 Only when the user says to commit, by a button or in words:
 
 1. Run `.claude/scripts/tree-hash.sh --code`. If its output differs from the pass's code hash, code changed after the pass: verify again first, unless the user waives that in words; record the waiver in the entry and name it in the commit body.
@@ -54,5 +56,12 @@ Only when the user says to commit, by a button or in words:
    python3 ~/Projects/brain/scripts/feat-run.py $ARGUMENTS --tier <tier> --path <full or combined> --rounds <blockers and suggests per round, e.g. 4,1,0> --areas "<the same by area>" --verify <pass, or what failed> --waived "<what, or none>"
    ```
 
-   It adds one row to the brain's log, outside this repo. If the script isn't there, as in a cloud session, give the user that command filled in, to run later.
+   It adds one row to the brain's log, outside this repo. If the script isn't there, as in a cloud session:
+
+   1. Attach the user's private `brain` repo with push access, now and not earlier in the session, and clone it beside this repo, never inside it. The option the user chose covers this and the push, so don't ask again; if a tool asks for permission, the user answers it. Attaching a repo can turn this project's settings off, so keep attribution trailers out of any later commit yourself.
+   2. From this repo, run the same command with the clone's `scripts/feat-run.py` and `--dry-run`. It prints how many sessions it counted. If the entry shows that part of the FEAT ran in another session, such as a kick-off, review or verify pass on another machine, add `--partial`.
+   3. Run it again with `--push` in place of `--dry-run`. It commits and pushes one row to `brain`'s `main`. Change nothing else in the clone.
+   4. Say whether the row was pushed, with its cost and minutes, and whether they're partial. If a step fails, don't work around it. Say what failed, and tell the user to run `git -C ~/Projects/brain pull --ff-only` on their own machine, then:
+      - if the script printed the row, check that `feat-runs.md` doesn't have it already, and paste that row in as the last line. Give them the row
+      - if it didn't, run the first command from this repo's folder. Give it to them filled in
 5. End by asking: "Anything about how you work worth a `/note`?"

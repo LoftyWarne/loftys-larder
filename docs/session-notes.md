@@ -18,12 +18,12 @@ Where the next session picks up, and the notes that work in flight needs across 
 
 ## Pick up here
 
-- **Last done:** FEAT-67, "Score them" on Settings (2026-12-26). Its manual steps are on **Waiting on you**.
+- **Last done:** FEAT-68, ingredient renames and unit changes put health scores out of date (2026-12-26).
 - **In flight:** nothing.
 - **Next:** FEAT-82. Start with `/feat-kickoff 82`. The FEATs not built, in this order:
     1. FEAT-82, the eval runner and the Plan Proposal set. It times a 14-day plan against the household's library, the biggest unknown.
     2. FEAT-86, the Health Score set, before "Score them" scores existing recipes in bulk: a new scoring model puts every earlier score out of date.
-    3. FEAT-68 to FEAT-70, the rest of health scoring.
+    3. FEAT-69 and FEAT-70, the rest of health scoring.
     4. FEAT-87, the Recipe Import set, once the `model_usage` table has a few weeks of real corrections to choose inputs from.
 - **Waiting on you.** Most of these come from the 152 entries cleared on 2026-11-22, so "since 2026-11-22 or earlier" means git history has the older entry.
   - **Before 2027-01-19,** when Axiom starts to delete the records made since the 2026-12-20 export. All for FEAT-85, since 2026-12-24, blocks nothing:

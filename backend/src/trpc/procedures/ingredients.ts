@@ -28,6 +28,10 @@ import { shoppingListItems } from '../../db/schema/shopping-list.ts';
 import { stockItems } from '../../db/schema/storage.ts';
 import { makeWithTransaction } from '../../db/withTransaction.ts';
 import {
+  ingredientScoredFieldsChanged,
+  markHealthScoresStaleForIngredient,
+} from '../../lib/health-score-staleness.ts';
+import {
   applyStapleLocation,
   clearStapleTicks,
   needsRestock,
@@ -201,6 +205,13 @@ export const ingredientsRouter = router({
       let updatedId: number | undefined;
       try {
         updatedId = await withTransaction(async (tx) => {
+          // Before any lock on the ingredient row. A recipe save locks a score
+          // and then the ingredients of its new lines, so the reverse order
+          // here could deadlock.
+          if (await ingredientScoredFieldsChanged(tx, id, patch)) {
+            await markHealthScoresStaleForIngredient(tx, id);
+          }
+
           if (patch.stapleLocation !== undefined) {
             await applyStapleLocation(
               tx,

@@ -132,7 +132,7 @@ Each rule names its source.
 - A recipe is a base (`is_base`), a variation of one base (`base_recipe_id`), or standalone, two levels at most; a CHECK enforces it. (DEC-23, DEC-87)
 - A slot's state is its `slot_type` enum (`empty`, `recipe`, `eat_out`, `takeaway`, `leftovers`), not a placeholder recipe. (DEC-25)
 - Plant points are computed on read, never stored. (DEC-32)
-- Every write that concern #21 lists calls `markHealthScoreStale` inside its transaction: a recipe's ingredients, method text, servings, nutrition or base. (DEC-101)
+- Every write that concern #21 lists marks the scores it affects inside its transaction: `markHealthScoreStale` for a recipe's ingredients, method text, servings, nutrition or base, and `markHealthScoresStaleForIngredient` for an ingredient's name or unit. (DEC-101)
 - Every read that shows held stock, or plans against it, calls `settleReservations` (`backend/src/lib/stock-settlement.ts`) first, inside its transaction. A read that skips it shows food already eaten. (DEC-118, concern #23)
 - Shared resources are last-write-wins, with no row-version columns or concurrency tokens. (DEC-36)
 - Account deletion tombstones, in FEAT-35's sequence, rather than cascading. A new table with a user FK extends that sequence. (DEC-29, concern #15)

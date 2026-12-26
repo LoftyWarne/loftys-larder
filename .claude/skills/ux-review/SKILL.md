@@ -134,7 +134,7 @@ Once the user has decided, write to `docs/ux-findings.md`. If it doesn't exist, 
 It has a section per journey, holding:
 
 - the date, the counts, and what wasn't covered
-- **the seed**: how many recipes, plan days and stock items, and anything unusual
+- **the seed**: `normal` or `large`, one cook or two, its hash (`git rev-parse --short HEAD:backend/src/db/seeds`), and each change the spec made to it. If `git status --short backend/src/db/seeds` lists anything, the hash doesn't cover it: say so beside the hash
 - **the steps**: the normal path as a numbered list, one tap or entry a line, so that a retest can follow it
 - the findings: number, problem or opportunity, evidence, score, route, state
 

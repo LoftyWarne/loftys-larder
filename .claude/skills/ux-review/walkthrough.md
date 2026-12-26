@@ -12,8 +12,9 @@ How `/ux-review` drives the app. It uses the e2e server and its own `lofty_e2e` 
 
 ## Write the spec
 
-- **Seed** with the helpers in `e2e/fixtures/`, with made-up names and a library like a real household's: about 30 recipes, a full week planned, some stock. Write down the seed's shape for the record.
-- **Separate tests** for the normal path and each awkward state. Each calls `resetHouseholdData()` and seeds first, and sets `test.setTimeout(180_000)`: the default is 30 seconds.
+- **Seed** with `seedSampleHousehold()` from `e2e/fixtures/sample-household.ts`. It wipes `lofty_e2e`'s household and fills it with the shared sample one: about 30 recipes, last week's plan and a current one, a part-done shopping list, stock, Staples and health scores. `seedSampleHousehold({ size: 'large' })` has 120 recipes and a full 14-day plan. For nothing there yet, call `resetHouseholdData()` instead.
+- **Change the seed only if the journey needs it**, with the helpers in `e2e/fixtures/`, and write down each change for the record. If the sample household lacks something most journeys would want, say so in the report instead of building it in the spec.
+- **Separate tests** for the normal path and each awkward state. Each seeds first, and sets `test.setTimeout(180_000)`: the default is 30 seconds.
 - **At each step**, wait for the screen's content, then save to `testInfo.outputPath()`, numbered in order:
   - a screenshot of the viewport, which shows what a cook sees and can reach
   - a full-page one too, if the screen scrolls
@@ -61,7 +62,7 @@ The model features use `fake` adapters here. Judge the screens around a result, 
 ## Two cooks
 
 - **Both changing one thing:** two browser contexts. They're the same signed-in user, which is fine for shared data.
-- **Screens that list the cooks,** such as who's eating: insert a second, made-up `users` row (`id`, `name`, an `example.com` `email`) through `getPool()`. `resetHouseholdData()` leaves users alone, so reset the household data and delete the row both before inserting it, in case an earlier run was stopped, and in `afterAll`.
+- **Screens that list the cooks,** such as who's eating: `seedSampleHousehold({ secondCook: true })` adds a made-up account, Robin, who eats, cooks and rates. Every other call removes Robin, so a stopped run can't leave two cooks for the next one. Call `removeSecondCook()` in `afterAll`, because the ordinary specs expect one.
 - **Signed in as the second cook** isn't possible: e2e allows one email.
 
 ## First run

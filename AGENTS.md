@@ -89,6 +89,7 @@ The `package.json` scripts are the source of truth.
 
 - Check everything: the **check command** in §Workflow inputs.
 - Dev: `pnpm dev` starts Postgres, migrates, seeds, then runs the backend (`:3000`) and frontend (`:5173`).
+- Sample household: `pnpm dev` fills an empty dev database with it and leaves one in use alone. `pnpm --filter backend seed:reset` wipes the household's data and refills it, with a plan around today; accounts and the model usage log stay, recipe drafts go. Run it after your first sign-in on a new database, to add diners, ratings and comments, and whenever the plan has aged. Add `--size=large` for 120 recipes and a 14-day plan. It refuses any database that isn't local and named `*_dev` or `*_e2e`. A new screen state belongs in `backend/src/db/seeds/sample/`.
 - e2e: `pnpm --filter backend build`, then `pnpm e2e`. Playwright runs the built server.
 - New migration: `pnpm --filter backend db:generate`.
 - Deploy: CI deploys `main` after it passes; `fly.toml`'s `release_command` migrates and seeds. Rollback is in `OPERATIONS.md` § Releases and rollback.

@@ -78,7 +78,7 @@ function runMigrations(): void {
 
 // Idempotent (ON CONFLICT DO NOTHING). The seed mirrors
 // `backend/src/db/seeds/{reference,household}.ts` — only the mandatory rows
-// `runSeeds` writes; the dev-only sample recipes from `runDevSeeds` are
+// `runSeeds` writes; the dev-only sample household from `runDevSeeds` is
 // deliberately excluded.
 async function seedReferenceAndHousehold(): Promise<void> {
   const client = await getPool().connect();

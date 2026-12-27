@@ -2,6 +2,7 @@ import { useDraggable } from '@dnd-kit/core';
 import type { ListRecipesCursor, RecipeListItem } from '@loftys-larder/shared';
 import { useEffect, useState } from 'react';
 
+import { HealthScoreChip } from '@/components/health-score-chip.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { TagFilter } from '@/components/tag-filter.tsx';
 import { Input } from '@/components/ui/input.tsx';
@@ -155,6 +156,11 @@ function RecipeBankRow({
           <span className="text-xs text-muted-foreground">
             {String(recipe.baseServings)} servings
             {recipe.isBase && ' · base'}
+            <HealthScoreChip
+              healthScore={recipe.healthScore}
+              compact
+              className="ml-1 align-middle"
+            />
           </span>
         </span>
       </button>

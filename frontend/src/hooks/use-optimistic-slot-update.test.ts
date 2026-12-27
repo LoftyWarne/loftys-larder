@@ -103,6 +103,7 @@ const ITEM_PREVIEW: PlanSlotItem = {
   fromStorage: 0,
   reserved: 0,
   storageLocations: [],
+  healthScore: null,
   sortOrder: 0,
 };
 

@@ -9,6 +9,7 @@ import {
 import { CURRENT_HOUSEHOLD_ID } from '../config.ts';
 import * as schema from '../db/schema/index.ts';
 import { mealPlanSlotItems } from '../db/schema/meal-plans.ts';
+import { recipeHealthScores } from '../db/schema/recipe-health.ts';
 import { recipes } from '../db/schema/recipes.ts';
 import { stockItems, stockReservations } from '../db/schema/storage.ts';
 import type { Tx } from '../db/withTransaction.ts';
@@ -47,9 +48,12 @@ export async function loadSlotItems(
       isBase: recipes.isBase,
       baseRecipeId: recipes.baseRecipeId,
       isDeleted: recipes.isDeleted,
+      healthScore: recipeHealthScores.score,
+      healthScoreIsStale: recipeHealthScores.isStale,
     })
     .from(mealPlanSlotItems)
     .innerJoin(recipes, eq(mealPlanSlotItems.recipeId, recipes.id))
+    .leftJoin(recipeHealthScores, eq(recipeHealthScores.recipeId, recipes.id))
     .where(inArray(mealPlanSlotItems.slotId, [...slotIds]))
     .orderBy(
       asc(mealPlanSlotItems.slotId),
@@ -73,6 +77,10 @@ export async function loadSlotItems(
       fromStorage: row.fromStorage,
       reserved: Number(row.reserved),
       storageLocations: row.storageLocations.filter(isStorageLocation),
+      healthScore:
+        row.healthScore === null || row.healthScoreIsStale === null
+          ? null
+          : { score: row.healthScore, isStale: row.healthScoreIsStale },
       sortOrder: row.sortOrder,
     };
     const list = bySlot.get(row.slotId);

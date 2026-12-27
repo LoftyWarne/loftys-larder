@@ -105,4 +105,19 @@ describe('RecipeBank', () => {
       screen.getByRole('button', { name: /load more/i }),
     ).toBeInTheDocument();
   });
+
+  it("shows each recipe's health score, and none for an unscored one", () => {
+    setup({
+      items: [{ ...TOMATO, healthScore: { score: 7, isStale: true } }, ROAST],
+    });
+    render(<RecipeBank />);
+    expect(
+      screen.getByRole('button', {
+        name: /tomato pasta.*ai health score 7 out of 10, out of date/i,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /roast chicken/i }),
+    ).not.toHaveTextContent('/10');
+  });
 });

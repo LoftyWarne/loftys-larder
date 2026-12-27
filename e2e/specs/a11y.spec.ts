@@ -104,6 +104,14 @@ async function seedAuthedFixture(): Promise<SeededAuthedFixture> {
   return { planId: plan.id, scoredRecipeId: batchMeal.id };
 }
 
+// The seeded plan's two dishes carry a current and an out-of-date score, so
+// the scan that follows covers both looks of the planner's chip.
+async function expectHealthChips(page: Page): Promise<void> {
+  const slots = page.locator('[data-slot-id]');
+  await expect(slots.getByText('6/10').first()).toBeVisible();
+  await expect(slots.getByText('7/10').first()).toBeVisible();
+}
+
 async function runAxe(page: Page, theme: Theme): Promise<void> {
   // Emulating `prefers-color-scheme` flips ThemeProvider via its matchMedia
   // listener — the seeded e2e user is on `themePreference: 'system'`, so the
@@ -347,6 +355,7 @@ test.describe('a11y — authed views', () => {
     test(`planner passes axe in ${theme} theme`, async ({ page }) => {
       await page.goto(`/plans/${String(fixture.planId)}`);
       await expect(page.locator('[data-slot-id]').first()).toBeVisible();
+      await expectHealthChips(page);
       await runAxe(page, theme);
     });
 
@@ -366,6 +375,7 @@ test.describe('a11y — authed views', () => {
           ),
         )
         .toBe(true);
+      await expectHealthChips(page);
       await runAxe(page, theme);
     });
 

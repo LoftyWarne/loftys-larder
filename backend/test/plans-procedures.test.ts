@@ -25,6 +25,7 @@ import {
   mealPlanSlotItems,
   mealPlanSlots,
 } from '../src/db/schema/meal-plans.ts';
+import { recipeHealthScores } from '../src/db/schema/recipe-health.ts';
 import { recipes } from '../src/db/schema/recipes.ts';
 import { mealOccasions } from '../src/db/schema/reference.ts';
 import { formatCivilDate, todayInLondon } from '../src/lib/date-utils.ts';
@@ -552,6 +553,7 @@ describe('plans procedures', () => {
           fromStorage: 0,
           reserved: 0,
           storageLocations: [],
+          healthScore: null,
           sortOrder: 0,
         },
       ]);
@@ -576,6 +578,77 @@ describe('plans procedures', () => {
       await expect(caller.plans.get({ id: otherId })).rejects.toMatchObject({
         code: 'NOT_FOUND',
       });
+    });
+  });
+
+  describe('dish health scores', () => {
+    async function planWithDishes(): Promise<{
+      planId: number;
+      slotId: number;
+      scoredId: number;
+      outOfDateId: number;
+      unscoredId: number;
+    }> {
+      const today = todayInLondon();
+      const scoredId = await insertRecipe('Lentil soup');
+      const outOfDateId = await insertRecipe('Lasagne', { isDeleted: true });
+      const unscoredId = await insertRecipe('Fry-up');
+      await db.insert(recipeHealthScores).values([
+        { recipeId: scoredId, score: 8, model: 'fake', isStale: false },
+        { recipeId: outOfDateId, score: 4, model: 'fake', isStale: true },
+      ]);
+      const planId = await insertPlan({ startDate: today, endDate: today });
+      const occasionId = occasionIds[0];
+      if (occasionId === undefined) throw new Error('expected occasion');
+      const [slot] = await db
+        .insert(mealPlanSlots)
+        .values({ planId, date: today, occasionId, slotType: 'recipe' })
+        .returning({ id: mealPlanSlots.id });
+      if (!slot) throw new Error('slot insert failed');
+      await db.insert(mealPlanSlotItems).values(
+        [scoredId, outOfDateId, unscoredId].map((recipeId, sortOrder) => ({
+          slotId: slot.id,
+          recipeId,
+          prepared: 2,
+          eaten: 2,
+          sortOrder,
+        })),
+      );
+      return { planId, slotId: slot.id, scoredId, outOfDateId, unscoredId };
+    }
+
+    it("returns each dish's score, and null for an unscored one", async () => {
+      const { planId, slotId } = await planWithDishes();
+      const caller = createCaller(makeContext());
+
+      const plan = await caller.plans.get({ id: planId });
+
+      const slot = plan.slots.find((s) => s.id === slotId);
+      expect(slot?.items.map((item) => item.healthScore)).toEqual([
+        { score: 8, isStale: false },
+        { score: 4, isStale: true },
+        null,
+      ]);
+    });
+
+    it('returns the scores with a saved slot', async () => {
+      const { slotId, scoredId } = await planWithDishes();
+      const caller = createCaller(makeContext());
+
+      const result = await caller.slots.update({
+        slotId,
+        slotType: 'recipe',
+        leftoversSource: null,
+        chefUserId: null,
+        comment: null,
+        items: [{ recipeId: scoredId, prepared: 2, eaten: 2, sortOrder: 0 }],
+        dinerUserIds: [],
+        guestCount: 0,
+      });
+
+      expect(result.slot.items.map((item) => item.healthScore)).toEqual([
+        { score: 8, isStale: false },
+      ]);
     });
   });
 

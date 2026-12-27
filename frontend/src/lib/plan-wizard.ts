@@ -507,6 +507,8 @@ function recipeContent(
         fromStorage: 0,
         reserved: 0,
         storageLocations: [],
+        // Plan Review shows no health score chips.
+        healthScore: null,
         sortOrder: 0,
       },
     ],
@@ -544,6 +546,7 @@ function suggestionContent(suggestion: ProposedSlot): SlotContent {
       fromStorage: item.fromStorage ?? 0,
       reserved: item.fromStorage ?? 0,
       storageLocations: [],
+      healthScore: null,
       sortOrder: index,
     })),
   };

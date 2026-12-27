@@ -69,6 +69,7 @@ interface AddableRecipe {
   baseRecipeId: number | null;
   isDeleted: boolean;
   baseServings: number;
+  healthScore: PlanSlotItem['healthScore'];
 }
 
 // One dish being edited (DEC-91). `prepared` = portions cooked, `eaten` =
@@ -94,6 +95,8 @@ interface EditorItem {
   fromStorage: boolean;
   savedReserved: number;
   storageLocations: StorageLocation[];
+  // Only previews the slot card's chip while a save is in flight.
+  healthScore: PlanSlotItem['healthScore'];
   stockItemIds?: number[];
 }
 
@@ -168,6 +171,7 @@ function toEditorItem(
     fromStorage: false,
     savedReserved: 0,
     storageLocations: [],
+    healthScore: recipe.healthScore,
   };
 }
 
@@ -265,6 +269,7 @@ export function SlotEditorSheet({
         chilled: item.chilled,
         fromStorage: item.fromStorage > 0,
         savedReserved: item.reserved,
+        healthScore: item.healthScore,
         storageLocations: item.storageLocations,
       })),
       dinerUserIds: [...slot.dinerUserIds],
@@ -1197,6 +1202,7 @@ function toPlanSlotItem(
     fromStorage,
     reserved: estimateReserved(item, fromStorage, state, stock, today),
     storageLocations: item.storageLocations,
+    healthScore: item.healthScore,
     sortOrder: index,
   };
 }
@@ -1257,6 +1263,7 @@ function applyLeftoversChoice(
         fromStorage: false,
         savedReserved: 0,
         storageLocations: [],
+        healthScore: meal.healthScore,
       },
     ],
   };
@@ -1293,6 +1300,7 @@ function applyStorageChoice(
         fromStorage: true,
         savedReserved: same ? current.savedReserved : 0,
         storageLocations: [entry.location],
+        healthScore: same ? current.healthScore : null,
         stockItemIds: entry.stockItemIds,
       },
     ],

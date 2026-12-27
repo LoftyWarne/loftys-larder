@@ -4,6 +4,7 @@ import { PackagePlus, Plus, Refrigerator, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { CookLink } from '@/components/cook-link.tsx';
+import { HealthScoreChip } from '@/components/health-score-chip.tsx';
 import { RecipeNameLink } from '@/components/recipe-name-link.tsx';
 import { RecipeTypeBadge } from '@/components/planner/recipe-type-badge.tsx';
 import { SlotCommentLine } from '@/components/planner/slot-comment-line.tsx';
@@ -168,6 +169,7 @@ function SlotBody({
           {dish ? (
             <>
               <RecipeNameLink item={dish} /> {dishQtyLabel(dish)}
+              <DishHealthScore item={dish} />
             </>
           ) : bare ? (
             LEFTOVERS_SOURCE_LABEL[bare]
@@ -208,6 +210,7 @@ function SlotBody({
                     )}
                     {dishQtyLabel(item)}
                   </span>
+                  <DishHealthScore item={item} />
                 </span>
                 <CookLink item={item} />
                 {onStoreItem && canStore(item) && (
@@ -247,6 +250,16 @@ function SlotBody({
     );
   }
   return <span>{STATE_LABEL[slot.slotType]}</span>;
+}
+
+function DishHealthScore({ item }: { item: PlanSlotItem }): React.ReactElement {
+  return (
+    <HealthScoreChip
+      healthScore={item.healthScore}
+      compact
+      className="ml-1 align-middle"
+    />
+  );
 }
 
 // The shortfall nudge shown on the card and read out for a11y: the slot is

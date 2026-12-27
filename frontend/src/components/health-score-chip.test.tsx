@@ -42,4 +42,19 @@ describe('HealthScoreChip', () => {
     expect(screen.getByTitle('AI health score').className).toBe(low);
     expect(document.body).not.toHaveTextContent(/estimat/i);
   });
+
+  it('shows the number only when compact, and still says it is out of date', () => {
+    render(
+      <HealthScoreChip healthScore={{ score: 4, isStale: true }} compact />,
+    );
+    expect(screen.getByText('4/10')).toBeInTheDocument();
+    expect(
+      screen.getByText('AI health score 4 out of 10, out of date'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('· out of date')).not.toBeInTheDocument();
+    expect(screen.getByTitle('AI health score')).toHaveClass(
+      'border-dashed',
+      'text-muted-foreground',
+    );
+  });
 });

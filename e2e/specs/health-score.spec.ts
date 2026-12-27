@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 import {
+  assignRecipeToSlot,
+  createPlan,
   createRecipe,
   resetHouseholdData,
   setHealthScore,
@@ -129,5 +131,34 @@ test.describe('AI health scores', () => {
     await expect(
       page.getByRole('region', { name: 'Health scores' }),
     ).toContainText('1 recipe needs a health score');
+  });
+
+  test('a score made from a planner dish shows on the planner on the way back', async ({
+    page,
+  }) => {
+    const recipe = await lentilSoup();
+    const date = '2027-03-01';
+    const plan = await createPlan(date, date);
+    const slotId = plan.slotsByDateAndOccasion.get(`${date}|Dinner`);
+    if (slotId === undefined) throw new Error('expected a dinner slot');
+    await assignRecipeToSlot({
+      slotId,
+      recipeId: recipe.id,
+      numberOfServings: 4,
+    });
+
+    await page.goto(`/plans/${String(plan.id)}`);
+    const slot = page.locator(`[data-slot-id="${String(slotId)}"]`);
+    await expect(slot).toContainText('Lentil soup');
+    await expect(slot).not.toContainText('/10');
+
+    // Both moves stay inside the app, so nothing reloads.
+    await slot.getByRole('link', { name: 'Lentil soup', exact: true }).click();
+    const section = page.getByRole('region', { name: 'AI health score' });
+    await section.getByRole('button', { name: 'Score' }).click();
+    await expect(section).toContainText(FAKE_SUMMARY);
+    await page.goBack();
+
+    await expect(slot.getByText('7/10', { exact: true })).toBeVisible();
   });
 });

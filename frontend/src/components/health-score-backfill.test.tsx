@@ -39,6 +39,9 @@ const utils = {
     forDay: { invalidate: otherInvalidateMock },
     forPlan: { invalidate: otherInvalidateMock },
   },
+  plans: {
+    get: { invalidate: otherInvalidateMock },
+  },
   recipes: {
     get: { invalidate: getInvalidateMock },
     list: { invalidate: listInvalidateMock },

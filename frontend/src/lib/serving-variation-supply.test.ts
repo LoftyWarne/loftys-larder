@@ -40,6 +40,7 @@ function item(spec: ItemSpec): PlanSlotItem {
     fromStorage: spec.fromStorage ?? 0,
     reserved: spec.reserved ?? 0,
     storageLocations: [],
+    healthScore: null,
     sortOrder: 0,
   };
 }

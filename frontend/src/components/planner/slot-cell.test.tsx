@@ -52,6 +52,7 @@ function eatItem(overrides: Partial<PlanSlotItem> = {}): PlanSlotItem {
     fromStorage: 0,
     reserved: 0,
     storageLocations: [],
+    healthScore: null,
     sortOrder: 0,
     ...overrides,
   };
@@ -73,6 +74,7 @@ function cookItem(overrides: Partial<PlanSlotItem> = {}): PlanSlotItem {
     fromStorage: 0,
     reserved: 0,
     storageLocations: [],
+    healthScore: null,
     sortOrder: 1,
     ...overrides,
   };
@@ -531,5 +533,57 @@ describe('SlotCell — storing', () => {
       expect(screen.getByTestId('slot-item-from-storage')).toBeInTheDocument();
       expect(screen.getByText(/base from storage/)).toBeInTheDocument();
     });
+  });
+});
+
+describe('SlotCell health scores', () => {
+  const scored = eatItem({
+    id: 1,
+    recipeName: 'Lentil soup',
+    healthScore: { score: 8, isStale: false },
+  });
+  const outOfDate = eatItem({
+    id: 2,
+    recipeId: 11,
+    recipeName: 'Lasagne',
+    healthScore: { score: 4, isStale: true },
+  });
+  const unscored = eatItem({ id: 3, recipeId: 12, recipeName: 'Fry-up' });
+
+  it('shows a chip for each scored dish and none for an unscored one', () => {
+    render(
+      <SlotCell
+        slot={{
+          ...BASE_SLOT,
+          slotType: 'recipe',
+          items: [scored, outOfDate, unscored],
+        }}
+        onClick={vi.fn()}
+      />,
+    );
+    const [first, second, third] = screen.getAllByTestId('slot-item-row');
+    expect(first).toHaveTextContent('8/10');
+    expect(first).toHaveTextContent('AI health score 8 out of 10');
+    expect(first).not.toHaveTextContent('out of date');
+    expect(second).toHaveTextContent('4/10');
+    expect(second).toHaveTextContent(
+      'AI health score 4 out of 10, out of date',
+    );
+    expect(third).not.toHaveTextContent('/10');
+  });
+
+  it('shows the chip on a leftovers dish', () => {
+    render(
+      <SlotCell
+        slot={{
+          ...BASE_SLOT,
+          slotType: 'leftovers',
+          leftoversSource: 'plan_meal',
+          items: [{ ...scored, prepared: 0 }],
+        }}
+        onClick={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('8/10')).toBeInTheDocument();
   });
 });

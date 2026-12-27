@@ -10,6 +10,8 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { DndProviderProps } from '@/components/planner/dnd-provider.tsx';
+
 const {
   planUseQueryMock,
   recipesUseInfiniteQueryMock,
@@ -49,7 +51,24 @@ const {
 }));
 
 let updatePending = false;
+let assignRecipeToSlot: DndProviderProps['onAssignRecipeToSlot'] | undefined;
 let mutationOptions: Record<string, unknown> = {};
+
+// The real provider, keeping hold of the bank drop so a test can make one:
+// jsdom has no layout for a real drag.
+vi.mock('@/components/planner/dnd-provider.tsx', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('@/components/planner/dnd-provider.tsx')
+    >();
+  return {
+    ...actual,
+    DndProvider: (props: DndProviderProps): React.ReactElement => {
+      assignRecipeToSlot = props.onAssignRecipeToSlot;
+      return <actual.DndProvider {...props} />;
+    },
+  };
+});
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => paramsMock() as unknown,
@@ -199,6 +218,7 @@ const RECIPE_SLOT: PlanSlot = {
       fromStorage: 0,
       reserved: 0,
       storageLocations: [],
+      healthScore: null,
       sortOrder: 0,
     },
   ],
@@ -397,6 +417,28 @@ describe('PlannerPage', () => {
     ]);
     render(<PlannerPage />);
     expect(screen.getByLabelText('Loading plant points')).toBeInTheDocument();
+  });
+
+  it("previews a dropped recipe's health score while the slot saves", async () => {
+    mockIsLargeViewport(true);
+    setup();
+    getDataMock.mockReturnValue(PLAN);
+    render(<PlannerPage />);
+    const healthScore = { score: 7, isStale: false };
+
+    act(() => {
+      assignRecipeToSlot?.({
+        recipe: { ...TOMATO, healthScore },
+        slot: EMPTY_SLOT,
+      });
+    });
+    const onMutate = mutationOptions.onMutate as (
+      input: unknown,
+    ) => Promise<unknown>;
+    await onMutate(updateMutateMock.mock.calls[0]?.[0]);
+
+    const patched = setDataMock.mock.calls[0]?.[1] as GetPlanResult;
+    expect(patched.slots[0]?.items[0]?.healthScore).toEqual(healthScore);
   });
 
   it('opens the slot editor when an assigned slot is tapped', async () => {

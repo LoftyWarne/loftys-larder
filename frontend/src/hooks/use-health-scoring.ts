@@ -90,6 +90,8 @@ async function invalidateScored(utils: Utils, recipeId: number): Promise<void> {
     utils.recipes.hasHealthScores.invalidate(),
     utils.healthScores.forDay.invalidate(),
     utils.healthScores.forPlan.invalidate(),
+    // Each planner dish carries its recipe's score.
+    utils.plans.get.invalidate(),
   ]);
 }
 

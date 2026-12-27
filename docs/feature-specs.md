@@ -3374,7 +3374,7 @@ Steps 1 and 2 moved out with the eval runner (kick-off, 2026-10-04), and are now
 
 **Estimate:** 0.5 day. **Depends on:** FEAT-66 (the chip), FEAT-31 (the slot card), FEAT-40 (the bank). **Enables:** none specifically.
 
-**Status:** Not built.
+**Status:** Shipped 2026-12-27.
 
 **Files:**
 - `frontend/src/components/planner/slot-cell.tsx`, through the slot card's extension slots (cross-cutting #14)

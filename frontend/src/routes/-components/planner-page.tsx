@@ -430,6 +430,7 @@ function assignSingleEat(
         fromStorage: 0,
         reserved: 0,
         storageLocations: [],
+        healthScore: recipe.healthScore,
         sortOrder: 0,
       },
     ],

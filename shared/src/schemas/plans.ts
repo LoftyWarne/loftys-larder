@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { recipeHealthScoreSchema } from './recipes.ts';
+
 import { storageLocationSchema } from './storage.ts';
 
 // Plan DTOs for the create/list/get/delete procedures. All dates flow over the
@@ -72,6 +74,8 @@ export const planSlotItemSchema = z.object({
   reserved: z.number().nonnegative(),
   // Where that's held, so the planner marks Freezer and Fridge food.
   storageLocations: z.array(storageLocationSchema),
+  // The recipe's AI health score (DEC-112), or null when it isn't scored.
+  healthScore: recipeHealthScoreSchema.nullable(),
   sortOrder: z.number().int().nonnegative(),
 });
 export type PlanSlotItem = z.infer<typeof planSlotItemSchema>;

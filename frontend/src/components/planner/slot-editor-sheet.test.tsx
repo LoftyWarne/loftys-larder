@@ -53,6 +53,7 @@ function eat(overrides: Partial<PlanSlotItem> = {}): PlanSlotItem {
     fromStorage: 0,
     reserved: 0,
     storageLocations: [],
+    healthScore: null,
     sortOrder: 0,
     ...overrides,
   };
@@ -74,6 +75,7 @@ function cook(overrides: Partial<PlanSlotItem> = {}): PlanSlotItem {
     fromStorage: 0,
     reserved: 0,
     storageLocations: [],
+    healthScore: null,
     sortOrder: 1,
     ...overrides,
   };
@@ -261,6 +263,62 @@ describe('SlotEditorSheet — meal items', () => {
         }),
       ]),
     );
+  });
+
+  it("keeps a saved dish's health score in the preview of a save", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const healthScore = { score: 7, isStale: true };
+    render(
+      <SlotEditorSheet
+        open
+        slot={{ ...RECIPE_SLOT, items: [eat({ healthScore })] }}
+        members={[]}
+        isSaving={false}
+        slots={[]}
+        onClose={() => undefined}
+        onSave={onSave}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: /^save$/i }));
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalled();
+    });
+    const options = onSave.mock.calls[0]?.[1] as {
+      optimisticItems: PlanSlotItem[];
+    };
+    expect(options.optimisticItems[0]?.healthScore).toEqual(healthScore);
+  });
+
+  it("previews a newly added recipe's health score", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const healthScore = { score: 8, isStale: false };
+    setupListMock([listItem({ healthScore })]);
+    render(
+      <SlotEditorSheet
+        open
+        slot={{ ...RECIPE_SLOT, items: [] }}
+        members={[]}
+        isSaving={false}
+        slots={[]}
+        onClose={() => undefined}
+        onSave={onSave}
+      />,
+    );
+    await user.type(
+      screen.getByRole('combobox', { name: 'Add a dish' }),
+      'Salad',
+    );
+    await user.click(await screen.findByText('Salad'));
+    await user.click(screen.getByRole('button', { name: /^save$/i }));
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalled();
+    });
+    const options = onSave.mock.calls[0]?.[1] as {
+      optimisticItems: PlanSlotItem[];
+    };
+    expect(options.optimisticItems[0]?.healthScore).toEqual(healthScore);
   });
 
   it('exposes the full dish name as a title tooltip (names can truncate)', () => {

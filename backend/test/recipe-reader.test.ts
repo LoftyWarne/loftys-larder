@@ -361,15 +361,36 @@ describe('anthropic recipe reader', () => {
     expect(reading.outcome).toEqual({ kind: 'not_a_recipe' });
   });
 
-  it('passes output that is not JSON on as a candidate to fail later', async () => {
-    const { read } = readWith(() =>
-      textResponse('{"outcome":"recipe","recipe":{"hea', {
-        stop_reason: 'max_tokens',
-      }),
-    );
-    const reading = await read();
-    expect(reading.outcome).toEqual({ kind: 'candidate', candidate: null });
-  });
+  it.each([
+    [
+      'cut off part-way',
+      '{"outcome":"recipe","recipe":{"hea',
+      { problem: 'no_json', jsonErrorAt: null, headerAtTop: false },
+    ],
+    [
+      'JSON with an unescaped quote',
+      '{"outcome":"recipe","recipe":{"tip":"a 9" tin"}}',
+      { problem: 'invalid_json', jsonErrorAt: 42, headerAtTop: false },
+    ],
+    [
+      'a recipe with no `recipe` object around it',
+      '{"outcome":"recipe","header":{"name":"Soup"}}',
+      { problem: 'no_recipe_object', jsonErrorAt: null, headerAtTop: true },
+    ],
+  ])(
+    'describes the shape of a reply that is %s, without its text',
+    async (_label, text, fault) => {
+      const { read } = readWith(() =>
+        textResponse(text, { stop_reason: 'max_tokens' }),
+      );
+      const reading = await read();
+      expect(reading.outcome).toEqual({
+        kind: 'candidate',
+        candidate: null,
+        fault: { ...fault, stopReason: 'max_tokens', replyChars: text.length },
+      });
+    },
+  );
 
   it('maps an abort to a timeout', async () => {
     const hanging = ((_input: FetchInput, init?: RequestInit) =>

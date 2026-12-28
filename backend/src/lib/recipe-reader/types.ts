@@ -43,8 +43,20 @@ export interface RecipeReadRequest {
   pick: string | null;
 }
 
+// Why a reply held no recipe to check. Its shape only, never its text, so it
+// can be logged (DEC-104).
+export interface RecipeReaderReplyFault {
+  problem: 'no_json' | 'invalid_json' | 'no_recipe_object';
+  stopReason: string | null;
+  replyChars: number;
+  // Where parsing broke, counted from the first `{`, when the parser says.
+  jsonErrorAt: number | null;
+  // The recipe's fields came without the `recipe` object around them.
+  headerAtTop: boolean;
+}
+
 export type RecipeReaderOutcome =
-  | { kind: 'candidate'; candidate: unknown }
+  | { kind: 'candidate'; candidate: unknown; fault?: RecipeReaderReplyFault }
   | { kind: 'several'; names: string[] }
   | { kind: 'not_a_recipe' };
 

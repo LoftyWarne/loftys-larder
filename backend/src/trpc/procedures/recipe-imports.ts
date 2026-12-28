@@ -77,6 +77,7 @@ import {
   RecipeReaderUnavailableError,
   type RecipeReaderHousehold,
   type RecipeReaderInput,
+  type RecipeReaderReplyFault,
   type RecipeReaderUsage,
   type RecipeReading,
 } from '../../lib/recipe-reader/types.ts';
@@ -389,6 +390,7 @@ export const recipeImportsRouter = router({
           await logUsage('IMPORT_TRY_AGAIN', usage, {
             reason: 'invalid_proposal',
             invalidPaths: normalised.issues.join(','),
+            ...replyFaultDetails(outcome.fault),
           });
           throw tryAgain('invalid_proposal');
         }
@@ -783,6 +785,19 @@ async function loadReaderHousehold(db: Db): Promise<RecipeReaderHousehold> {
     prepTypes,
     tags,
     sources,
+  };
+}
+
+function replyFaultDetails(
+  fault: RecipeReaderReplyFault | undefined,
+): ModelUsageDetails {
+  if (!fault) return {};
+  return {
+    replyProblem: fault.problem,
+    replyStopReason: fault.stopReason,
+    replyChars: fault.replyChars,
+    replyJsonErrorAt: fault.jsonErrorAt,
+    replyHeaderAtTop: fault.headerAtTop,
   };
 }
 

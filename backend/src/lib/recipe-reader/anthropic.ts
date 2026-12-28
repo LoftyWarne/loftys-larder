@@ -13,6 +13,7 @@ import {
   RecipeReaderUnavailableError,
   type RecipeReader,
   type RecipeReaderOutcome,
+  type RecipeReaderReplyFault,
 } from './types.ts';
 
 // Room for thinking plus a long proposal, and still under the SDK's limit for
@@ -70,23 +71,42 @@ export function createAnthropicRecipeReader(
       const text = response.content
         .flatMap((block) => (block.type === 'text' ? [block.text] : []))
         .join('');
-      return { outcome: toOutcome(text), usage };
+      return { outcome: toOutcome(text, response.stop_reason), usage };
     },
   };
 }
 
 // Reads only the outcome envelope. The candidate goes back unvalidated, and
 // output that isn't JSON (cut off at `max_tokens`, say) becomes a candidate
-// that fails normalisation. The prompt asks for bare JSON, but a code fence
-// or a sentence around the object is forgiven.
-function toOutcome(text: string): RecipeReaderOutcome {
+// that fails normalisation, with the reply's shape alongside. The prompt asks
+// for bare JSON, but a code fence or a sentence around the object is forgiven.
+function toOutcome(
+  text: string,
+  stopReason: string | null,
+): RecipeReaderOutcome {
+  const unreadable = (
+    problem: RecipeReaderReplyFault['problem'],
+    jsonErrorAt: number | null = null,
+    headerAtTop = false,
+  ): RecipeReaderOutcome => ({
+    kind: 'candidate',
+    candidate: null,
+    fault: {
+      problem,
+      stopReason,
+      replyChars: text.length,
+      jsonErrorAt,
+      headerAtTop,
+    },
+  });
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
+  if (start === -1 || end < start) return unreadable('no_json');
   let parsed: unknown;
   try {
     parsed = JSON.parse(text.slice(start, end + 1));
-  } catch {
-    return { kind: 'candidate', candidate: null };
+  } catch (error) {
+    return unreadable('invalid_json', parseErrorPosition(error));
   }
   if (typeof parsed === 'object' && parsed !== null) {
     const envelope = parsed as Record<string, unknown>;
@@ -100,10 +120,20 @@ function toOutcome(text: string): RecipeReaderOutcome {
       };
     }
     if (envelope.outcome === 'recipe') {
+      if (typeof envelope.recipe !== 'object' || envelope.recipe === null) {
+        return unreadable('no_recipe_object', null, 'header' in envelope);
+      }
       return { kind: 'candidate', candidate: envelope.recipe };
     }
   }
   return { kind: 'candidate', candidate: parsed };
+}
+
+// Only the number: a parse error's message can quote the reply.
+function parseErrorPosition(error: unknown): number | null {
+  const message = error instanceof Error ? error.message : '';
+  const position = /at position (\d+)/.exec(message)?.[1];
+  return position === undefined ? null : Number(position);
 }
 
 function toReaderError(error: unknown, signal: AbortSignal): unknown {

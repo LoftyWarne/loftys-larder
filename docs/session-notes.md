@@ -19,7 +19,7 @@ Where the next session picks up, and the notes that work in flight needs across 
 ## Pick up here
 
 - **Last done:** FEAT-70, the health score chips on the planner's slot cards and Recipe Bank (2026-12-27), built ahead of FEAT-82 and FEAT-86. Its gate check is on **Waiting on you**.
-- **In flight:** nothing.
+- **In flight:** a photo import that fails as `invalid_proposal`. See **Import reply can't be read** below.
 - **Next:** FEAT-82. Start with `/feat-kickoff 82`. The FEATs not built, in this order:
     1. FEAT-82, the eval runner and the Plan Proposal set. It times a 14-day plan against the household's library, the biggest unknown.
     2. FEAT-86, the Health Score set, before "Score them" scores existing recipes in bulk: a new scoring model puts every earlier score out of date.
@@ -42,3 +42,11 @@ Where the next session picks up, and the notes that work in flight needs across 
     - FEAT-70 gate check (manual verification step 1): open a plan with scored, out-of-date and unscored dishes, at phone width and at `lg`. Since 2026-12-27, blocks nothing.
     - On a real phone: sign-in by code in the installed iOS PWA with a real Resend email (DEC-114), the code field with iOS and Android autofill, and cook mode swipe. Since 2026-11-22 or earlier, blocks nothing.
     - Rehearse the three drills in `OPERATIONS.md` (restore A from a Fly snapshot, restore B from the R2 dump, and a rollback) and log each in its rehearsal log, which is empty: FEAT-51 shipped without them. First insert the canary row (§Canary row), a write to production. Restore A forks the production cluster. The rollback uses `flyctl releases rollback`, which current flyctl may not have: if so, redeploy an earlier image and fix the runbook. Since 2026-06-22, blocks nothing.
+
+## Import reply can't be read
+
+- **Symptom:** on 2026-12-28 a 3-photo import failed twice with `invalid_proposal` at path `(root)` (Sentry `LOFTYS-LARDER-BACKEND-7`). Not the time limit, and not cut off: under 5,000 of 16,000 output tokens.
+- **Hypotheses:** the reply isn't valid JSON, or the recipe isn't nested under `recipe`.
+- **Done:** the usage log now records the reply's shape (`replyProblem`, `replyStopReason`, `replyChars`, `replyJsonErrorAt`, `replyHeaderAtTop`). It stays after the fix.
+- **Next:** after the deploy, the user retries the same photos. Read those fields in Axiom, then write a failing test and fix.
+

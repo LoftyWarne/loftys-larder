@@ -759,6 +759,35 @@ describe('recipe imports procedures', () => {
       expect(rows.every((row) => row.requestId === 'rid-test')).toBe(true);
     });
 
+    it('records the shape of a reply that held no recipe', async () => {
+      const reader = stubReader({
+        outcome: {
+          kind: 'candidate',
+          candidate: null,
+          fault: {
+            problem: 'invalid_json',
+            stopReason: 'end_turn',
+            replyChars: 812,
+            jsonErrorAt: 40,
+            headerAtTop: false,
+          },
+        },
+        usage: { model: 'stub', inputTokens: 1, outputTokens: 1 },
+      });
+      await expect(startImport(RECIPE_TEXT, { reader })).rejects.toMatchObject({
+        cause: { code: 'IMPORT_TRY_AGAIN', reason: 'invalid_proposal' },
+      });
+      const [row] = await usageRows(db);
+      expect(row?.details).toMatchObject({
+        reason: 'invalid_proposal',
+        replyProblem: 'invalid_json',
+        replyStopReason: 'end_turn',
+        replyChars: 812,
+        replyJsonErrorAt: 40,
+        replyHeaderAtTop: false,
+      });
+    });
+
     it('records the model that answered, and names the one asked for', async () => {
       const fake = createFakeRecipeReader();
       const reader: RecipeReader = {
